@@ -1,0 +1,212 @@
+# 03 — Architecture & Conventions
+
+## Stack (fixed)
+| Layer | Choice |
+|---|---|
+| Frontend | Next.js (App Router) + React + TypeScript, shadcn/ui + Tailwind CSS |
+| Backend | NestJS + TypeScript (REST API) |
+| Database | MongoDB Atlas free cluster + Mongoose (`@nestjs/mongoose`) |
+| Vector store | MongoDB Atlas Vector Search (same cluster, `documentchunks` collection) |
+| LLM + embeddings | NVIDIA API catalog (build.nvidia.com), OpenAI-compatible |
+| AI framework | LangChain.js (`@langchain/core`, `@langchain/openai`, `@langchain/mongodb`, `@langchain/textsplitters`) |
+| File storage | Cloudinary (uploaded PDFs/DOCX stored as `raw` resources) |
+| Hosting | Vercel (frontend), Render free web service (backend), MongoDB Atlas (DB) |
+| Auth | JWT + Passport in NestJS, token in httpOnly cookie |
+
+**Tenancy:** single firm. No `firmId` in the MVP. Keep all access logic in services so a `firmId` can be added later (roadmap).
+
+## High-level architecture
+```
+Browser (Next.js on Vercel)
+   │  same-origin calls to /api/*  (Next.js rewrite → backend)
+   ▼
+NestJS API (Render)
+   ├── Auth / Users / Clients / Cases / Documents / Calendar / Notifications / Activity
+   ├── AI module (LangChain.js) ──► NVIDIA API (chat completions + embeddings)
+   ├── Cloudinary (file storage)
+   └── MongoDB Atlas (data + vector search index)
+```
+
+**Why the `/api` rewrite:** the frontend (`*.vercel.app`) and backend (`*.onrender.com`) are different sites, so a cookie set by the backend would be a third-party cookie, which browsers increasingly block. A Next.js rewrite (`/api/:path*` → `${BACKEND_URL}/:path*` in `next.config`) makes every API call same-origin, so the httpOnly auth cookie works.
+
+## Repository structure (one repo)
+```
+mizan/
+├── CLAUDE.md                    # rules + session routine for Claude Code (loads docs/02 and docs/04)
+├── backend/                     # NestJS
+│   └── src/
+│       ├── main.ts
+│       ├── app.module.ts
+│       ├── config/              # env validation (@nestjs/config)
+│       ├── common/              # guards, decorators (@Roles, @CurrentUser), filters, pipes
+│       └── modules/
+│           ├── auth/
+│           ├── users/
+│           ├── clients/
+│           ├── cases/
+│           ├── documents/       # upload, storage, keyword search
+│           ├── ai/              # ai.service, nvidia-embeddings.ts, prompts/, chains/, pipeline, rag
+│           ├── calendar/
+│           ├── dashboard/
+│           ├── notifications/
+│           ├── access/          # CaseAccessService: which cases a user can see
+│           └── activity/        # activity log (client history timeline)
+│       └── seed/                # demo data script
+├── frontend/                    # Next.js
+│   └── src/
+│       ├── app/
+│       │   ├── (auth)/login/
+│       │   └── (dashboard)/     # tableau-de-bord, clients, dossiers, documents,
+│       │                        # calendrier, assistant, recherche, utilisateurs
+│       ├── components/ui/       # shadcn
+│       ├── components/          # feature components
+│       ├── lib/                 # api client, utils, types
+│       └── middleware.ts        # redirect to /login when no auth cookie
+├── docs/                        # 01–04 project files, architecture diagram, screenshots, slides, demo-documents/
+└── README.md
+```
+Routes and UI text are in **French**; code (variables, files, schemas, API paths) is in **English**.
+
+## Data model (Mongoose schemas)
+All schemas have `timestamps: true`.
+
+**User**: `name`, `email` (unique), `passwordHash`, `role: 'ADMIN'|'LAWYER'|'ASSISTANT'`, `isActive`
+
+**Client**: `type: 'PERSON'|'COMPANY'`, `fullName`, `companyName?`, `cin?` (person ID card number, optional), `ice?` (company identifier, optional), `email?`, `phone?`, `address?`, `city?`, `notes?`, `status: 'ACTIVE'|'ARCHIVED'`, `createdBy → User`
+
+**Case** (Dossier): `reference` (unique, e.g. `DOS-2026-0001`), `title`, `description?`, `client → Client`, `assignedLawyers → User[]`, `assignedAssistants → User[]`, `type: 'CIVIL'|'COMMERCIAL'|'PENAL'|'FAMILY'|'LABOR'|'ADMINISTRATIVE'|'OTHER'`, `status: 'OPEN'|'IN_PROGRESS'|'AWAITING_HEARING'|'CLOSED'|'ARCHIVED'`, `court?`, `opposingParty?`, `deadlines: [{ title, dueDate, done, doneAt? }]`, `createdBy → User`
+
+**Document**: `title`, `originalName`, `mimeType`, `size`, `storageUrl`, `storageId`, `case → Case` (**required** in the MVP), `client → Client` (copied from the case), `uploadedBy → User`, `tags: string[]`, `processingStatus: 'UPLOADED'|'PROCESSING'|'READY'|'FAILED'`, `processingError?`, `extractedText` (not returned in list endpoints), `language: 'fr'|'ar'|'other'`, `category`, `categoryConfidence`, `summary`, `keyPoints: string[]`, `extractedDates: [{ date, label, suggestedEventType }]`
+- Text index on `title`, `tags`, `extractedText` for keyword search
+
+**DocumentChunk** (written by LangChain's `MongoDBAtlasVectorSearch`): `text`, `embedding: number[]`, plus metadata fields `documentId`, `caseId`, `clientId`, `chunkIndex`, `documentTitle`
+- IDs are stored as **strings** in chunk metadata so vector-search pre-filters stay simple
+- Atlas Vector Search index on `embedding` (dimensions = the embedding model's output size), with `caseId` and `documentId` as filter fields
+- Field names must match the LangChain store config (`textKey: 'text'`, `embeddingKey: 'embedding'`)
+
+**Event**: `title`, `type: 'HEARING'|'MEETING'|'REMINDER'|'DEADLINE'`, `start`, `end?`, `location?`, `case? → Case`, `client? → Client`, `participants → User[]`, `reminderMinutesBefore?`, `sourceDocument? → Document` (when created by automation), `createdBy → User`
+
+**Notification**: `user → User`, `type`, `message`, `link?`, `read`, `createdAt`
+
+**ActivityLog**: `entityType: 'CLIENT'|'CASE'|'DOCUMENT'|'EVENT'`, `entityId`, `action` (e.g. `CREATED`, `UPDATED`, `ARCHIVED`, `STATUS_CHANGED`, `DOCUMENT_ADDED`), `user → User`, `details?` — powers "client history"
+
+**ChatConversation**: `user → User`, `title` (first question, shortened), `caseFilter? → Case`, `messages: [{ role, content, sources: [{ document, chunkIndex, title }] }]`
+
+**Document categories (French labels):** Contrat, Jugement / Décision, Requête / Assignation, Convocation, Procès-verbal, Correspondance, Pièce administrative, Facture, Autre
+
+## Auth & security
+- Passwords hashed with bcrypt
+- Login sets a JWT (payload: `sub`, `role`) in an **httpOnly, Secure, SameSite=Lax** cookie (1-day expiry for the MVP)
+- `JwtAuthGuard` global; `@Public()` decorator for login; `RolesGuard` + `@Roles()` decorator for role checks
+- No public sign-up: the admin creates accounts; seed script creates the first admin
+- **Case access (one place):** `CaseAccessService.getAccessibleCaseIds(user)` returns all case IDs for an admin, and for lawyers/assistants the cases where they are in `assignedLawyers` or `assignedAssistants`. Every service that returns cases, documents, deadlines, events, search or AI results uses it. Never trust a case ID sent by the client without checking it.
+- Events visible to a user: events they created or participate in + events linked to their accessible cases
+- **RAG respects permissions:** vector search always uses a `preFilter` on the case IDs the user can access
+- Global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`), DTOs with class-validator
+- `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints
+- Upload limits: PDF/DOCX only, max 10 MB
+- Secrets only in env vars; `.env.example` in both apps
+
+## AI design
+**One module, one service, built on LangChain.js.** All model calls go through `AiService` (backend only). LangChain provides the building blocks; keep chains simple (no agents in the MVP).
+
+| Need | LangChain piece |
+|---|---|
+| Chat model | `ChatOpenAI` (`@langchain/openai`) with `configuration: { baseURL: NVIDIA_BASE_URL, apiKey: NVIDIA_API_KEY }`, `model: LLM_MODEL` |
+| Embeddings | Custom `NvidiaEmbeddings` class (see below) |
+| Chunking | `RecursiveCharacterTextSplitter` (`@langchain/textsplitters`) |
+| Vector store + retriever | `MongoDBAtlasVectorSearch` (`@langchain/mongodb`) on the `documentchunks` collection |
+| Prompts | `ChatPromptTemplate` (`@langchain/core/prompts`), one file per task in `ai/prompts/` |
+| Structured JSON | `model.withStructuredOutput(zodSchema)`; fallback: `JsonOutputParser` + zod validation + one retry, if the chosen model doesn't support tool calling / JSON mode |
+| Chains | LCEL (`prompt.pipe(model).pipe(parser)`, `RunnableSequence`) in `ai/chains/` |
+
+`AiService` exposes:
+- `chat(messages, options)`: chat completion
+- `generateJson<T>(prompt, zodSchema)`: structured output, validated with zod
+- `getVectorStore()`: the configured `MongoDBAtlasVectorSearch` instance (used by the pipeline and RAG)
+
+**`NvidiaEmbeddings`** (`ai/nvidia-embeddings.ts`, ~20 lines): extends `Embeddings` from `@langchain/core/embeddings`. NVIDIA retrieval models need `input_type`, which the standard `OpenAIEmbeddings` may not send, so:
+- `embedDocuments(texts)` → calls NVIDIA `/embeddings` with `input_type: 'passage'` (indexing)
+- `embedQuery(text)` → calls it with `input_type: 'query'` (searching)
+- Sends texts in batches and handles 429 errors
+
+**Docs:** LangChain.js changes quickly and many tutorials are outdated. Follow the current official LangChain.js docs for import paths.
+
+**Config (env):** `NVIDIA_API_KEY`, `NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`
+- Pick models on Day 1 from build.nvidia.com (filter by "Free Endpoint"): a **multilingual instruct model** for chat and a **multilingual retrieval embedding model**. Verify with real French *and* Arabic samples before committing. If Arabic quality is poor, try another model; the env var makes switching a one-line change.
+- Free endpoints have usage limits: never re-process a document that is already `READY`, keep test runs small, and handle 429 errors with a clear message.
+
+**Prompts** live in `modules/ai/prompts/*.ts` as `ChatPromptTemplate`s (one file per task), written in French, with the instruction to answer in the language of the question.
+
+### Pipeline 1: on upload (classify + summarize)
+1. Upload → Cloudinary → `Document` saved with `processingStatus: PROCESSING` → API responds immediately
+2. In-process async job (no queue in MVP):
+   - Extract text: `pdf-parse` (PDF), `mammoth` (DOCX). If no text (scanned PDF) → `FAILED` with message "OCR non supporté"
+   - **One LLM call → JSON** via `generateJson` (zod schema): `{ language, category, categoryConfidence, summary, keyPoints[], extractedDates[{ date, label, suggestedEventType }] }` (long docs: send the first ~12k characters for the MVP)
+   - Split with `RecursiveCharacterTextSplitter` (`chunkSize: 1000`, `chunkOverlap: 150`) into LangChain `Document`s with metadata `{ documentId, caseId, clientId, chunkIndex, documentTitle }`
+   - `vectorStore.addDocuments(chunks)` → `NvidiaEmbeddings.embedDocuments` (passage mode) → chunks saved in `documentchunks`
+   - `processingStatus: READY` (or `FAILED` + error), notify uploader
+3. Frontend polls the document status every few seconds while `PROCESSING`
+
+### Pipeline 2: semantic search & RAG chat
+**One global assistant page** ("Assistant IA", route `/assistant`) with a conversation list on the side and an optional case filter dropdown ("Tous mes dossiers" or one case).
+
+1. Retriever: `vectorStore.asRetriever({ k: 6, filter: { preFilter: { caseId: { $in: accessibleCaseIds } } } })` (narrowed to the selected case if the filter is used, after checking access); the question is embedded with `embedQuery` (query mode)
+2. **Semantic search page:** `vectorStore.similaritySearchWithScore(query, 10, filter)` → results grouped by document, with the matching excerpt
+3. **RAG chain** (LCEL, `ai/chains/rag.chain.ts`): retriever → format excerpts as numbered sources with document titles → `ChatPromptTemplate` (system rules + sources + recent chat history + question) → `ChatOpenAI` → `StringOutputParser`
+   - Rules: answer in the question's language, cite sources as [1], [2], say "Je ne trouve pas cette information dans les documents" when the sources don't contain the answer
+4. Return `{ answer, sources[] }`; the UI shows sources as links to the documents
+5. Conversation saved in `ChatConversation` (history stored in MongoDB, last few messages passed into the prompt)
+
+### SHOULD features
+- **Case recommendations:** collect case status, deadlines, document summaries → recommendations chain (`ChatPromptTemplate` + `withStructuredOutput`) → `{ nextSteps[], missingDocuments[], risks[] }` shown with a "suggestion IA, à vérifier" label
+- **Date → event automation:** `extractedDates` shown on the document page with a "Créer l'audience" button → creates an `Event` linked to the case and source document
+- **Notifications:** sent to the case's assigned lawyers and assistants; `@nestjs/schedule` cron (hourly) creates notifications for events/deadlines due in 1 and 7 days; the frontend polls unread count
+
+**Every AI output in the UI carries a small disclaimer:** generated by AI, to be verified by a lawyer.
+
+## Frontend pages (French routes)
+| Route | Content |
+|---|---|
+| `/login` | Login form with Mizan branding |
+| `/tableau-de-bord` | Upcoming hearings & meetings, overdue/upcoming deadlines, recent documents + AI status; stats cards for admin only |
+| `/clients`, `/clients/[id]` | List with search/filter; detail = info, cases, activity timeline |
+| `/dossiers`, `/dossiers/[id]` | List with status filter; detail tabs: Aperçu, Échéances, Documents, Audiences, Analyse IA |
+| `/documents`, `/documents/[id]` | List + keyword search; detail = preview link, AI summary, key points, category, extracted dates (+ "Créer l'audience") |
+| `/recherche` | Semantic search with excerpts |
+| `/assistant` | Global AI chat with sources and case filter |
+| `/calendrier` | react-big-calendar month/week view, event dialog |
+| `/utilisateurs` | Admin only: create/edit/deactivate users |
+
+## Brand & UI: "Moderne & sobre"
+- **Name:** Mizan AI. Logo: "Mizan" wordmark + a scale icon (lucide `Scale`)
+- **Colors** (set as shadcn CSS variables in `globals.css`):
+  - background: off-white `#FAFAF9`; cards: white `#FFFFFF`
+  - text: charcoal `#1C1917`; muted text `#78716C`; borders `#E7E5E4`
+  - primary / accent: **emerald** `#047857` (hover `#065F46`, light tint `#ECFDF5`)
+  - status: red `#DC2626` (overdue), amber `#D97706` (upcoming), emerald (done/ready)
+- **Typography:** Inter (via `next/font`), semibold headings, no serif
+- **Layout:** fixed left sidebar (logo, navigation, user menu at the bottom), top bar with page title + notification bell, content max width ~1200 px
+- **Feel:** lots of white space, thin borders, subtle shadows, rounded `lg` corners, one accent color only
+- AI elements are marked with a small sparkle icon + emerald tint, plus the "Généré par IA, à vérifier" disclaimer
+- Dates in French format (`date-fns` with the `fr` locale), times in 24 h
+
+## API conventions
+- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/clients`, `/clients/:id/history`, `/cases`, `/cases/:id/deadlines`, `/documents`, `/documents/:id`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
+- List endpoints support `?page=&limit=&q=` and return `{ data, total, page, limit }`
+- Errors: NestJS HTTP exceptions → `{ statusCode, message }`; the frontend shows French messages
+- Archive instead of delete for clients and cases
+
+## Coding conventions
+- TypeScript `strict`, no `any`
+- NestJS: one module per feature (controller → service → Mongoose model), DTOs for every input, business logic in services only
+- Frontend: Server Components for pages where possible, Client Components for forms/interactive parts; forms with react-hook-form + zod; one `lib/api.ts` client
+- Every list has loading, empty and error states
+- Git: `main` always deployable; one branch per feature (`feat/clients`, `feat/ai-pipeline`…); Conventional Commits (`feat:`, `fix:`, `chore:`); small commits; merge only when it works on the deployed version
+- When giving code, always state the file path
+
+## Deployment notes
+- **Vercel:** root directory `frontend`, env `BACKEND_URL`
+- **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example`. The free service sleeps when idle, so open the app a few minutes before the demo.
+- **Atlas:** free cluster (500 MB limit), network access allowed for Render, create the vector index on `documentchunks`
+- **Cloudinary:** upload with `resource_type: 'raw'`; check the account's security settings allow PDF delivery
