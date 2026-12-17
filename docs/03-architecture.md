@@ -11,7 +11,7 @@
 | AI framework | LangChain.js (`@langchain/core`, `@langchain/openai`, `@langchain/mongodb`, `@langchain/textsplitters`) |
 | File storage | Cloudinary (uploaded PDFs/DOCX stored as `raw` resources) |
 | Hosting | Vercel (frontend), Render free web service (backend), MongoDB Atlas (DB) |
-| Auth | JWT + Passport in NestJS, token in httpOnly cookie |
+| Auth | `@nestjs/authentication` + `@nestjs/authorization` (Nest first-party), JWT signed with `@nestjs/jwt`, token in httpOnly cookie |
 
 **Tenancy:** single firm. No `firmId` in the MVP. Keep all access logic in services so a `firmId` can be added later (roadmap).
 
@@ -38,10 +38,10 @@ mizan/
 │       ├── main.ts
 │       ├── app.module.ts
 │       ├── config/              # env validation (@nestjs/config)
-│       ├── common/              # guards, decorators (@Roles, @CurrentUser), filters, pipes
+│       ├── common/              # shared DTOs (pagination), pipes (ParseObjectIdPipe), utils
 │       └── modules/
-│           ├── auth/
-│           ├── users/
+│           ├── auth/            # login/logout/me, CookieJwtProvider
+│           ├── users/           # schema, UsersService, UserPolicy, /users
 │           ├── clients/
 │           ├── cases/
 │           ├── documents/       # upload, storage, keyword search
@@ -51,7 +51,7 @@ mizan/
 │           ├── notifications/
 │           ├── access/          # CaseAccessService: which cases a user can see
 │           └── activity/        # activity log (client history timeline)
-│       └── seed/                # demo data script
+│       └── seed/seed.ts         # npm run seed (first admin; demo data on Day 10)
 ├── frontend/                    # Next.js
 │   └── src/
 │       ├── app/
@@ -61,7 +61,7 @@ mizan/
 │       ├── components/ui/       # shadcn
 │       ├── components/          # feature components
 │       ├── lib/                 # api client, utils, types
-│       └── middleware.ts        # redirect to /login when no auth cookie
+│       └── proxy.ts             # Next 16 "proxy" (ex-middleware): redirect to /login when no auth cookie
 ├── docs/                        # 01–04 project files, architecture diagram, screenshots, slides, demo-documents/
 └── README.md
 ```
@@ -70,7 +70,7 @@ Routes and UI text are in **French**; code (variables, files, schemas, API paths
 ## Data model (Mongoose schemas)
 All schemas have `timestamps: true`.
 
-**User**: `name`, `email` (unique), `passwordHash`, `role: 'ADMIN'|'LAWYER'|'ASSISTANT'`, `isActive`
+**User**: `name`, `email` (unique, lowercase), `passwordHash` (`select: false`, only read by sign-in), `role: 'ADMIN'|'LAWYER'|'ASSISTANT'`, `isActive` (deactivate instead of delete)
 
 **Client**: `type: 'PERSON'|'COMPANY'`, `fullName`, `companyName?`, `cin?` (person ID card number, optional), `ice?` (company identifier, optional), `email?`, `phone?`, `address?`, `city?`, `notes?`, `status: 'ACTIVE'|'ARCHIVED'`, `createdBy → User`
 
@@ -95,10 +95,15 @@ All schemas have `timestamps: true`.
 **Document categories (French labels):** Contrat, Jugement / Décision, Requête / Assignation, Convocation, Procès-verbal, Correspondance, Pièce administrative, Facture, Autre
 
 ## Auth & security
-- Passwords hashed with bcrypt
-- Login sets a JWT (payload: `sub`, `role`) in an **httpOnly, Secure, SameSite=Lax** cookie (1-day expiry for the MVP)
-- `JwtAuthGuard` global; `@Public()` decorator for login; `RolesGuard` + `@Roles()` decorator for role checks
-- No public sign-up: the admin creates accounts; seed script creates the first admin
+- **Packages:** `@nestjs/authentication` (global auth guard, `@Public()`, `@CurrentUser()`, `PasswordHasher`, `AuthenticationContext`) and `@nestjs/authorization` (global guard, policies, `@Can()`). `AuthenticationModule` is imported **before** `AuthorizationModule` in `app.module.ts` (guard order).
+- Passwords hashed with the package's `PasswordHasher` (scrypt). Sign-in always runs the hash check, even for an unknown email, so timing doesn't reveal which accounts exist; wrong email and wrong password get the same 401.
+- `POST /auth/login` signs a JWT (payload: `sub` only) with `@nestjs/jwt` (`JWT_SECRET`, 32+ chars) and sets it in the **`mizan_token`** cookie: **httpOnly, SameSite=Lax, Secure in production**, 1-day expiry, no refresh tokens. `POST /auth/logout` clears it; `GET /auth/me` returns the current user.
+- `CookieJwtProvider` (`modules/auth/`) reads the cookie, verifies the JWT and **reloads the user from MongoDB on every request** (`findActiveById`): a deactivated user or a role change takes effect at once; the role is never read from the token.
+- **Deny by default:** every route needs a signed-in user unless `@Public()` (login, logout, `/health`), and must declare a check: `@Can(Policy, 'ability')` or `@Can.Anyone()`. The startup log lists any route that declares none.
+- Policies live next to their feature (`users/users.policy.ts`: `UserPolicy.manage` = admin only). Record-level checks (e.g. case access) go in services with `AuthorizationService.authorize()`.
+- Login is rate-limited (`@nestjs/throttler`, 5/min) with `ThrottlerGuard` on that route only.
+- No public sign-up: the admin creates accounts in `/utilisateurs`; `npm run seed` creates the first admin from `SEED_ADMIN_*`. An admin can't deactivate themselves or drop their own admin role.
+- Frontend: `proxy.ts` only checks that the cookie exists (redirects to `/login?next=…`); the backend does the real verification. `lib/api.ts` turns a 401 into logout + redirect to `/login`.
 - **Case access (one place):** `CaseAccessService.getAccessibleCaseIds(user)` returns all case IDs for an admin, and for lawyers/assistants the cases where they are in `assignedLawyers` or `assignedAssistants`. Every service that returns cases, documents, deadlines, events, search or AI results uses it. Never trust a case ID sent by the client without checking it.
 - Events visible to a user: events they created or participate in + events linked to their accessible cases
 - **RAG respects permissions:** vector search always uses a `preFilter` on the case IDs the user can access
@@ -218,6 +223,7 @@ All schemas have `timestamps: true`.
 
 ## Deployment notes
 - **Vercel:** root directory `frontend`, env `BACKEND_URL`
-- **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example`. The free service sleeps when idle, so open the app a few minutes before the demo.
-- **Atlas:** free cluster (500 MB limit), network access allowed for Render, create the vector index on `documentchunks`
+- **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`). The free service sleeps when idle, so open the app a few minutes before the demo.
+- **Atlas:** free cluster (500 MB limit), network access allowed for Render, create the vector index on `documentchunks`. Two databases on the same cluster: **`mizan`** (production, Render's `MONGODB_URI` ends in `/mizan`) and **`mizan-dev`** (local `.env`). A database appears in Atlas once something is written to it.
+- **Seed production:** run `npm run seed` locally with the prod `MONGODB_URI` and `SEED_ADMIN_*` set in the shell (they override `.env`); never put prod values in `.env`.
 - **Cloudinary:** upload with `resource_type: 'raw'`; check the account's security settings allow PDF delivery
