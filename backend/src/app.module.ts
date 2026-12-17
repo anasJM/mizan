@@ -1,8 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { validate, type Env } from './config/env.validation.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -15,7 +20,16 @@ import { HealthModule } from './modules/health/health.module.js';
         uri: config.get('MONGODB_URI', { infer: true }),
       }),
     }),
+    // Global guard: every route needs a signed-in user unless marked @Public().
+    // Users come from CookieJwtProvider (AuthModule). Must come BEFORE AuthorizationModule.
+    AuthenticationModule.forRoot({}),
+    // Global guard: every route must declare who may call it (@Can, @Can.Anyone or @Public).
+    AuthorizationModule.forRoot(),
+    // Rate-limit settings; only routes with ThrottlerGuard use them (login).
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     HealthModule,
+    UsersModule,
+    AuthModule,
   ],
 })
 export class AppModule {}

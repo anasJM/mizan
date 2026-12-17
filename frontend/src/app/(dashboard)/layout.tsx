@@ -1,0 +1,19 @@
+import { CurrentUserProvider } from "@/components/auth/current-user-provider";
+import { Sidebar } from "@/components/layout/sidebar";
+import { Topbar } from "@/components/layout/topbar";
+
+// Shell for every signed-in page. "(dashboard)" is a route group:
+// it shares this layout without adding a segment to the URL.
+export default function DashboardLayout({ children }: LayoutProps<"/">) {
+  return (
+    <CurrentUserProvider>
+      <div className="flex flex-1">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Topbar />
+          <main className="mx-auto w-full max-w-[1200px] flex-1 px-8 py-8">{children}</main>
+        </div>
+      </div>
+    </CurrentUserProvider>
+  );
+}

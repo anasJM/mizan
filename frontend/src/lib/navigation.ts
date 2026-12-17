@@ -1,0 +1,28 @@
+import { LayoutDashboard, Users, type LucideIcon } from "lucide-react";
+import type { Role } from "@/lib/types";
+
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Only these roles see the link (all roles when omitted). */
+  roles?: Role[];
+};
+
+// Each day adds its page here (clients, dossiers, documents, calendrier, assistant…).
+export const NAV_ITEMS: NavItem[] = [
+  { href: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
+  { href: "/utilisateurs", label: "Utilisateurs", icon: Users, roles: ["ADMIN"] },
+];
+
+export function navItemsFor(role: Role): NavItem[] {
+  return NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(role));
+}
+
+/** Title shown in the top bar for the current path. */
+export function pageTitle(pathname: string): string {
+  const item = NAV_ITEMS.find(
+    (nav) => pathname === nav.href || pathname.startsWith(`${nav.href}/`),
+  );
+  return item?.label ?? "Mizan AI";
+}

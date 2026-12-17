@@ -1,15 +1,21 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.validation.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
+  // Render sits behind one proxy: use X-Forwarded-For for the client IP (login rate limit).
+  app.set('trust proxy', 1);
   app.use(helmet());
+  // Fills req.cookies, where CookieJwtProvider reads the auth token.
+  app.use(cookieParser());
   // Browsers go through the Next.js /api rewrite (same origin);
   // CORS only matters for direct calls from the frontend URL.
   app.enableCors({
