@@ -1,0 +1,94 @@
+/**
+ * The one client for the backend. Calls go to /api/* on the same origin;
+ * the Next.js rewrite forwards them to NestJS, and the browser sends the
+ * httpOnly auth cookie automatically.
+ */
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+type ApiOptions = {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+  signal?: AbortSignal;
+};
+
+const FALLBACK_MESSAGES: Record<number, string> = {
+  400: "Certaines informations sont invalides.",
+  401: "Votre session a expiré. Veuillez vous reconnecter.",
+  403: "Vous n'avez pas accès à cette ressource.",
+  404: "Élément introuvable.",
+  409: "Cet élément existe déjà.",
+  429: "Trop de tentatives. Réessayez dans une minute.",
+};
+
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const { method = "GET", body, signal } = options;
+
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      signal,
+      cache: "no-store",
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError(0, "Impossible de joindre le serveur. Vérifiez votre connexion.");
+  }
+
+  if (res.status === 401 && path !== "/auth/login") {
+    await redirectToLogin();
+  }
+
+  if (!res.ok) {
+    // Our backend writes French messages for these; others get a French fallback.
+    const useBackendMessage =
+      [400, 404, 409].includes(res.status) || (res.status === 401 && path === "/auth/login");
+    throw new ApiError(res.status, await readErrorMessage(res, useBackendMessage));
+  }
+
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** Session gone (expired, user deactivated): clear the cookie, then go to /login. */
+async function redirectToLogin(): Promise<void> {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+  const next = window.location.pathname + window.location.search;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload drops the previous user's client state
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+}
+
+/**
+ * NestJS errors look like { statusCode, message }. Our own messages are French
+ * strings; validation errors are arrays of English messages, so those get a
+ * French fallback instead.
+ */
+async function readErrorMessage(res: Response, useBackendMessage: boolean): Promise<string> {
+  const fallback = FALLBACK_MESSAGES[res.status] ?? "Une erreur est survenue. Veuillez réessayer.";
+  if (!useBackendMessage) return fallback;
+  try {
+    const body: unknown = await res.json();
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+    ) {
+      return body.message;
+    }
+  } catch {
+    // Not JSON: use the fallback.
+  }
+  return fallback;
+}
