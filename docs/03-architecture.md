@@ -133,8 +133,19 @@ All schemas have `timestamps: true`.
 **Docs:** LangChain.js changes quickly and many tutorials are outdated. Follow the current official LangChain.js docs for import paths.
 
 **Config (env):** `NVIDIA_API_KEY`, `NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`
-- Pick models on Day 1 from build.nvidia.com (filter by "Free Endpoint"): a **multilingual instruct model** for chat and a **multilingual retrieval embedding model**. Verify with real French *and* Arabic samples before committing. If Arabic quality is poor, try another model; the env var makes switching a one-line change.
 - Free endpoints have usage limits: never re-process a document that is already `READY`, keep test runs small, and handle 429 errors with a clear message.
+
+**Chosen models (Day 1 spike, 17 Dec 2026, `backend/scripts/ai-spike.ts`):**
+| Env var | Value | Why |
+|---|---|---|
+| `LLM_MODEL` | `qwen/qwen4-35b-a3b` | Correct language, category and dates on FR + AR convocations; structured output ~4 s per document |
+| `EMBEDDING_MODEL` | `nvidia/nemotron-3.5-embed-1b` | 4/4 correct retrievals on FR/AR samples, incl. cross-language (FR question → AR passage); < 1 s per batch |
+| `EMBEDDING_DIMENSIONS` | `1024` | The model supports a `dimensions` parameter; 1024 scored the same as its default 2048 at half the storage (Atlas free tier = 500 MB) |
+
+- **Structured output:** `withStructuredOutput(zodSchema, { method: 'functionCalling' })` works with the chosen LLM. The `JsonOutputParser` fallback also works but isn't needed.
+- **Backup LLM:** `nvidia/nemotron-3.5-lightning-30b-a3b`. It was equally accurate, with faster French chat (~6 s vs ~11 s) and slightly cleaner Arabic chat, but structured output took ~10 s per document. Switch if Qwen's RAG answers in Arabic are weak.
+- `NvidiaEmbeddings` sends `dimensions` to the API, so the vector index must use the same value. Changing it means re-embedding every document.
+- Not available to this API key (404): `google/gemma-3-12b-it`, `nvidia/llama-3.2-nv-embedqa-1b-v1`, `nvidia/nv-embedqa-mistral-7b-v2`. `nvidia/nemotron-3.5-embed-8b` worked but was no better, ~9× slower, and has 4096 dims.
 
 **Prompts** live in `modules/ai/prompts/*.ts` as `ChatPromptTemplate`s (one file per task), written in French, with the instruction to answer in the language of the question.
 
