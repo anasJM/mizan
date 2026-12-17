@@ -17,7 +17,7 @@ export function Sidebar() {
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r bg-card">
       <div className="flex h-16 items-center px-5">
         <Link href="/tableau-de-bord" aria-label="Mizan AI, tableau de bord">
-          <Logo />
+          <Logo variant="horizontal" />
         </Link>
       </div>
 

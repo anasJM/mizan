@@ -11,7 +11,7 @@ export default function LoginPage() {
     <main className="flex flex-1 items-center justify-center p-6">
       <div className="flex w-full max-w-sm flex-col items-center gap-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Logo size="lg" />
+          <Logo variant="stacked" priority />
           <p className="text-muted-foreground">
             La gestion de votre cabinet, assistée par l&apos;IA.
           </p>
