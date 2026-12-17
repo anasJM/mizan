@@ -195,17 +195,27 @@ All schemas have `timestamps: true`.
 | `/utilisateurs` | Admin only: create/edit/deactivate users |
 
 ## Brand & UI: "Moderne & sobre"
-- **Name:** Mizan AI. Logo: "Mizan" wordmark + a scale icon (lucide `Scale`)
+- **Name:** Mizan AI. Logo: see "Logo" below
 - **Colors** (set as shadcn CSS variables in `globals.css`):
   - background: off-white `#FAFAF9`; cards: white `#FFFFFF`
   - text: charcoal `#1C1917`; muted text `#78716C`; borders `#E7E5E4`
   - primary / accent: **emerald** `#047857` (hover `#065F46`, light tint `#ECFDF5`)
   - status: red `#DC2626` (overdue), amber `#D97706` (upcoming), emerald (done/ready)
-- **Typography:** Inter (via `next/font`), semibold headings, no serif
+- **Typography:** Inter (via `next/font`) for all interface text, semibold headings, no serif. **Manrope** (`next/font`, CSS variable `--font-brand`, Tailwind class `font-brand`) only for logo text and large headings
 - **Layout:** fixed left sidebar (logo, navigation, user menu at the bottom), top bar with page title + notification bell, content max width ~1200 px
 - **Feel:** lots of white space, thin borders, subtle shadows, rounded `lg` corners, one accent color only
 - AI elements are marked with a small sparkle icon + emerald tint, plus the "Généré par IA, à vérifier" disclaimer
 - Dates in French format (`date-fns` with the `fr` locale), times in 24 h
+
+### Logo
+- **Source files:** `docs/brand/` (`svg/`, `png/`, `favicon/`). Never edit them.
+- **In the app:**
+  - `frontend/public/brand/`: `mizan-logo-horizontal`, `mizan-logo-stacked`, `mizan-symbol`, each with a `-white` version for dark backgrounds (SVG)
+  - `frontend/src/app/`: `favicon.ico`, `icon.svg`, `apple-icon.png` (from `apple-touch-icon.png`), picked up automatically by Next
+- **Component:** `frontend/src/components/brand/logo.tsx`: `<Logo variant="horizontal" | "stacked" | "symbol" theme="light" | "dark" />`, alt text "Mizan AI"; `theme="dark"` uses the white version. Height is set with a Tailwind class (`className="h-10"`). Used today: horizontal in the sidebar, stacked on the login page
+- **Logo colors:** symbol `#064E3B`; pivot and "AI" `#059669`; text `#1C1917`; on dark backgrounds the accents become `#34D399`
+- The logo colors belong to the logo only: **the interface keeps `#047857`** for buttons and the primary accent
+- **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
 
 ## API conventions
 - REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/clients`, `/clients/:id/history`, `/cases`, `/cases/:id/deadlines`, `/documents`, `/documents/:id`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
