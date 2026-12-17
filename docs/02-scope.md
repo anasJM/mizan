@@ -43,7 +43,7 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 
 ## MUST (MVP; the challenge fails without these)
 **Core**
-- [x] Auth: secure login, JWT in httpOnly cookie, roles Admin / Lawyer / Assistant, role guards + case-access checks, admin creates and manages users
+- [x] Auth: secure login, JWT in httpOnly cookie, roles Admin / Lawyer / Assistant, role guards + case-access checks (case access: Day 4), admin creates and manages users
 - [ ] Clients: create, edit, archive; **client history = automatic activity timeline** (created, updated, archived, case opened, document added, status changed…) shown on the client page together with the client's cases
 - [ ] Cases: create, assign lawyers and assistants, status tracking, deadlines (add / complete / overdue highlight)
 - [ ] Documents: upload PDF/DOCX **to a case** (every document belongs to a case in the MVP), organize by category + tags, keyword search
