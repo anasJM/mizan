@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * Environment variables the app needs to start.
  * A variable becomes required here on the day its feature lands
- * (JWT_SECRET on Day 2, NVIDIA_* and CLOUDINARY_* later); see .env.example.
+ * (NVIDIA_* and CLOUDINARY_* later); see .env.example.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production']).default('development'),
@@ -15,6 +15,8 @@ const envSchema = z.object({
       'must start with mongodb:// or mongodb+srv://',
     ),
   FRONTEND_URL: z.url(),
+  // Signs the auth cookie's JWT (HS256 needs 32+ bytes).
+  JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
 });
 
 export type Env = z.infer<typeof envSchema>;
