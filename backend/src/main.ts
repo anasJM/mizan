@@ -1,0 +1,32 @@
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import helmet from 'helmet';
+import { AppModule } from './app.module.js';
+import type { Env } from './config/env.validation.js';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  const config = app.get<ConfigService<Env, true>>(ConfigService);
+
+  app.use(helmet());
+  // Browsers go through the Next.js /api rewrite (same origin);
+  // CORS only matters for direct calls from the frontend URL.
+  app.enableCors({
+    origin: config.get('FRONTEND_URL', { infer: true }),
+    credentials: true,
+  });
+  // Every request body/query is checked against its DTO; unknown fields are rejected.
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+  app.enableShutdownHooks();
+
+  // Render provides PORT and needs the app bound to 0.0.0.0.
+  await app.listen(config.get('PORT', { infer: true }), '0.0.0.0');
+}
+await bootstrap();
