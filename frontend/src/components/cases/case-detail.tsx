@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
+import { CaseDeadlines } from "@/components/cases/case-deadlines";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseStatusSelect } from "@/components/cases/case-status-select";
@@ -12,8 +13,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, ApiError } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { deadlineState, formatDate } from "@/lib/format";
 import { CASE_TYPE_LABELS } from "@/lib/labels";
 import type { Assignee, Case } from "@/lib/types";
 
@@ -23,7 +25,10 @@ type DetailState =
   | { kind: "error"; message: string }
   | { kind: "ready"; kase: Case };
 
-/** /dossiers/[id]: the case overview and its team; edit, status and archive for those allowed. */
+/**
+ * /dossiers/[id]: tabs "Aperçu" (details, team) and "Échéances"; edit, status and archive
+ * for those allowed. Documents, hearings and AI analysis get their tabs on the days they're built.
+ */
 export function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const [state, setState] = useState<DetailState>({ kind: "loading" });
@@ -101,6 +106,7 @@ export function CaseDetail() {
   const { kase } = state;
   const archived = kase.status === "ARCHIVED";
   const onChanged = (updated: Case) => setState({ kind: "ready", kase: updated });
+  const overdue = kase.deadlines.filter((deadline) => deadlineState(deadline) === "overdue").length;
   const info: { label: string; value?: string; dir?: "auto" }[] = [
     { label: "Type", value: CASE_TYPE_LABELS[kase.type] },
     { label: "Juridiction", value: kase.court, dir: "auto" },
@@ -159,43 +165,66 @@ export function CaseDetail() {
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Aperçu</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              {info.map((item) => (
-                <div key={item.label} className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{item.label}</dt>
-                  <dd className="text-sm break-words" dir={item.value ? item.dir : undefined}>
-                    {item.value ?? <span className="text-muted-foreground">—</span>}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {kase.description && (
-              <div className="mt-4 border-t pt-4">
-                <p className="text-xs text-muted-foreground">Description</p>
-                <p className="text-sm whitespace-pre-line" dir="auto">
-                  {kase.description}
-                </p>
-              </div>
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Aperçu</TabsTrigger>
+          <TabsTrigger value="deadlines">
+            Échéances
+            {overdue > 0 && (
+              <span
+                className="ml-1 rounded-full bg-destructive px-1.5 text-xs font-medium text-white"
+                aria-label={`${overdue} en retard`}
+              >
+                {overdue}
+              </span>
             )}
-          </CardContent>
-        </Card>
+          </TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Équipe</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <TeamList title="Avocats" people={kase.assignedLawyers} />
-            <TeamList title="Assistants" people={kase.assignedAssistants} />
-          </CardContent>
-        </Card>
-      </div>
+        <TabsContent value="overview" className="mt-4">
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Aperçu</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                  {info.map((item) => (
+                    <div key={item.label} className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                      <dd className="text-sm break-words" dir={item.value ? item.dir : undefined}>
+                        {item.value ?? <span className="text-muted-foreground">—</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {kase.description && (
+                  <div className="mt-4 border-t pt-4">
+                    <p className="text-xs text-muted-foreground">Description</p>
+                    <p className="text-sm whitespace-pre-line" dir="auto">
+                      {kase.description}
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Équipe</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <TeamList title="Avocats" people={kase.assignedLawyers} />
+                <TeamList title="Assistants" people={kase.assignedAssistants} />
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="deadlines" className="mt-4">
+          <CaseDeadlines kase={kase} onChanged={onChanged} />
+        </TabsContent>
+      </Tabs>
 
       {kase.permissions.edit && (
         <CaseFormDialog

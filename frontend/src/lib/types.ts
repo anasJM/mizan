@@ -74,6 +74,15 @@ export type CaseStatus = "OPEN" | "IN_PROGRESS" | "AWAITING_HEARING" | "CLOSED" 
 
 export type Assignee = { id: string; name: string; isActive: boolean };
 
+/** A case deadline; `dueDate` is a calendar day, "YYYY-MM-DD". */
+export type Deadline = {
+  id: string;
+  title: string;
+  dueDate: string;
+  done: boolean;
+  doneAt?: string;
+};
+
 /** A case (dossier) in a list. */
 export type CaseListItem = {
   id: string;
@@ -86,6 +95,10 @@ export type CaseListItem = {
   client: { id: string; displayName: string; status: ClientStatus } | null;
   assignedLawyers: Assignee[];
   assignedAssistants: Assignee[];
+  /** Deadlines not done whose day has passed (by the server's UTC day). */
+  overdueCount: number;
+  /** The earliest deadline not done yet, overdue or not. */
+  nextDeadline: Deadline | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -94,6 +107,8 @@ export type CaseListItem = {
 export type Case = CaseListItem & {
   description?: string;
   createdBy: { id: string; name: string } | null;
+  /** Sorted by due day. */
+  deadlines: Deadline[];
   permissions: { edit: boolean; changeStatus: boolean; manageDeadlines: boolean };
 };
 

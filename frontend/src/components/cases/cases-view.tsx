@@ -13,12 +13,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { deadlineState, formatDate, formatDay } from "@/lib/format";
 import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS } from "@/lib/labels";
 import type { CaseListItem, CaseStatus, Paginated } from "@/lib/types";
 
 const PAGE_SIZE = 20;
-const COLUMNS = 6;
+// One entry per column. Narrower screens drop the least useful ones so the table fits.
+const LAWYERS_CELL = "hidden 2xl:table-cell";
+const UPDATED_CELL = "hidden 2xl:table-cell";
+// "Prochaine échéance" is the last column shown below 2xl, so it gets the right padding there.
+const NEXT_CELL = "pr-4 2xl:pr-2";
+const COLUMN_CLASSES = ["pl-4", "", "", "", LAWYERS_CELL, NEXT_CELL, `pr-4 ${UPDATED_CELL}`];
+const COLUMNS = COLUMN_CLASSES.length;
 
 type StatusFilter = CaseStatus | "ONGOING" | "ALL";
 
@@ -131,16 +137,17 @@ export function CasesView() {
               <TableHead>Intitulé</TableHead>
               <TableHead>Client</TableHead>
               <TableHead>Statut</TableHead>
-              <TableHead>Avocats</TableHead>
-              <TableHead className="pr-4">Mis à jour</TableHead>
+              <TableHead className={LAWYERS_CELL}>Avocats</TableHead>
+              <TableHead className={NEXT_CELL}>Prochaine échéance</TableHead>
+              <TableHead className={`pr-4 ${UPDATED_CELL}`}>Mis à jour</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {state.kind === "loading" &&
               Array.from({ length: 5 }, (_, index) => (
                 <TableRow key={index}>
-                  {Array.from({ length: COLUMNS }, (_, cell) => (
-                    <TableCell key={cell} className={cell === 0 ? "pl-4" : undefined}>
+                  {COLUMN_CLASSES.map((className, cell) => (
+                    <TableCell key={cell} className={className || undefined}>
                       <Skeleton className="h-4 w-full max-w-32" />
                     </TableCell>
                   ))}
@@ -186,7 +193,7 @@ export function CasesView() {
                       {kase.reference}
                     </Link>
                   </TableCell>
-                  <TableCell className="max-w-64">
+                  <TableCell className="max-w-44 xl:max-w-64">
                     <p className="truncate" dir="auto">
                       {kase.title}
                     </p>
@@ -198,12 +205,15 @@ export function CasesView() {
                   <TableCell>
                     <CaseStatusBadge status={kase.status} />
                   </TableCell>
-                  <TableCell className="max-w-48 truncate">
+                  <TableCell className={`max-w-48 truncate ${LAWYERS_CELL}`}>
                     {kase.assignedLawyers.map((lawyer) => lawyer.name).join(", ") || (
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="pr-4 text-muted-foreground">{formatDate(kase.updatedAt)}</TableCell>
+                  <TableCell className={`max-w-40 xl:max-w-48 ${NEXT_CELL}`}>
+                    <NextDeadline kase={kase} />
+                  </TableCell>
+                  <TableCell className={`pr-4 text-muted-foreground ${UPDATED_CELL}`}>{formatDate(kase.updatedAt)}</TableCell>
                 </TableRow>
               ))}
           </TableBody>
@@ -239,6 +249,33 @@ export function CasesView() {
           onSaved={(saved) => router.push(`/dossiers/${saved.id}`)}
         />
       )}
+    </div>
+  );
+}
+
+const NEXT_DEADLINE_STYLES = {
+  overdue: "text-destructive",
+  soon: "text-warning",
+  later: "",
+  done: "",
+} as const;
+
+/** The earliest deadline still to do: red when overdue, amber within 7 days. */
+function NextDeadline({ kase }: { kase: CaseListItem }) {
+  const next = kase.nextDeadline;
+  if (!next) return <span className="text-muted-foreground">—</span>;
+  const state = deadlineState(next);
+  // The next one is the oldest overdue; say when there are more.
+  const moreOverdue = kase.overdueCount - (state === "overdue" ? 1 : 0);
+  return (
+    <div className="min-w-0">
+      <p className={`whitespace-nowrap font-medium ${NEXT_DEADLINE_STYLES[state]}`}>
+        {formatDay(next.dueDate)}
+        {moreOverdue > 0 && <span className="text-xs text-destructive"> +{moreOverdue} en retard</span>}
+      </p>
+      <p className="truncate text-xs text-muted-foreground" dir="auto" title={next.title}>
+        {next.title}
+      </p>
     </div>
   );
 }
