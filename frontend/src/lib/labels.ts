@@ -82,3 +82,6 @@ export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
 };
 
 export const CASE_STATUSES: CaseStatus[] = ["OPEN", "IN_PROGRESS", "AWAITING_HEARING", "CLOSED", "ARCHIVED"];
+
+/** Statuses picked in the status menu; "Archivé" goes through the archive button. */
+export const SETTABLE_CASE_STATUSES: CaseStatus[] = ["OPEN", "IN_PROGRESS", "AWAITING_HEARING", "CLOSED"];

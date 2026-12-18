@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, RefreshCw, SearchX } from "lucide-react";
+import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
+import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
+import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
+import { CaseStatusSelect } from "@/components/cases/case-status-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,11 +23,12 @@ type DetailState =
   | { kind: "error"; message: string }
   | { kind: "ready"; kase: Case };
 
-/** /dossiers/[id]: the case overview and its team. */
+/** /dossiers/[id]: the case overview and its team; edit, status and archive for those allowed. */
 export function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
+  const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -95,6 +99,8 @@ export function CaseDetail() {
   }
 
   const { kase } = state;
+  const archived = kase.status === "ARCHIVED";
+  const onChanged = (updated: Case) => setState({ kind: "ready", kase: updated });
   const info: { label: string; value?: string; dir?: "auto" }[] = [
     { label: "Type", value: CASE_TYPE_LABELS[kase.type] },
     { label: "Juridiction", value: kase.court, dir: "auto" },
@@ -109,24 +115,49 @@ export function CaseDetail() {
     <div className="flex flex-col gap-6">
       {backLink}
 
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-muted-foreground">{kase.reference}</p>
-        <h2 className="text-2xl font-semibold" dir="auto">
-          {kase.title}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <CaseStatusBadge status={kase.status} />
-          <Badge variant="outline">{CASE_TYPE_LABELS[kase.type]}</Badge>
-          {kase.client && (
-            <span className="text-muted-foreground">
-              Client :{" "}
-              <Link href={`/clients/${kase.client.id}`} className="text-foreground hover:underline" dir="auto">
-                {kase.client.displayName}
-              </Link>
-            </span>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-muted-foreground">{kase.reference}</p>
+          <h2 className="text-2xl font-semibold" dir="auto">
+            {kase.title}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <CaseStatusBadge status={kase.status} />
+            <Badge variant="outline">{CASE_TYPE_LABELS[kase.type]}</Badge>
+            {kase.client && (
+              <span className="text-muted-foreground">
+                Client :{" "}
+                <Link
+                  href={`/clients/${kase.client.id}`}
+                  className="text-foreground hover:underline"
+                  dir="auto"
+                >
+                  {kase.client.displayName}
+                </Link>
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {kase.permissions.changeStatus && !archived && (
+            <CaseStatusSelect kase={kase} onDone={onChanged} />
           )}
+          {kase.permissions.edit && !archived && (
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <Pencil data-icon="inline-start" aria-hidden="true" />
+              Modifier
+            </Button>
+          )}
+          {kase.permissions.changeStatus && <ArchiveCaseButton kase={kase} onDone={onChanged} />}
         </div>
       </div>
+
+      {archived && (
+        <p className="rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
+          Ce dossier est archivé : il est en lecture seule.
+          {kase.permissions.changeStatus && " Restaurez-le pour le modifier."}
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -165,6 +196,15 @@ export function CaseDetail() {
           </CardContent>
         </Card>
       </div>
+
+      {kase.permissions.edit && (
+        <CaseFormDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          kase={kase}
+          onSaved={onChanged}
+        />
+      )}
     </div>
   );
 }
