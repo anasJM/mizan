@@ -11,12 +11,12 @@ import { duplicateKeyField, escapeRegex, isDuplicateKeyError } from '../../commo
 import { ActivityService } from '../activity/activity.service.js';
 import type { ActivityEntry } from '../activity/activity.types.js';
 import type { AuthUser, Paginated } from '../users/users.types.js';
+import { clientDisplayName } from './client-name.js';
 import {
   CLIENT_TEXT_FIELDS,
   COMPANY_ONLY_FIELDS,
   PERSON_ONLY_FIELDS,
   type ClientTextField,
-  type ClientType,
   type ClientValues,
   type ClientView,
 } from './clients.types.js';
@@ -239,11 +239,6 @@ function applyTypeRules(values: ClientValues): void {
   }
 }
 
-function displayName(type: ClientType, values: Partial<Record<ClientTextField, string>>): string {
-  if (type === 'COMPANY' && values.companyName) return values.companyName;
-  return [values.firstName, values.lastName].filter(Boolean).join(' ');
-}
-
 function toView(
   client: Omit<ClientDocument, 'createdBy'> & { createdBy: PopulatedCreator },
 ): ClientView {
@@ -257,7 +252,7 @@ function toView(
     type: client.type,
     ...values,
     status: client.status,
-    displayName: displayName(client.type, values),
+    displayName: clientDisplayName({ type: client.type, ...values }),
     createdBy: client.createdBy
       ? { id: client.createdBy._id.toString(), name: client.createdBy.name }
       : null,
