@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, type LucideIcon } from "lucide-react";
+import { Contact, LayoutDashboard, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/lib/types";
 
 export type NavItem = {
@@ -9,9 +9,10 @@ export type NavItem = {
   roles?: Role[];
 };
 
-// Each day adds its page here (clients, dossiers, documents, calendrier, assistant…).
+// Each day adds its page here (dossiers, documents, calendrier, assistant…).
 export const NAV_ITEMS: NavItem[] = [
   { href: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
+  { href: "/clients", label: "Clients", icon: Contact },
   { href: "/utilisateurs", label: "Utilisateurs", icon: Users, roles: ["ADMIN"] },
 ];
 
