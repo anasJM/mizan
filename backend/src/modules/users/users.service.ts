@@ -106,7 +106,7 @@ export class UsersService {
 
     try {
       const user = await this.userModel.findByIdAndUpdate(id, update, {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       });
       if (!user) throw new NotFoundException('Utilisateur introuvable');

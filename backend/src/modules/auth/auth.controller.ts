@@ -17,6 +17,7 @@ import type { AuthUser } from '../users/users.types.js';
 import { AUTH_COOKIE, AUTH_TTL_MS } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { loginTracker } from './login-tracker.js';
 
 @Controller('auth')
 export class AuthController {
@@ -35,10 +36,10 @@ export class AuthController {
   }
 
   // @Public(): skips the global auth guard (you can't be signed in yet).
-  // 5 attempts per minute per IP against password guessing.
+  // 5 attempts per minute per IP + email against password guessing (see login-tracker.ts).
   @Public()
   @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 5, ttl: 60_000, getTracker: loginTracker } })
   @Post('login')
   @HttpCode(200)
   async login(
