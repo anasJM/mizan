@@ -20,6 +20,10 @@ export const CASE_STATUSES = [
 ] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
 
+/** Statuses set with PATCH /cases/:id/status; ARCHIVED only through archive/unarchive. */
+export const SETTABLE_STATUSES = ['OPEN', 'IN_PROGRESS', 'AWAITING_HEARING', 'CLOSED'] as const;
+export type SettableStatus = (typeof SETTABLE_STATUSES)[number];
+
 /** Statuses of a case still being worked on (the list's default filter). */
 export const ONGOING_STATUSES: readonly CaseStatus[] = ['OPEN', 'IN_PROGRESS', 'AWAITING_HEARING'];
 

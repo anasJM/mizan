@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { AuthorizationService } from '@nestjs/authorization';
 import { Types, type Model, type PopulateOptions, type QueryFilter } from 'mongoose';
@@ -17,11 +22,15 @@ import {
   type AssigneeView,
   type CaseAssignment,
   type CaseListItem,
+  type CaseStatus,
   type CaseTextField,
+  type CaseType,
   type CaseView,
+  type SettableStatus,
 } from './cases.types.js';
 import type { CreateCaseDto } from './dto/create-case.dto.js';
 import type { ListCasesQueryDto } from './dto/list-cases-query.dto.js';
+import type { UpdateCaseDto } from './dto/update-case.dto.js';
 import { Case, type CaseDocument } from './schemas/case.schema.js';
 import { Counter } from './schemas/counter.schema.js';
 
@@ -30,6 +39,10 @@ const NO_LAWYER = 'Assignez au moins un avocat au dossier';
 const BAD_LAWYER = 'Les avocats assignés doivent être des comptes Avocat ou Administrateur';
 const BAD_ASSISTANT = 'Les assistants assignés doivent être des comptes Assistant';
 const INACTIVE_ASSIGNEE = 'Un compte désactivé ne peut pas être assigné à un dossier';
+const CANT_REMOVE_SELF = 'Vous ne pouvez pas vous retirer vous-même de ce dossier';
+const CASE_ARCHIVED = 'Ce dossier est archivé. Restaurez-le pour le modifier.';
+const CHANGED_MEANWHILE =
+  'Le dossier vient d’être modifié par quelqu’un d’autre. Rechargez la page.';
 
 /** Fields searched by `?q=`: every word typed must match one of them. */
 const SEARCH_FIELDS = ['reference', 'title', 'court', 'opposingParty'] as const;
@@ -156,6 +169,175 @@ export class CasesService {
   }
 
   /**
+   * Changes only the fields sent (`null` clears a text field). Admin or an assigned lawyer;
+   * archived cases are read-only; a lawyer can't take themselves off the case.
+   */
+  async update(actor: AuthUser, id: string, dto: UpdateCaseDto): Promise<CaseView> {
+    const current = await this.caseAccess.findAccessible(actor, id); // 404 first
+    await this.authorization.authorize(CasePolicy, 'edit', actor, assignmentOfDocument(current)); // then 403
+    if (current.status === 'ARCHIVED') throw new BadRequestException(CASE_ARCHIVED);
+
+    const changed: string[] = [];
+    const $set: { title?: string; type?: CaseType } & Partial<Record<CaseTextField, string>> & {
+        assignedLawyers?: string[];
+        assignedAssistants?: string[];
+      } = {};
+    const $unset: Partial<Record<CaseTextField, 1>> = {};
+
+    if (dto.title !== undefined && dto.title !== current.title) {
+      changed.push('title');
+      $set.title = dto.title;
+    }
+    if (dto.type !== undefined && dto.type !== current.type) {
+      changed.push('type');
+      $set.type = dto.type;
+    }
+    for (const field of CASE_TEXT_FIELDS) {
+      const sent = dto[field];
+      if (sent === undefined) continue;
+      const before = current[field] ?? undefined;
+      const after = sent ?? undefined;
+      if (before === after) continue;
+      changed.push(field);
+      if (after === undefined) $unset[field] = 1;
+      else $set[field] = after;
+    }
+
+    // Assignees: the merged lists are checked; only people added now must be active.
+    const currentLawyers = current.assignedLawyers.map((userId) => userId.toString());
+    const currentAssistants = current.assignedAssistants.map((userId) => userId.toString());
+    const lawyers = dto.assignedLawyers ?? currentLawyers;
+    const assistants = dto.assignedAssistants ?? currentAssistants;
+    const lawyersChanged = !sameIds(lawyers, currentLawyers);
+    const assistantsChanged = !sameIds(assistants, currentAssistants);
+    if (lawyersChanged || assistantsChanged) {
+      if (
+        actor.role === 'LAWYER' &&
+        currentLawyers.includes(actor.id) &&
+        !lawyers.includes(actor.id)
+      ) {
+        throw new BadRequestException(CANT_REMOVE_SELF);
+      }
+      const added = [
+        ...lawyers.filter((userId) => !currentLawyers.includes(userId)),
+        ...assistants.filter((userId) => !currentAssistants.includes(userId)),
+      ];
+      await this.checkAssignees(lawyers, assistants, added);
+      if (lawyersChanged) {
+        changed.push('assignedLawyers');
+        $set.assignedLawyers = lawyers;
+      }
+      if (assistantsChanged) {
+        changed.push('assignedAssistants');
+        $set.assignedAssistants = assistants;
+      }
+    }
+    if (changed.length === 0) return this.findOne(actor, id);
+
+    // The status condition guards against an archive landing between the read and this write.
+    const updated = await this.caseModel.findOneAndUpdate(
+      { _id: id, status: { $ne: 'ARCHIVED' } },
+      {
+        ...(Object.keys($set).length > 0 && { $set }),
+        ...(Object.keys($unset).length > 0 && { $unset }),
+      },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!updated) throw new BadRequestException(CASE_ARCHIVED);
+
+    await this.logCase(actor, current, 'UPDATED', { fields: changed });
+    return this.findOne(actor, id);
+  }
+
+  /** OPEN / IN_PROGRESS / AWAITING_HEARING / CLOSED. Admin or an assigned lawyer. */
+  async changeStatus(actor: AuthUser, id: string, status: SettableStatus): Promise<CaseView> {
+    const current = await this.caseAccess.findAccessible(actor, id);
+    await this.authorization.authorize(
+      CasePolicy,
+      'changeStatus',
+      actor,
+      assignmentOfDocument(current),
+    );
+    if (current.status === 'ARCHIVED') throw new BadRequestException(CASE_ARCHIVED);
+    if (current.status === status) return this.findOne(actor, id);
+
+    // Only if the status is still the one we read: no lost change, no wrong "from" in the history.
+    const updated = await this.caseModel.findOneAndUpdate(
+      { _id: id, status: current.status },
+      { status },
+      { returnDocument: 'after' },
+    );
+    if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+
+    await this.logCase(actor, current, 'STATUS_CHANGED', { from: current.status, to: status });
+    return this.findOne(actor, id);
+  }
+
+  /** Read-only until restored; remembers the status to restore. Safe to call twice. */
+  async archive(actor: AuthUser, id: string): Promise<CaseView> {
+    const current = await this.caseAccess.findAccessible(actor, id);
+    await this.authorization.authorize(
+      CasePolicy,
+      'changeStatus',
+      actor,
+      assignmentOfDocument(current),
+    );
+    if (current.status === 'ARCHIVED') return this.findOne(actor, id);
+
+    const updated = await this.caseModel.findOneAndUpdate(
+      { _id: id, status: current.status },
+      { status: 'ARCHIVED', previousStatus: current.status },
+      { returnDocument: 'after' },
+    );
+    if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+
+    await this.logCase(actor, current, 'ARCHIVED');
+    return this.findOne(actor, id);
+  }
+
+  /** Back to the status it had before archiving (OPEN if unknown). Safe to call twice. */
+  async unarchive(actor: AuthUser, id: string): Promise<CaseView> {
+    const current = await this.caseAccess.findAccessible(actor, id);
+    await this.authorization.authorize(
+      CasePolicy,
+      'changeStatus',
+      actor,
+      assignmentOfDocument(current),
+    );
+    if (current.status !== 'ARCHIVED') return this.findOne(actor, id);
+
+    const restored: CaseStatus = current.previousStatus ?? 'OPEN';
+    const updated = await this.caseModel.findOneAndUpdate(
+      { _id: id, status: 'ARCHIVED' },
+      { $set: { status: restored }, $unset: { previousStatus: 1 } },
+      { returnDocument: 'after' },
+    );
+    if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+
+    await this.logCase(actor, current, 'UNARCHIVED', { to: restored });
+    return this.findOne(actor, id);
+  }
+
+  /** A history entry on the case's client timeline, labelled with the case reference. */
+  private logCase(
+    actor: AuthUser,
+    kase: CaseDocument,
+    action: 'UPDATED' | 'STATUS_CHANGED' | 'ARCHIVED' | 'UNARCHIVED',
+    details: { fields?: string[]; from?: string; to?: string } = {},
+  ): Promise<void> {
+    const id = kase._id.toString();
+    return this.activityService.log({
+      entityType: 'CASE',
+      entityId: id,
+      clientId: kase.client.toString(),
+      caseId: id,
+      action,
+      userId: actor.id,
+      details: { ...details, label: kase.reference },
+    });
+  }
+
+  /**
    * Lawyers must be LAWYER or ADMIN accounts and assistants ASSISTANT accounts;
    * `mustBeActive` lists the ids being added now (someone deactivated later may stay assigned).
    */
@@ -208,6 +390,18 @@ export class CasesService {
       permissions: { edit, changeStatus, manageDeadlines },
     };
   }
+}
+
+/** Same members, in any order. */
+function sameIds(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+function assignmentOfDocument(kase: CaseDocument): CaseAssignment {
+  return {
+    assignedLawyers: kase.assignedLawyers.map((userId) => userId.toString()),
+    assignedAssistants: kase.assignedAssistants.map((userId) => userId.toString()),
+  };
 }
 
 function assignmentOf(found: PopulatedCase): CaseAssignment {
