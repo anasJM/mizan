@@ -1,39 +1,71 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-type LogoVariant = "horizontal" | "stacked" | "symbol";
-type LogoTheme = "light" | "dark";
+type LogoVariant = "horizontal" | "stacked" | "icon";
+type LogoBackground = "light" | "dark" | "emerald";
 
 type LogoProps = {
   variant?: LogoVariant;
-  /** "dark" = the logo sits on a dark background, so the white version is used. */
-  theme?: LogoTheme;
-  /** Set the height with a Tailwind class (e.g. "h-10"); the width follows. */
+  /** Color of what the logo sits on; picks the matching file. */
+  background?: LogoBackground;
+  /** Height in px; the width follows the SVG's aspect ratio. */
+  height?: number;
   className?: string;
   /** Load eagerly when the logo is above the fold (login page). */
   priority?: boolean;
 };
 
-// Intrinsic sizes come from each SVG's viewBox (files in public/brand/, copied from docs/brand/svg/).
-const LOGOS: Record<LogoVariant, { file: string; width: number; height: number; defaultClass: string }> = {
-  horizontal: { file: "mizan-logo-horizontal", width: 313, height: 82, defaultClass: "h-8" },
-  stacked: { file: "mizan-logo-stacked", width: 136, height: 131, defaultClass: "h-24" },
-  symbol: { file: "mizan-symbol", width: 78, height: 82, defaultClass: "h-8" },
+// Files in public/brand/, copied from docs/brand/svg/. Ratios come from each SVG's viewBox.
+const LOGOS: Record<
+  LogoVariant,
+  { files: Record<LogoBackground, string>; ratio: number; defaultHeight: number }
+> = {
+  horizontal: {
+    files: {
+      light: "mizan-logo-primary",
+      dark: "mizan-logo-primary-on-dark",
+      emerald: "mizan-logo-primary-on-emerald",
+    },
+    ratio: 423.12 / 120,
+    defaultHeight: 32,
+  },
+  stacked: {
+    // No emerald stacked file: the white version works on emerald too.
+    files: {
+      light: "mizan-logo-primary-stacked",
+      dark: "mizan-logo-primary-stacked-white",
+      emerald: "mizan-logo-primary-stacked-white",
+    },
+    ratio: 199.38 / 178.4,
+    defaultHeight: 96,
+  },
+  icon: {
+    // The tile has its own dark background, so one file fits every background.
+    files: { light: "mizan-app-icon", dark: "mizan-app-icon", emerald: "mizan-app-icon" },
+    ratio: 1,
+    defaultHeight: 32,
+  },
 };
 
 /** The official Mizan AI logo. Always use this component; never point an <img> at the files. */
-export function Logo({ variant = "horizontal", theme = "light", className, priority }: LogoProps) {
-  const { file, width, height, defaultClass } = LOGOS[variant];
-  const src = `/brand/${file}${theme === "dark" ? "-white" : ""}.svg`;
+export function Logo({
+  variant = "horizontal",
+  background = "light",
+  height,
+  className,
+  priority,
+}: LogoProps) {
+  const { files, ratio, defaultHeight } = LOGOS[variant];
+  const h = height ?? defaultHeight;
 
   return (
     <Image
-      src={src}
+      src={`/brand/${files[background]}.svg`}
       alt="Mizan AI"
-      width={width}
-      height={height}
+      width={Math.round(h * ratio)}
+      height={h}
       priority={priority}
-      className={cn(defaultClass, "w-auto select-none", className)}
+      className={cn("shrink-0 select-none", className)}
     />
   );
 }
