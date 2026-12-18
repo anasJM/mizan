@@ -1,0 +1,190 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft, RefreshCw, SearchX } from "lucide-react";
+import { CaseStatusBadge } from "@/components/cases/case-status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api, ApiError } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import { CASE_TYPE_LABELS } from "@/lib/labels";
+import type { Assignee, Case } from "@/lib/types";
+
+type DetailState =
+  | { kind: "loading" }
+  | { kind: "not-found" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; kase: Case };
+
+/** /dossiers/[id]: the case overview and its team. */
+export function CaseDetail() {
+  const { id } = useParams<{ id: string }>();
+  const [state, setState] = useState<DetailState>({ kind: "loading" });
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // Loading state before each fetch is intended.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState({ kind: "loading" });
+    api<Case>(`/cases/${id}`, { signal: controller.signal })
+      .then((kase) => setState({ kind: "ready", kase }))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        // 404 = doesn't exist or not assigned to this user; 400 = malformed id in the URL.
+        if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+          setState({ kind: "not-found" });
+        } else {
+          setState({
+            kind: "error",
+            message: error instanceof ApiError ? error.message : "Une erreur est survenue.",
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [id, retryKey]);
+
+  const backLink = (
+    <Link
+      href="/dossiers"
+      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      Dossiers
+    </Link>
+  );
+
+  if (state.kind === "loading") {
+    return (
+      <div className="flex flex-col gap-6" aria-busy="true">
+        {backLink}
+        <Skeleton className="h-8 w-80" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-56 lg:col-span-2" />
+          <Skeleton className="h-56" />
+        </div>
+      </div>
+    );
+  }
+
+  if (state.kind === "not-found" || state.kind === "error") {
+    const notFound = state.kind === "not-found";
+    return (
+      <div className="flex flex-col gap-6">
+        {backLink}
+        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
+          <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
+          <p className="font-medium">{notFound ? "Dossier introuvable" : state.message}</p>
+          {notFound ? (
+            <p className="text-sm text-muted-foreground">
+              Ce dossier n&apos;existe pas ou ne vous est pas assigné.
+            </p>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setRetryKey((key) => key + 1)}>
+              <RefreshCw data-icon="inline-start" aria-hidden="true" />
+              Réessayer
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const { kase } = state;
+  const info: { label: string; value?: string; dir?: "auto" }[] = [
+    { label: "Type", value: CASE_TYPE_LABELS[kase.type] },
+    { label: "Juridiction", value: kase.court, dir: "auto" },
+    { label: "Partie adverse", value: kase.opposingParty, dir: "auto" },
+    {
+      label: "Ouvert",
+      value: `le ${formatDate(kase.createdAt)}${kase.createdBy ? ` par ${kase.createdBy.name}` : ""}`,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-6">
+      {backLink}
+
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium text-muted-foreground">{kase.reference}</p>
+        <h2 className="text-2xl font-semibold" dir="auto">
+          {kase.title}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <CaseStatusBadge status={kase.status} />
+          <Badge variant="outline">{CASE_TYPE_LABELS[kase.type]}</Badge>
+          {kase.client && (
+            <span className="text-muted-foreground">
+              Client :{" "}
+              <Link href={`/clients/${kase.client.id}`} className="text-foreground hover:underline" dir="auto">
+                {kase.client.displayName}
+              </Link>
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Aperçu</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              {info.map((item) => (
+                <div key={item.label} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                  <dd className="text-sm break-words" dir={item.value ? item.dir : undefined}>
+                    {item.value ?? <span className="text-muted-foreground">—</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {kase.description && (
+              <div className="mt-4 border-t pt-4">
+                <p className="text-xs text-muted-foreground">Description</p>
+                <p className="text-sm whitespace-pre-line" dir="auto">
+                  {kase.description}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Équipe</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <TeamList title="Avocats" people={kase.assignedLawyers} />
+            <TeamList title="Assistants" people={kase.assignedAssistants} />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function TeamList({ title, people }: { title: string; people: Assignee[] }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-xs text-muted-foreground">{title}</p>
+      {people.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Aucun</p>
+      ) : (
+        <ul className="flex flex-col gap-1 text-sm">
+          {people.map((person) => (
+            <li key={person.id} dir="auto">
+              {person.name}
+              {!person.isActive && <span className="text-muted-foreground"> (inactif)</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

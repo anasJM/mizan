@@ -1,4 +1,11 @@
-import type { ActivityAction, ClientStatus, ClientType, Role } from "@/lib/types";
+import type {
+  ActivityAction,
+  CaseStatus,
+  CaseType,
+  ClientStatus,
+  ClientType,
+  Role,
+} from "@/lib/types";
 
 /** French labels for enum values coming from the API. */
 export const ROLE_LABELS: Record<Role, string> = {
@@ -45,3 +52,33 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
   CASE_OPENED: "Dossier ouvert",
   DOCUMENT_ADDED: "Document ajouté",
 };
+
+export const CASE_TYPE_LABELS: Record<CaseType, string> = {
+  CIVIL: "Civil",
+  COMMERCIAL: "Commercial",
+  PENAL: "Pénal",
+  FAMILY: "Famille",
+  LABOR: "Social",
+  ADMINISTRATIVE: "Administratif",
+  OTHER: "Autre",
+};
+
+export const CASE_TYPES: CaseType[] = [
+  "CIVIL",
+  "COMMERCIAL",
+  "PENAL",
+  "FAMILY",
+  "LABOR",
+  "ADMINISTRATIVE",
+  "OTHER",
+];
+
+export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
+  OPEN: "Ouvert",
+  IN_PROGRESS: "En cours",
+  AWAITING_HEARING: "En attente d'audience",
+  CLOSED: "Clôturé",
+  ARCHIVED: "Archivé",
+};
+
+export const CASE_STATUSES: CaseStatus[] = ["OPEN", "IN_PROGRESS", "AWAITING_HEARING", "CLOSED", "ARCHIVED"];

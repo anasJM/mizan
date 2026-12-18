@@ -61,3 +61,41 @@ export type Paginated<T> = {
   page: number;
   limit: number;
 };
+
+export type CaseType =
+  | "CIVIL"
+  | "COMMERCIAL"
+  | "PENAL"
+  | "FAMILY"
+  | "LABOR"
+  | "ADMINISTRATIVE"
+  | "OTHER";
+export type CaseStatus = "OPEN" | "IN_PROGRESS" | "AWAITING_HEARING" | "CLOSED" | "ARCHIVED";
+
+export type Assignee = { id: string; name: string; isActive: boolean };
+
+/** A case (dossier) in a list. */
+export type CaseListItem = {
+  id: string;
+  reference: string;
+  title: string;
+  type: CaseType;
+  status: CaseStatus;
+  court?: string;
+  opposingParty?: string;
+  client: { id: string; displayName: string; status: ClientStatus } | null;
+  assignedLawyers: Assignee[];
+  assignedAssistants: Assignee[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A case as GET /cases/:id returns it, with what the signed-in user may do on it. */
+export type Case = CaseListItem & {
+  description?: string;
+  createdBy: { id: string; name: string } | null;
+  permissions: { edit: boolean; changeStatus: boolean; manageDeadlines: boolean };
+};
+
+/** An active user who can be assigned to a case (GET /users/assignable). */
+export type AssignableUser = { id: string; name: string; role: Role };
