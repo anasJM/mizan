@@ -3,7 +3,7 @@
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
 **Last updated:** 18 Dec 2026 (end of Day 3)
-**Current day in plan:** Day 3 done (18 Dec) → next is Day 4 (Cases). On schedule
+**Current day in plan:** Day 4 (Cases) in progress, branch `feat/cases`. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -36,10 +36,10 @@
   - Verified: 30 curl checks locally, browser click-through by Anas (incl. error state), deployed: `/api/clients` 401 without cookie, `/clients` redirects to login, rate limit 429 on the 6th try
 
 ## In progress
-- Nothing
+- Day 4: cases + `CaseAccessService` (branch `feat/cases`), in 4 slices: create/list/view → edit/status/archive → deadlines → client page + history filter
 
 ## Next (Day 4: Cases)
-- [ ] Anas: change the prod admin password (shown in the Day 2 chat); click through the deployed app (lawyer view, deactivation, create + archive a client and check its timeline)
+- [x] Anas: change the prod admin password (shown in the Day 2 chat); click through the deployed app (lawyer view, deactivation, create + archive a client and check its timeline). Done, confirmed 18 Dec
 - [ ] Case schema (`reference` `DOS-2026-0001` unique, title, description?, client, assigned lawyers/assistants, type, status, court?, opposingParty?, deadlines[], createdBy), `CasePolicy`
 - [ ] `CaseAccessService.getAccessibleCaseIds(user)` (`modules/access/`): admin = all, others = assigned cases; used by every case query
 - [ ] Cases routes: list (status filter, only accessible cases), create (admin + lawyers), detail, edit, status change, archive (admin + assigned lawyer), assign lawyers/assistants, deadlines (add / complete / overdue)
@@ -90,4 +90,4 @@
 - Qwen 4 used one odd Arabic word in a chat answer: check Arabic RAG answers on Day 8, switch to the backup LLM if weak
 - Day 1 took two calendar days; Days 2 and 3 were each finished the same day: on schedule
 - ~~Login rate limit behind Vercel~~: fixed on Day 3 (keyed on the email, 429 confirmed in production)
-- The deployed app has only been checked with curl and locally in a browser; a click-through of the deployed app by Anas is still to do (see Next)
+- ~~Deployed app only checked with curl~~: browser click-through of the deployed app done by Anas (18 Dec)
