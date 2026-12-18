@@ -11,7 +11,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
-  // Render sits behind one proxy: use X-Forwarded-For for the client IP (login rate limit).
+  // Render sits behind one proxy: req.ip comes from X-Forwarded-For. Behind the Vercel
+  // rewrite that is Vercel's IP, not the visitor's, so the login limit keys on the email.
   app.set('trust proxy', 1);
   app.use(helmet());
   // Fills req.cookies, where CookieJwtProvider reads the auth token.

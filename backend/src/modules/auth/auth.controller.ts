@@ -36,7 +36,7 @@ export class AuthController {
   }
 
   // @Public(): skips the global auth guard (you can't be signed in yet).
-  // 5 attempts per minute per IP + email against password guessing (see login-tracker.ts).
+  // 5 attempts per minute per email against password guessing (see login-tracker.ts).
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60_000, getTracker: loginTracker } })
