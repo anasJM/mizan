@@ -26,12 +26,14 @@ import {
   type CaseTextField,
   type CaseType,
   type CaseView,
+  type DeadlineView,
   type SettableStatus,
 } from './cases.types.js';
+import { dateToDay, todayDay } from './deadline-dates.js';
 import type { CreateCaseDto } from './dto/create-case.dto.js';
 import type { ListCasesQueryDto } from './dto/list-cases-query.dto.js';
 import type { UpdateCaseDto } from './dto/update-case.dto.js';
-import { Case, type CaseDocument } from './schemas/case.schema.js';
+import { Case, type CaseDocument, type DeadlineDocument } from './schemas/case.schema.js';
 import { Counter } from './schemas/counter.schema.js';
 
 const CLIENT_ARCHIVED = 'Ce client est archivé : restaurez-le avant de lui ouvrir un dossier';
@@ -40,8 +42,8 @@ const BAD_LAWYER = 'Les avocats assignés doivent être des comptes Avocat ou Ad
 const BAD_ASSISTANT = 'Les assistants assignés doivent être des comptes Assistant';
 const INACTIVE_ASSIGNEE = 'Un compte désactivé ne peut pas être assigné à un dossier';
 const CANT_REMOVE_SELF = 'Vous ne pouvez pas vous retirer vous-même de ce dossier';
-const CASE_ARCHIVED = 'Ce dossier est archivé. Restaurez-le pour le modifier.';
-const CHANGED_MEANWHILE =
+export const CASE_ARCHIVED = 'Ce dossier est archivé. Restaurez-le pour le modifier.';
+export const CHANGED_MEANWHILE =
   'Le dossier vient d’être modifié par quelqu’un d’autre. Rechargez la page.';
 
 /** Fields searched by `?q=`: every word typed must match one of them. */
@@ -387,6 +389,7 @@ export class CasesService {
       createdBy: found.createdBy
         ? { id: found.createdBy._id.toString(), name: found.createdBy.name }
         : null,
+      deadlines: sortedDeadlines(found.deadlines).map(toDeadlineView),
       permissions: { edit, changeStatus, manageDeadlines },
     };
   }
@@ -415,7 +418,28 @@ function toAssignee(user: PopulatedUser): AssigneeView {
   return { id: user._id.toString(), name: user.name, isActive: user.isActive };
 }
 
+function toDeadlineView(deadline: DeadlineDocument): DeadlineView {
+  return {
+    id: deadline._id.toString(),
+    title: deadline.title,
+    dueDate: dateToDay(deadline.dueDate),
+    done: deadline.done,
+    ...(deadline.doneAt && { doneAt: deadline.doneAt }),
+  };
+}
+
+/** By due day, then by creation (ObjectIds grow with time). */
+function sortedDeadlines(deadlines: DeadlineDocument[]): DeadlineDocument[] {
+  return [...deadlines].sort(
+    (a, b) =>
+      a.dueDate.getTime() - b.dueDate.getTime() || a._id.toString().localeCompare(b._id.toString()),
+  );
+}
+
 function toListItem(found: PopulatedCase): CaseListItem {
+  const today = todayDay();
+  const pending = sortedDeadlines(found.deadlines).filter((deadline) => !deadline.done);
+  const next = pending[0];
   return {
     id: found._id.toString(),
     reference: found.reference,
@@ -433,6 +457,8 @@ function toListItem(found: PopulatedCase): CaseListItem {
       : null,
     assignedLawyers: found.assignedLawyers.map(toAssignee),
     assignedAssistants: found.assignedAssistants.map(toAssignee),
+    overdueCount: pending.filter((deadline) => dateToDay(deadline.dueDate) < today).length,
+    nextDeadline: next ? toDeadlineView(next) : null,
     createdAt: found.createdAt,
     updatedAt: found.updatedAt,
   };

@@ -5,6 +5,28 @@ import { User } from '../../users/schemas/user.schema.js';
 import { CASE_STATUSES, CASE_TYPES, type CaseStatus, type CaseType } from '../cases.types.js';
 
 /**
+ * A deadline (échéance) of a case. `dueDate` is a calendar day stored at 12:00 UTC
+ * (see deadline-dates.ts), so it shows as the same day in every time zone we serve.
+ */
+@Schema({ timestamps: false })
+export class Deadline {
+  @Prop({ required: true, trim: true })
+  title: string;
+
+  @Prop({ required: true })
+  dueDate: Date;
+
+  @Prop({ required: true, default: false })
+  done: boolean;
+
+  @Prop()
+  doneAt?: Date;
+}
+
+export type DeadlineDocument = HydratedDocument<Deadline>;
+export const DeadlineSchema = SchemaFactory.createForClass(Deadline);
+
+/**
  * A case (dossier) of one client. Only admins and the assigned lawyers and
  * assistants can see it (CaseAccessService). Archived, never deleted.
  */
@@ -55,6 +77,10 @@ export class Case {
 
   @Prop({ trim: true })
   opposingParty?: string;
+
+  // Embedded: always read with the case, and covered by the case's access rule.
+  @Prop({ type: [DeadlineSchema], default: [] })
+  deadlines: Types.DocumentArray<DeadlineDocument>;
 
   @Prop({ required: true, type: MongooseSchema.Types.ObjectId, ref: User.name })
   createdBy: Types.ObjectId;

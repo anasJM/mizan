@@ -4,6 +4,8 @@ import { AccessModule } from '../access/access.module.js';
 import { ActivityModule } from '../activity/activity.module.js';
 import { ClientsModule } from '../clients/clients.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { CaseDeadlinesController } from './case-deadlines.controller.js';
+import { CaseDeadlinesService } from './case-deadlines.service.js';
 import { CasesController } from './cases.controller.js';
 import { CasePolicy } from './cases.policy.js';
 import { CasesService } from './cases.service.js';
@@ -21,8 +23,8 @@ import { Counter, CounterSchema } from './schemas/counter.schema.js';
     ClientsModule, // ClientsService: the case's client must exist and be active
     UsersModule, // UsersService: assignees must exist, have the right role and be active
   ],
-  controllers: [CasesController],
-  providers: [CasesService, CasePolicy],
+  controllers: [CasesController, CaseDeadlinesController],
+  providers: [CasesService, CaseDeadlinesService, CasePolicy],
   exports: [CasesService],
 })
 export class CasesModule {}

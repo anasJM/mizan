@@ -43,6 +43,15 @@ export type CaseAssignment = {
 
 export type AssigneeView = { id: string; name: string; isActive: boolean };
 
+/** A deadline as the API returns it; `dueDate` is a calendar day, `YYYY-MM-DD`. */
+export type DeadlineView = {
+  id: string;
+  title: string;
+  dueDate: string;
+  done: boolean;
+  doneAt?: Date;
+};
+
 /** A case in a list. */
 export type CaseListItem = {
   id: string;
@@ -55,6 +64,10 @@ export type CaseListItem = {
   client: { id: string; displayName: string; status: ClientStatus } | null;
   assignedLawyers: AssigneeView[];
   assignedAssistants: AssigneeView[];
+  /** Deadlines not done whose day is before today (server's UTC day). */
+  overdueCount: number;
+  /** The earliest deadline not done yet, overdue or not. */
+  nextDeadline: DeadlineView | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -70,5 +83,7 @@ export type CasePermissions = {
 export type CaseView = CaseListItem & {
   description?: string;
   createdBy: { id: string; name: string } | null;
+  /** Every deadline, by due day (then by creation). */
+  deadlines: DeadlineView[];
   permissions: CasePermissions;
 };
