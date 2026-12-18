@@ -30,10 +30,11 @@ export class ClientsController {
 
   @Get(':id/history')
   history(
+    @CurrentUser() actor: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
     @Query() query: PaginationQueryDto,
   ): Promise<Paginated<ActivityEntry>> {
-    return this.clientsService.history(id, query);
+    return this.clientsService.history(actor, id, query);
   }
 
   @Post()

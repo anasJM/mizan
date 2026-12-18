@@ -41,6 +41,8 @@ export type ActivityEntry = {
   id: string;
   entityType: EntityType;
   entityId: string;
+  /** The case the entry is about (case and document entries). */
+  caseId?: string;
   action: ActivityAction;
   user: { id: string; name: string } | null;
   details?: ActivityDetails;
