@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 18 Dec 2026 (end of Day 3)
-**Current day in plan:** Day 4 (Cases) in progress, branch `feat/cases`. On schedule
+**Last updated:** 18 Dec 2026 (end of Day 4)
+**Current day in plan:** Day 5 (Documents) next. On schedule (Days 2, 3 and 4 each finished in one day)
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -36,16 +36,25 @@
   - Verified: 30 curl checks locally, browser click-through by Anas (incl. error state), deployed: `/api/clients` 401 without cookie, `/clients` redirects to login, rate limit 429 on the 6th try
 
 ## In progress
-- Day 4: cases + `CaseAccessService` (branch `feat/cases`), in 4 slices: create/list/view → edit/status/archive → deadlines → client page + history filter
+- Nothing: Day 4 merged (PR #6)
 
-## Next (Day 4: Cases)
-- [x] Anas: change the prod admin password (shown in the Day 2 chat); click through the deployed app (lawyer view, deactivation, create + archive a client and check its timeline). Done, confirmed 18 Dec
-- [ ] Case schema (`reference` `DOS-2026-0001` unique, title, description?, client, assigned lawyers/assistants, type, status, court?, opposingParty?, deadlines[], createdBy), `CasePolicy`
-- [ ] `CaseAccessService.getAccessibleCaseIds(user)` (`modules/access/`): admin = all, others = assigned cases; used by every case query
-- [ ] Cases routes: list (status filter, only accessible cases), create (admin + lawyers), detail, edit, status change, archive (admin + assigned lawyer), assign lawyers/assistants, deadlines (add / complete / overdue)
-- [ ] Activity: `CASE_OPENED` (with `client` + `case`) and `STATUS_CHANGED` entries; **client history hides entries whose `case` the reader can't access**
-- [ ] Refuse new cases for an archived client; warn when archiving a client that still has open cases
-- [ ] `/dossiers` list + `/dossiers/[id]` (Aperçu, Échéances tabs first); fill the "Dossiers" card on `/clients/[id]`; "Dossiers" in the sidebar
+## Next (Day 5: Documents)
+- [ ] Anas: click through the deployed cases (see "Day 4" below: lawyer A vs lawyer B, assistant on deadlines) with real prod accounts
+- [ ] Anas: fix local DNS (Windows DNS → 1.1.1.1 / 8.8.8.8, or restart the router): the router doesn't answer the Atlas SRV lookup, so `npm run start:dev` can't reach MongoDB
+- [ ] Document schema + upload to Cloudinary (`resource_type: 'raw'`, PDF/DOCX only, 10 MB), **every document belongs to a case**: upload checks the case with `CaseAccessService.findAccessible` (404) and `CasePolicy`-style rights (assigned users upload)
+- [ ] List/filter by case, category, tags; keyword search (text index on title, tags, extractedText); every query filtered by `getAccessibleCaseIds`
+- [ ] Activity `DOCUMENT_ADDED` with `client` + `case` (already hidden from readers without access by the history filter)
+- [ ] `/documents` + `/documents/[id]`, "Documents" tab on `/dossiers/[id]`, "Documents" in the sidebar
+- [ ] Generate the fake FR/AR demo documents (6–8 text-based PDF/DOCX, see `02-scope.md`)
+
+- **Day 4** (PR #6, merged)
+  - `CaseAccessService` (`modules/access/`): `caseFilter`, `getAccessibleCaseIds`, `findAccessible` (404 "Dossier introuvable" for a case that doesn't exist **or** isn't the user's)
+  - Cases module: schema with `previousStatus` and embedded deadlines, `DOS-YYYY-NNNN` references from a `counters` collection, `CasePolicy` (`create`, `edit`, `changeStatus`, `manageDeadlines`), checks always 404 → 403
+  - Routes: `GET/POST /cases`, `GET/PATCH /cases/:id`, `PATCH /cases/:id/status|archive|unarchive`, `POST /cases/:id/deadlines`, `PATCH/DELETE /cases/:id/deadlines/:deadlineId`, `GET /users/assignable`; conditional writes (409 on a concurrent change); every change logged on the client's timeline
+  - Client history hides entries about cases the reader can't access (filtered in the query)
+  - Frontend: `/dossiers` (search, status filter, "Prochaine échéance" column, create dialog with client search and assignee checklists), `/dossiers/[id]` (status menu, edit, archive/restore by `permissions`, tabs Aperçu + Échéances with add/edit/complete/delete), client page "Dossiers" card + "Nouveau dossier" with the client preset, case-aware history with links, archive warning for clients with ongoing cases
+  - Sequence diagrams of the case flows in `03-architecture.md` ("Cases: request flows")
+  - Verified locally on `mizan-dev`: curl checks for every slice (access per role, validation, archive read-only, deadlines, history per role), a scripted browser click-through per slice as admin, two lawyers and an assistant, builds and lint in both apps
 
 ## Decisions log
 | Date | Decision | Why |
@@ -84,10 +93,25 @@
 | 18 Dec 2026 | Update DTOs written by hand, `null` clears a field; cross-field type rules checked in the service | `@nestjs/mapped-types` not installed, and `PartialType` would copy rules that depend on `type` |
 | 18 Dec 2026 | Login rate limit keyed on the **email** only (IP as fallback), via `@Throttle({ getTracker })` | behind the Vercel rewrite `req.ip` is a Vercel IP that **changes between requests**, so IP-based keys never reached the limit in production (the Day 2 IP key never worked there either). Vercel's forwarded-IP headers can be faked via the public Render URL. Accepted trade-off: someone can block an account's login for a minute |
 | 18 Dec 2026 | 500/502/503 from `/api` → "Serveur indisponible. Réessayez dans un instant." | the proxy answers 500 when the backend is down, Render 502/503 while waking up; clearer than a generic error |
+| 18 Dec 2026 | A case the user can't access answers **404**, the same as a missing case; rights (`CasePolicy`) are checked after, so 404 → 403 | nobody can find out which cases exist by trying IDs |
+| 18 Dec 2026 | Reads and writes go through `@Can.Anyone()` routes + checks in the service (`AuthorizationService.authorize`), only `POST /cases` uses a route-level `@Can` | record rights depend on the case's assignees, known only after loading it |
+| 18 Dec 2026 | Case references `DOS-YYYY-NNNN` from a `counters` collection (atomic `$inc` + upsert), restarting each year | readable for lawyers; no duplicate when two cases are created at once |
+| 18 Dec 2026 | A lawyer who opens a case is assigned automatically and can't remove themselves; lawyers must be LAWYER/ADMIN accounts, assistants ASSISTANT accounts | nobody loses access to the case they just created; roles stay consistent with the policy |
+| 18 Dec 2026 | Only newly added assignees must be active; deactivated people stay assigned until removed (shown "inactif") | deactivating a user must not break saving the cases they were on |
+| 18 Dec 2026 | Archived case = read-only, deadlines included; `previousStatus` restored by `/unarchive`; CLOSED stays editable | archive, never delete; restoring brings the case back as it was |
+| 18 Dec 2026 | Conditional writes (the filter repeats the status read) → 409 on a concurrent change | no lost update and no wrong "from" status in the history, without transactions |
+| 18 Dec 2026 | Deadlines embedded in the case; `YYYY-MM-DD` in the API, stored at 12:00 UTC; overdue = day before today (by calendar day), soon = 7 days | always read with the case and covered by its access rule; the day never shifts between time zones; no timezone library. Accepted: the list's `overdueCount` (server UTC day) can lag ~1 h after midnight in Morocco |
+| 18 Dec 2026 | Assistants manage deadlines; deadlines can be deleted (not archived) and aren't logged in the history | matches the scope (assistants edit deadlines); a mistyped deadline isn't worth keeping; history stays about the case itself |
+| 18 Dec 2026 | Client history filtered in the query with `getAccessibleCaseIds` (all IDs for an admin, one code path) | entries about other people's cases never leave the server |
+| 18 Dec 2026 | Archiving a client leaves its cases untouched and only blocks new ones; the dialog warns about ongoing cases (counted among those the user can access) | archiving a client shouldn't silently close legal work; the count follows the access rule |
+| 18 Dec 2026 | Case list hides "Avocats" and "Mis à jour" below 2xl (1536 px) | 7 columns didn't fit a 1280–1440 px laptop; full responsive pass on Day 10 |
 
 ## Open questions / blockers
 - Official submission date: not announced (working to 29 Dec 2026)
 - Qwen 4 used one odd Arabic word in a chat answer: check Arabic RAG answers on Day 8, switch to the backup LLM if weak
-- Day 1 took two calendar days; Days 2 and 3 were each finished the same day: on schedule
+- Day 1 took two calendar days; Days 2, 3 and 4 were each finished the same day: on schedule
+- **Local DNS:** the router (`fd00:6868:6868::1`) doesn't answer the Atlas SRV/TXT lookups, so the local backend can't connect to MongoDB. Fix on the PC (Windows DNS 1.1.1.1 / 8.8.8.8) or restart the router. Production isn't affected
+- The case list still scrolls sideways below ~1100 px: responsive pass on Day 10
+- Next 16 dev shows a console error "Could not validate … instant navigation" on every page (dev only, there before Day 4): look at it if it ever shows in production
 - ~~Login rate limit behind Vercel~~: fixed on Day 3 (keyed on the email, 429 confirmed in production)
 - ~~Deployed app only checked with curl~~: browser click-through of the deployed app done by Anas (18 Dec)

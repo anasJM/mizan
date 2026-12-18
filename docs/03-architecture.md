@@ -81,7 +81,16 @@ All schemas have `timestamps: true`.
 - Update semantics: only fields sent change; `null` (or an empty string) clears a field. Cross-field rules are checked in `ClientsService` on the merged client, not in the update DTO
 - Search `?q=`: every word must match one of first/last/company name, email, phone, CIN, ICE, city (so a name matches in either order); filters `?status=ACTIVE|ARCHIVED|ALL` (default `ACTIVE`) and `?type=`
 
-**Case** (Dossier): `reference` (unique, e.g. `DOS-2026-0001`), `title`, `description?`, `client → Client`, `assignedLawyers → User[]`, `assignedAssistants → User[]`, `type: 'CIVIL'|'COMMERCIAL'|'PENAL'|'FAMILY'|'LABOR'|'ADMINISTRATIVE'|'OTHER'`, `status: 'OPEN'|'IN_PROGRESS'|'AWAITING_HEARING'|'CLOSED'|'ARCHIVED'`, `court?`, `opposingParty?`, `deadlines: [{ title, dueDate, done, doneAt? }]`, `createdBy → User`
+**Case** (Dossier): `reference` (unique, e.g. `DOS-2026-0001`), `title`, `description?`, `client → Client`, `assignedLawyers → User[]`, `assignedAssistants → User[]`, `type: 'CIVIL'|'COMMERCIAL'|'PENAL'|'FAMILY'|'LABOR'|'ADMINISTRATIVE'|'OTHER'`, `status: 'OPEN'|'IN_PROGRESS'|'AWAITING_HEARING'|'CLOSED'|'ARCHIVED'`, `previousStatus?`, `court?`, `opposingParty?`, `deadlines: [{ _id, title, dueDate, done, doneAt? }]`, `createdBy → User`
+- **Reference:** `DOS-<year>-<NNNN>` from the **Counter** collection (`{ _id: 'case-2026', seq }`, atomic `$inc` with upsert): no duplicates when two cases are created at once; numbering restarts at 0001 each UTC year
+- **Client:** must exist and be ACTIVE when the case is opened (400 otherwise); never changes afterwards
+- **Assignees:** at least one lawyer; `assignedLawyers` must be LAWYER or ADMIN accounts, `assignedAssistants` ASSISTANT accounts. A lawyer who creates a case is added automatically and can't remove themselves. Only people **added** must be active: someone deactivated later stays assigned until removed on purpose (the form shows them as "inactif")
+- **Status:** `PATCH /cases/:id/status` sets OPEN / IN_PROGRESS / AWAITING_HEARING / CLOSED. ARCHIVED only through `/archive`, which saves `previousStatus`; `/unarchive` restores it (OPEN if unknown). Archived = read-only, deadlines included (400); CLOSED stays editable
+- **Writes are conditional:** the update filter repeats what was read (`status` not ARCHIVED, or the exact status read), so a concurrent change gives 409 "Le dossier vient d'être modifié…" instead of a lost update or a wrong history line
+- Update semantics as for clients: only fields sent change, `null` clears an optional text field, nothing is logged when nothing changed
+- List `GET /cases`: always `$and` of the access filter and the request filters (`status` = one status | `ONGOING` (default: all but CLOSED/ARCHIVED) | `ALL`, `client`, `type`, `q` on reference/title/court/opposing party). Items include `overdueCount` and `nextDeadline`
+- Indexes: `reference` unique, `assignedLawyers`, `assignedAssistants`, `{ client, updatedAt }`, `{ status, updatedAt }`
+- **Deadlines** are embedded (read with the case, covered by its access rule), max 100 per case. `dueDate` is a **calendar day**: the API takes and returns `YYYY-MM-DD` and stores it at **12:00 UTC**, so it shows as the same day in every time zone from UTC-12 to UTC+11. "Overdue" = not done and the day is before today (a deadline due today isn't overdue); "soon" = within 7 days. The frontend compares days in the browser's time zone (`lib/format.ts`); the list's `overdueCount` uses the server's UTC day, so it can lag by about an hour after midnight in Morocco (accepted, no timezone library). `done: true` sets `doneAt` (kept if sent twice), `done: false` clears it. Deadlines can be deleted (a mistyped one isn't worth archiving) and are not logged in the history
 
 **Document**: `title`, `originalName`, `mimeType`, `size`, `storageUrl`, `storageId`, `case → Case` (**required** in the MVP), `client → Client` (copied from the case), `uploadedBy → User`, `tags: string[]`, `processingStatus: 'UPLOADED'|'PROCESSING'|'READY'|'FAILED'`, `processingError?`, `extractedText` (not returned in list endpoints), `language: 'fr'|'ar'|'other'`, `category`, `categoryConfidence`, `summary`, `keyPoints: string[]`, `extractedDates: [{ date, label, suggestedEventType }]`
 - Text index on `title`, `tags`, `extractedText` for keyword search
@@ -98,8 +107,8 @@ All schemas have `timestamps: true`.
 **ActivityLog**: `entityType: 'CLIENT'|'CASE'|'DOCUMENT'|'EVENT'`, `entityId`, `action: 'CREATED'|'UPDATED'|'ARCHIVED'|'UNARCHIVED'|'STATUS_CHANGED'|'CASE_OPENED'|'DOCUMENT_ADDED'`, `user → User`, `client?` (the client whose timeline shows the entry), `case?`, `details?: { fields?, from?, to?, label? }` (typed sub-document; the frontend turns it into French text) — powers "client history"
 - Written only by feature services through `ActivityService.log()` (`modules/activity/`, exported to other modules); no API to edit or delete entries. `log()` never throws: a failed write is logged and the user's change still succeeds (no transaction, accepted for the MVP)
 - `UPDATED` entries list the changed field names in `details.fields`; nothing is logged when nothing changed. Archive/restore log only when the status really changes
-- Read with `GET /clients/:id/history` → `ActivityService.listForClient()`: `{ client: id }`, newest first, paginated, user name populated
-- Cases and documents (Days 4–5) write entries with the same `client` id plus `case`, so they appear on the client timeline; the history must hide entries whose `case` the reader can't access
+- Read with `GET /clients/:id/history` → `ActivityService.listForClient(clientId, page, accessibleCaseIds)`: filter `{ client: id, $or: [{ case: null }, { case: { $in: accessibleCaseIds } }] }`, newest first, paginated, user name populated. The IDs come from `CaseAccessService.getAccessibleCaseIds` (every case for an admin), so one code path serves every role and a reader never sees an entry about a case they can't open
+- Cases write entries with the client's id plus `case` (`CASE_OPENED`, `UPDATED` with fields, `STATUS_CHANGED` from/to, `ARCHIVED`, `UNARCHIVED` with the restored status; `details.label` = reference); documents (Day 5) will do the same. Entries return `caseId` so the timeline links to the case
 
 **ChatConversation**: `user → User`, `title` (first question, shortened), `caseFilter? → Case`, `messages: [{ role, content, sources: [{ document, chunkIndex, title }] }]`
 
@@ -115,7 +124,12 @@ All schemas have `timestamps: true`.
 - Login is rate-limited (`@nestjs/throttler`, 5/min) with `ThrottlerGuard` on that route only. Tries are counted **per email** (`auth/login-tracker.ts`, IP only as a fallback): behind the Vercel rewrite, `req.ip` is a Vercel server IP that changes between requests, and Vercel's forwarded-IP headers can be faked by anyone calling the public Render URL. Trade-off: wrong passwords for someone's email can block that account's login for up to a minute.
 - No public sign-up: the admin creates accounts in `/utilisateurs`; `npm run seed` creates the first admin from `SEED_ADMIN_*`. An admin can't deactivate themselves or drop their own admin role.
 - Frontend: `proxy.ts` only checks that the cookie exists (redirects to `/login?next=…`); the backend does the real verification. `lib/api.ts` turns a 401 into logout + redirect to `/login`.
-- **Case access (one place):** `CaseAccessService.getAccessibleCaseIds(user)` returns all case IDs for an admin, and for lawyers/assistants the cases where they are in `assignedLawyers` or `assignedAssistants`. Every service that returns cases, documents, deadlines, events, search or AI results uses it. Never trust a case ID sent by the client without checking it.
+- **Case access (one place):** `CaseAccessService` (`modules/access/`) returns all case IDs for an admin, and for lawyers/assistants the cases where they are in `assignedLawyers` or `assignedAssistants`. Every service that returns cases, documents, deadlines, events, search or AI results uses it. Never trust a case ID sent by the client without checking it.
+  - `caseFilter(user)`: the rule as a Mongo filter on `cases` (`{}` for an admin), combined with `$and` with any request filter
+  - `getAccessibleCaseIds(user)`: the IDs, for queries on other collections (client history now; documents, events, RAG later)
+  - `findAccessible(user, caseId)`: the case or **404 "Dossier introuvable"**, the same answer as for a case that doesn't exist, so nobody can probe which cases exist
+  - `AccessModule` registers the Case model itself and doesn't import `CasesModule` (no circular import)
+- **`CasePolicy`** (`cases/cases.policy.ts`): `create` = ADMIN or LAWYER (route check). Record abilities, checked in the services with `AuthorizationService.authorize()` **after** the 404 check, so the order is always 404 → 403: `edit` and `changeStatus` (incl. archive) = admin or an assigned lawyer; `manageDeadlines` = admin or anyone assigned (assistants too). `GET /cases/:id` returns `permissions: { edit, changeStatus, manageDeadlines }` from `AuthorizationService.can()`, so the UI shows buttons without repeating the rules
 - Events visible to a user: events they created or participate in + events linked to their accessible cases
 - **RAG respects permissions:** vector search always uses a `preFilter` on the case IDs the user can access
 - Global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`), DTOs with class-validator
@@ -197,8 +211,8 @@ All schemas have `timestamps: true`.
 |---|---|
 | `/login` | Login form with Mizan branding |
 | `/tableau-de-bord` | Upcoming hearings & meetings, overdue/upcoming deadlines, recent documents + AI status; stats cards for admin only |
-| `/clients`, `/clients/[id]` | List with search, status and type filters, create dialog; detail = info, edit, archive/restore, cases (Day 4), activity timeline |
-| `/dossiers`, `/dossiers/[id]` | List with status filter; detail tabs: Aperçu, Échéances, Documents, Audiences, Analyse IA |
+| `/clients`, `/clients/[id]` | List with search, status and type filters, create dialog; detail = info, edit, archive/restore (warns about ongoing cases), "Dossiers" card (accessible cases, ongoing first, next deadline, "Nouveau dossier" with the client preset for admins and lawyers), activity timeline (case entries link to the case) |
+| `/dossiers`, `/dossiers/[id]` | List with search, status filter, "Prochaine échéance" column (Avocats and Mis à jour shown from 2xl), create dialog; detail = header (status menu, Modifier, Archiver/Restaurer by `permissions`), tabs Aperçu and Échéances (red count when overdue); Documents, Audiences and Analyse IA tabs are added on the days they're built |
 | `/documents`, `/documents/[id]` | List + keyword search; detail = preview link, AI summary, key points, category, extracted dates (+ "Créer l'audience") |
 | `/recherche` | Semantic search with excerpts |
 | `/assistant` | Global AI chat with sources and case filter |
@@ -239,12 +253,95 @@ All schemas have `timestamps: true`.
 - **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
 
 ## API conventions
-- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/deadlines`, `/documents`, `/documents/:id`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
+- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents`, `/documents/:id`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
 - List endpoints support `?page=&limit=&q=` and return `{ data, total, page, limit }`
 - Errors: NestJS HTTP exceptions → `{ statusCode, message }`; the frontend shows French messages
   - `lib/api.ts` shows the backend's message for 400/404/409 when it is a string (our French messages); class-validator arrays (English) get a French fallback
   - 500/502/503 → "Serveur indisponible. Réessayez dans un instant." (the `/api` proxy answers 500 when the backend is down; Render answers 502/503 while waking up). A real backend bug also shows this message; the detail is in the backend logs
 - Archive instead of delete for clients and cases: `PATCH /<resource>/:id/archive` and `/unarchive`, safe to call twice
+
+## Cases: request flows
+Sequence diagrams of the case routes (Day 4). They show where each check happens and which error it gives.
+
+**Opening a case** (`POST /cases`). Guards run before validation, so an assistant gets 403 even with a bad body.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor L as Lawyer (browser)
+    participant N as Next.js /api rewrite
+    participant G as Global guards
+    participant C as CasesController
+    participant S as CasesService
+    participant A as ActivityService
+    participant DB as MongoDB
+
+    L->>N: POST /api/cases with the mizan_token cookie
+    N->>G: POST /cases
+    G->>DB: CookieJwtProvider reloads the user (401 if missing or inactive)
+    G->>G: CasePolicy.create, ADMIN or LAWYER (403 otherwise)
+    G->>C: ValidationPipe builds CreateCaseDto (400 if invalid)
+    C->>S: create(actor, dto)
+    S->>DB: client exists and is ACTIVE (404 or 400)
+    S->>DB: assignees have the right roles and are active (400)
+    S->>DB: counters $inc case-2026, gives DOS-2026-0007
+    S->>DB: insert the case, creator lawyer added to assignedLawyers
+    S->>A: log CASE_OPENED with client, case and reference
+    A->>DB: insert ActivityLog (never throws)
+    S->>DB: read it back with the access filter and populate
+    S-->>L: 201 CaseView with permissions
+```
+
+**Changing a case** (`PATCH /cases/:id`, `/status`, `/archive`, `/unarchive` and the deadline routes follow the same steps; the example is a status change).
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as CasesController (@Can.Anyone)
+    participant S as CasesService
+    participant X as CaseAccessService
+    participant P as AuthorizationService + CasePolicy
+    participant A as ActivityService
+    participant DB as MongoDB
+
+    U->>C: PATCH /cases/:id/status with status IN_PROGRESS
+    C->>S: changeStatus(actor, id, status)
+    S->>X: findAccessible(actor, id)
+    X->>DB: findOne where _id matches AND (admin, or user is assigned)
+    alt not found or not assigned
+        X-->>U: 404 Dossier introuvable
+    end
+    S->>P: authorize changeStatus for actor on the case's assignees
+    alt not admin and not an assigned lawyer
+        P-->>U: 403
+    end
+    S->>S: archived gives 400, same status returns the case unchanged
+    S->>DB: findOneAndUpdate where _id matches AND status is still the one read
+    alt no match, someone changed it meanwhile
+        S-->>U: 409 Rechargez la page
+    end
+    S->>A: log STATUS_CHANGED with from and to
+    S->>DB: read it back with the access filter
+    S-->>U: 200 CaseView
+```
+
+**Client history** (`GET /clients/:id/history`): clients are shared, their cases are not.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant CS as ClientsService
+    participant X as CaseAccessService
+    participant A as ActivityService
+    participant DB as MongoDB
+
+    U->>CS: GET /clients/:id/history?page=1
+    CS->>DB: client exists (404 otherwise)
+    CS->>X: getAccessibleCaseIds(actor)
+    X->>DB: ids of the cases the user is assigned to (all for an admin)
+    CS->>A: listForClient(clientId, page, ids)
+    A->>DB: entries of the client with no case, or with a case in ids
+    A-->>U: 200 entries, newest first, with caseId for links
+```
 
 ## Coding conventions
 - TypeScript `strict`, no `any`
