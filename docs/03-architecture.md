@@ -72,7 +72,14 @@ All schemas have `timestamps: true`.
 
 **User**: `name`, `email` (unique, lowercase), `passwordHash` (`select: false`, only read by sign-in), `role: 'ADMIN'|'LAWYER'|'ASSISTANT'`, `isActive` (deactivate instead of delete)
 
-**Client**: `type: 'PERSON'|'COMPANY'`, `fullName`, `companyName?`, `cin?` (person ID card number, optional), `ice?` (company identifier, optional), `email?`, `phone?`, `address?`, `city?`, `notes?`, `status: 'ACTIVE'|'ARCHIVED'`, `createdBy → User`
+**Client**: `type: 'PERSON'|'COMPANY'`, `firstName?`, `lastName?`, `companyName?`, `cin?`, `ice?`, `email?` (lowercase), `phone?`, `address?`, `city?`, `notes?`, `status: 'ACTIVE'|'ARCHIVED'`, `createdBy → User`
+- **PERSON:** `firstName` + `lastName` required; `cin` (national ID card, e.g. `BE123456`) optional. **COMPANY:** `companyName` required; `ice` (15 digits) optional; `firstName` + `lastName` hold the optional legal representative. Separate first/last names because CIN cards and court documents split NOM / Prénom, and the AI can match parties more easily
+- Display name (`displayName` in the API): `companyName` for a company, `firstName lastName` for a person
+- `cin` only for persons, `companyName` and `ice` only for companies: changing the type removes the fields that no longer apply
+- `cin` and `ice` are unique when set (partial unique indexes) → 409 "Un client avec ce CIN/cet ICE existe déjà"
+- Archived clients are read-only (edit → 400) until restored. Shared across the firm: every role may create, edit, archive (`ClientPolicy.manage`)
+- Update semantics: only fields sent change; `null` (or an empty string) clears a field. Cross-field rules are checked in `ClientsService` on the merged client, not in the update DTO
+- Search `?q=`: every word must match one of first/last/company name, email, phone, CIN, ICE, city (so a name matches in either order); filters `?status=ACTIVE|ARCHIVED|ALL` (default `ACTIVE`) and `?type=`
 
 **Case** (Dossier): `reference` (unique, e.g. `DOS-2026-0001`), `title`, `description?`, `client → Client`, `assignedLawyers → User[]`, `assignedAssistants → User[]`, `type: 'CIVIL'|'COMMERCIAL'|'PENAL'|'FAMILY'|'LABOR'|'ADMINISTRATIVE'|'OTHER'`, `status: 'OPEN'|'IN_PROGRESS'|'AWAITING_HEARING'|'CLOSED'|'ARCHIVED'`, `court?`, `opposingParty?`, `deadlines: [{ title, dueDate, done, doneAt? }]`, `createdBy → User`
 
@@ -88,7 +95,11 @@ All schemas have `timestamps: true`.
 
 **Notification**: `user → User`, `type`, `message`, `link?`, `read`, `createdAt`
 
-**ActivityLog**: `entityType: 'CLIENT'|'CASE'|'DOCUMENT'|'EVENT'`, `entityId`, `action` (e.g. `CREATED`, `UPDATED`, `ARCHIVED`, `STATUS_CHANGED`, `DOCUMENT_ADDED`), `user → User`, `details?` — powers "client history"
+**ActivityLog**: `entityType: 'CLIENT'|'CASE'|'DOCUMENT'|'EVENT'`, `entityId`, `action: 'CREATED'|'UPDATED'|'ARCHIVED'|'UNARCHIVED'|'STATUS_CHANGED'|'CASE_OPENED'|'DOCUMENT_ADDED'`, `user → User`, `client?` (the client whose timeline shows the entry), `case?`, `details?: { fields?, from?, to?, label? }` (typed sub-document; the frontend turns it into French text) — powers "client history"
+- Written only by feature services through `ActivityService.log()` (`modules/activity/`, exported to other modules); no API to edit or delete entries. `log()` never throws: a failed write is logged and the user's change still succeeds (no transaction, accepted for the MVP)
+- `UPDATED` entries list the changed field names in `details.fields`; nothing is logged when nothing changed. Archive/restore log only when the status really changes
+- Read with `GET /clients/:id/history` → `ActivityService.listForClient()`: `{ client: id }`, newest first, paginated, user name populated
+- Cases and documents (Days 4–5) write entries with the same `client` id plus `case`, so they appear on the client timeline; the history must hide entries whose `case` the reader can't access
 
 **ChatConversation**: `user → User`, `title` (first question, shortened), `caseFilter? → Case`, `messages: [{ role, content, sources: [{ document, chunkIndex, title }] }]`
 
@@ -101,7 +112,7 @@ All schemas have `timestamps: true`.
 - `CookieJwtProvider` (`modules/auth/`) reads the cookie, verifies the JWT and **reloads the user from MongoDB on every request** (`findActiveById`): a deactivated user or a role change takes effect at once; the role is never read from the token.
 - **Deny by default:** every route needs a signed-in user unless `@Public()` (login, logout, `/health`), and must declare a check: `@Can(Policy, 'ability')` or `@Can.Anyone()`. The startup log lists any route that declares none.
 - Policies live next to their feature (`users/users.policy.ts`: `UserPolicy.manage` = admin only). Record-level checks (e.g. case access) go in services with `AuthorizationService.authorize()`.
-- Login is rate-limited (`@nestjs/throttler`, 5/min) with `ThrottlerGuard` on that route only.
+- Login is rate-limited (`@nestjs/throttler`, 5/min) with `ThrottlerGuard` on that route only. Tries are counted **per email** (`auth/login-tracker.ts`, IP only as a fallback): behind the Vercel rewrite, `req.ip` is a Vercel server IP that changes between requests, and Vercel's forwarded-IP headers can be faked by anyone calling the public Render URL. Trade-off: wrong passwords for someone's email can block that account's login for up to a minute.
 - No public sign-up: the admin creates accounts in `/utilisateurs`; `npm run seed` creates the first admin from `SEED_ADMIN_*`. An admin can't deactivate themselves or drop their own admin role.
 - Frontend: `proxy.ts` only checks that the cookie exists (redirects to `/login?next=…`); the backend does the real verification. `lib/api.ts` turns a 401 into logout + redirect to `/login`.
 - **Case access (one place):** `CaseAccessService.getAccessibleCaseIds(user)` returns all case IDs for an admin, and for lawyers/assistants the cases where they are in `assignedLawyers` or `assignedAssistants`. Every service that returns cases, documents, deadlines, events, search or AI results uses it. Never trust a case ID sent by the client without checking it.
@@ -186,7 +197,7 @@ All schemas have `timestamps: true`.
 |---|---|
 | `/login` | Login form with Mizan branding |
 | `/tableau-de-bord` | Upcoming hearings & meetings, overdue/upcoming deadlines, recent documents + AI status; stats cards for admin only |
-| `/clients`, `/clients/[id]` | List with search/filter; detail = info, cases, activity timeline |
+| `/clients`, `/clients/[id]` | List with search, status and type filters, create dialog; detail = info, edit, archive/restore, cases (Day 4), activity timeline |
 | `/dossiers`, `/dossiers/[id]` | List with status filter; detail tabs: Aperçu, Échéances, Documents, Audiences, Analyse IA |
 | `/documents`, `/documents/[id]` | List + keyword search; detail = preview link, AI summary, key points, category, extracted dates (+ "Créer l'audience") |
 | `/recherche` | Semantic search with excerpts |
@@ -228,15 +239,21 @@ All schemas have `timestamps: true`.
 - **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
 
 ## API conventions
-- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/clients`, `/clients/:id/history`, `/cases`, `/cases/:id/deadlines`, `/documents`, `/documents/:id`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
+- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/deadlines`, `/documents`, `/documents/:id`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
 - List endpoints support `?page=&limit=&q=` and return `{ data, total, page, limit }`
 - Errors: NestJS HTTP exceptions → `{ statusCode, message }`; the frontend shows French messages
-- Archive instead of delete for clients and cases
+  - `lib/api.ts` shows the backend's message for 400/404/409 when it is a string (our French messages); class-validator arrays (English) get a French fallback
+  - 500/502/503 → "Serveur indisponible. Réessayez dans un instant." (the `/api` proxy answers 500 when the backend is down; Render answers 502/503 while waking up). A real backend bug also shows this message; the detail is in the backend logs
+- Archive instead of delete for clients and cases: `PATCH /<resource>/:id/archive` and `/unarchive`, safe to call twice
 
 ## Coding conventions
 - TypeScript `strict`, no `any`
 - NestJS: one module per feature (controller → service → Mongoose model), DTOs for every input, business logic in services only
+  - Update DTOs are written by hand (no `@nestjs/mapped-types`); create DTOs trim strings with `TrimToUndefined()`, update DTOs with `TrimToNull()` (`common/utils/transforms.ts`)
+  - Mongoose 9: use `returnDocument: 'after'` (the `new: true` option is deprecated)
 - Frontend: Server Components for pages where possible, Client Components for forms/interactive parts; forms with react-hook-form + zod; one `lib/api.ts` client
+  - Dates with `lib/format.ts` (`date-fns`, `fr` locale, 24 h); enum labels in `lib/labels.ts`; detail pages read their id with `useParams()` in a client component
+  - Inputs that may hold Arabic text (names, addresses, notes, search) use `dir="auto"`
 - Every list has loading, empty and error states
 - Git: `main` always deployable; one branch per feature (`feat/clients`, `feat/ai-pipeline`…); Conventional Commits (`feat:`, `fix:`, `chore:`); small commits; merge only when it works on the deployed version
 - When giving code, always state the file path
