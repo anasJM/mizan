@@ -201,7 +201,7 @@ All schemas have `timestamps: true`.
   - text: charcoal `#1C1917`; muted text `#78716C`; borders `#E7E5E4`
   - primary / accent: **emerald** `#047857` (hover `#065F46`, light tint `#ECFDF5`)
   - status: red `#DC2626` (overdue), amber `#D97706` (upcoming), emerald (done/ready)
-- **Typography:** Inter (via `next/font`) for all interface text, semibold headings, no serif. **Manrope** (`next/font`, CSS variable `--font-brand`, Tailwind class `font-brand`) only for logo text and large headings
+- **Typography:** Inter (via `next/font`), semibold headings, no serif. The logo text is drawn in the SVGs, so it needs no font
 - **Layout:** fixed left sidebar (logo, navigation, user menu at the bottom), top bar with page title + notification bell, content max width ~1200 px
 - **Feel:** lots of white space, thin borders, subtle shadows, rounded `lg` corners, one accent color only
 - AI elements are marked with a small sparkle icon + emerald tint, plus the "Généré par IA, à vérifier" disclaimer
@@ -209,11 +209,21 @@ All schemas have `timestamps: true`.
 
 ### Logo
 - **Source files:** `docs/brand/` (`svg/`, `png/`, `favicon/`). Never edit them.
-- **In the app:**
-  - `frontend/public/brand/`: `mizan-logo-horizontal`, `mizan-logo-stacked`, `mizan-symbol`, each with a `-white` version for dark backgrounds (SVG)
-  - `frontend/src/app/`: `favicon.ico`, `icon.svg`, `apple-icon.png` (from `apple-touch-icon.png`), picked up automatically by Next
-- **Component:** `frontend/src/components/brand/logo.tsx`: `<Logo variant="horizontal" | "stacked" | "symbol" theme="light" | "dark" />`, alt text "Mizan AI"; `theme="dark"` uses the white version. Height is set with a Tailwind class (`className="h-10"`). Used today: horizontal in the sidebar, stacked on the login page
-- **Logo colors:** symbol `#064E3B`; pivot and "AI" `#059669`; text `#1C1917`; on dark backgrounds the accents become `#34D399`
+- **Logo:** a `#064E3B` tile with a white "M" symbol and pivot, next to the "Mizan AI" wordmark
+- **In the app** (`frontend/public/brand/`, SVG):
+
+  | File | Background | Used by |
+  |---|---|---|
+  | `mizan-logo-primary` | light (off-white, white) | `<Logo />`: sidebar |
+  | `mizan-logo-primary-on-dark` | charcoal / dark | `<Logo background="dark" />` |
+  | `mizan-logo-primary-on-emerald` | emerald | `<Logo background="emerald" />` |
+  | `mizan-logo-primary-stacked` | light | `<Logo variant="stacked" />`: login page |
+  | `mizan-logo-primary-stacked-white` | dark or emerald | `<Logo variant="stacked" background="dark" />` |
+  | `mizan-app-icon` | any (has its own tile) | `<Logo variant="icon" />`: collapsed sidebar / mobile header (Day 10) |
+
+  `frontend/src/app/`: `favicon.ico`, `icon.svg`, `apple-icon.png` (from `docs/brand/favicon/apple-touch-icon.png`), picked up automatically by Next for the browser tab and home-screen icon
+- **Component:** `frontend/src/components/brand/logo.tsx`: `<Logo variant="horizontal" | "stacked" | "icon" background="light" | "dark" | "emerald" height={32} />`. Defaults: horizontal, light, 32 px (stacked: 96 px). The width follows the SVG's aspect ratio; alt text "Mizan AI"
+- **Logo colors:** tile and symbol `#064E3B`; pivot and "AI" `#059669`; wordmark `#1C1917`; on dark backgrounds `#34D399`
 - The logo colors belong to the logo only: **the interface keeps `#047857`** for buttons and the primary accent
 - **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
 
