@@ -1,4 +1,11 @@
-import type { ActivityAction, ClientStatus, ClientType, Role } from "@/lib/types";
+import type {
+  ActivityAction,
+  CaseStatus,
+  CaseType,
+  ClientStatus,
+  ClientType,
+  Role,
+} from "@/lib/types";
 
 /** French labels for enum values coming from the API. */
 export const ROLE_LABELS: Record<Role, string> = {
@@ -45,3 +52,56 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
   CASE_OPENED: "Dossier ouvert",
   DOCUMENT_ADDED: "Document ajouté",
 };
+
+/** Titles of history entries about a case (the client's labels above are for the client itself). */
+export const CASE_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> = {
+  CASE_OPENED: "Dossier ouvert",
+  UPDATED: "Dossier modifié",
+  STATUS_CHANGED: "Statut du dossier modifié",
+  ARCHIVED: "Dossier archivé",
+  UNARCHIVED: "Dossier restauré",
+};
+
+/** Case fields as named in the history ("Champs modifiés : …"). */
+export const CASE_FIELD_LABELS: Record<string, string> = {
+  title: "Intitulé",
+  type: "Type",
+  description: "Description",
+  court: "Juridiction",
+  opposingParty: "Partie adverse",
+  assignedLawyers: "Avocats",
+  assignedAssistants: "Assistants",
+};
+
+export const CASE_TYPE_LABELS: Record<CaseType, string> = {
+  CIVIL: "Civil",
+  COMMERCIAL: "Commercial",
+  PENAL: "Pénal",
+  FAMILY: "Famille",
+  LABOR: "Social",
+  ADMINISTRATIVE: "Administratif",
+  OTHER: "Autre",
+};
+
+export const CASE_TYPES: CaseType[] = [
+  "CIVIL",
+  "COMMERCIAL",
+  "PENAL",
+  "FAMILY",
+  "LABOR",
+  "ADMINISTRATIVE",
+  "OTHER",
+];
+
+export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
+  OPEN: "Ouvert",
+  IN_PROGRESS: "En cours",
+  AWAITING_HEARING: "En attente d'audience",
+  CLOSED: "Clôturé",
+  ARCHIVED: "Archivé",
+};
+
+export const CASE_STATUSES: CaseStatus[] = ["OPEN", "IN_PROGRESS", "AWAITING_HEARING", "CLOSED", "ARCHIVED"];
+
+/** Statuses picked in the status menu; "Archivé" goes through the archive button. */
+export const SETTABLE_CASE_STATUSES: CaseStatus[] = ["OPEN", "IN_PROGRESS", "AWAITING_HEARING", "CLOSED"];

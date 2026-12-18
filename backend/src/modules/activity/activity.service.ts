@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { Model, QueryFilter } from 'mongoose';
 import type { Paginated } from '../users/users.types.js';
 import type { ActivityEntry, NewActivity } from './activity.types.js';
 import { ActivityLog } from './schemas/activity-log.schema.js';
@@ -40,12 +40,21 @@ export class ActivityService {
     }
   }
 
-  /** A client's timeline, newest first. */
+  /**
+   * A client's timeline, newest first. Entries about a case are kept only when that case
+   * is in `accessibleCaseIds` (CaseAccessService.getAccessibleCaseIds: every case for an
+   * admin), so a reader never learns about a case they can't open.
+   */
   async listForClient(
     clientId: string,
     { page, limit }: { page: number; limit: number },
+    accessibleCaseIds: string[],
   ): Promise<Paginated<ActivityEntry>> {
-    const filter = { client: clientId };
+    const filter: QueryFilter<ActivityLog> = {
+      client: clientId,
+      // `case: null` matches entries with no case (client changes).
+      $or: [{ case: null }, { case: { $in: accessibleCaseIds } }],
+    };
     const [entries, total] = await Promise.all([
       this.activityModel
         .find(filter)
@@ -60,6 +69,7 @@ export class ActivityService {
       id: entry._id.toString(),
       entityType: entry.entityType,
       entityId: entry.entityId.toString(),
+      ...(entry.case && { caseId: entry.case.toString() }),
       action: entry.action,
       user: entry.user ? { id: entry.user._id.toString(), name: entry.user.name } : null,
       details: entry.details,

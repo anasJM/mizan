@@ -12,7 +12,7 @@ import { escapeRegex, isDuplicateKeyError } from '../../common/utils/mongo.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import { User, type UserDocument } from './schemas/user.schema.js';
-import type { AuthUser, Paginated } from './users.types.js';
+import type { AssignableUser, AuthUser, Paginated } from './users.types.js';
 
 const EMAIL_TAKEN = 'Cet email est déjà utilisé';
 
@@ -44,6 +44,19 @@ export class UsersService {
       .findOne({ email: email.toLowerCase() })
       .select('+passwordHash');
     return user ? { user: toAuthUser(user), passwordHash: user.passwordHash } : null;
+  }
+
+  /** Users by id, active or not (unknown ids are simply missing). Used to check case assignees. */
+  async findByIds(ids: string[]): Promise<AuthUser[]> {
+    if (ids.length === 0) return [];
+    const users = await this.userModel.find({ _id: { $in: ids } });
+    return users.map(toAuthUser);
+  }
+
+  /** Active users, by name, for the case assignee pickers. A small firm: no pagination. */
+  async listAssignable(): Promise<AssignableUser[]> {
+    const users = await this.userModel.find({ isActive: true }).sort({ name: 1 });
+    return users.map((user) => ({ id: user._id.toString(), name: user.name, role: user.role }));
   }
 
   async updatePasswordHash(id: string, password: string): Promise<void> {

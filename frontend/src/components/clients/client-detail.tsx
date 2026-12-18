@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, FolderOpen, Pencil, RefreshCw, SearchX } from "lucide-react";
+import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { ArchiveClientButton } from "@/components/clients/archive-client-button";
+import { ClientCases } from "@/components/clients/client-cases";
 import { ClientFormDialog } from "@/components/clients/client-form-dialog";
 import { ClientHistory } from "@/components/clients/client-history";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +23,7 @@ type DetailState =
   | { kind: "error"; message: string }
   | { kind: "ready"; client: Client };
 
-/** /clients/[id]: client info, cases (Day 4) and the activity timeline. */
+/** /clients/[id]: client info, the client's cases and the activity timeline. */
 export function ClientDetail() {
   const { id } = useParams<{ id: string }>();
   const [state, setState] = useState<DetailState>({ kind: "loading" });
@@ -188,17 +189,7 @@ export function ClientDetail() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Dossiers</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="py-6 text-center">
-                <FolderOpen className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
-                <p className="text-sm text-muted-foreground">Aucun dossier pour ce client.</p>
-              </div>
-            </CardContent>
-          </Card>
+          <ClientCases client={client} />
         </div>
 
         <Card>

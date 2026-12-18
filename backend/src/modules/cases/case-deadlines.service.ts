@@ -1,0 +1,117 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { AuthorizationService } from '@nestjs/authorization';
+import type { Model } from 'mongoose';
+import { CaseAccessService } from '../access/case-access.service.js';
+import type { AuthUser } from '../users/users.types.js';
+import { CasePolicy } from './cases.policy.js';
+import { CASE_ARCHIVED, CHANGED_MEANWHILE, CasesService } from './cases.service.js';
+import type { CaseView } from './cases.types.js';
+import { dateToDay, dayToDate } from './deadline-dates.js';
+import { MAX_DEADLINES } from './dto/case-rules.js';
+import type { CreateDeadlineDto } from './dto/create-deadline.dto.js';
+import type { UpdateDeadlineDto } from './dto/update-deadline.dto.js';
+import { Case, type CaseDocument } from './schemas/case.schema.js';
+
+const DEADLINE_NOT_FOUND = 'Échéance introuvable';
+const TOO_MANY_DEADLINES = `Un dossier ne peut pas avoir plus de ${MAX_DEADLINES} échéances`;
+
+/**
+ * Deadlines embedded in a case. Admins and everyone assigned to the case (assistants
+ * included) manage them; an archived case is read-only. Each call returns the whole case,
+ * so the page shows the new list and the "next deadline" at once. Not logged in the history.
+ */
+@Injectable()
+export class CaseDeadlinesService {
+  constructor(
+    @InjectModel(Case.name) private readonly caseModel: Model<Case>,
+    private readonly caseAccess: CaseAccessService,
+    private readonly casesService: CasesService,
+    private readonly authorization: AuthorizationService,
+  ) {}
+
+  async add(actor: AuthUser, caseId: string, dto: CreateDeadlineDto): Promise<CaseView> {
+    const current = await this.writableCase(actor, caseId);
+    if (current.deadlines.length >= MAX_DEADLINES) {
+      throw new BadRequestException(TOO_MANY_DEADLINES);
+    }
+
+    // The conditions re-check, in the write itself, what was read above.
+    const updated = await this.caseModel.findOneAndUpdate(
+      {
+        _id: caseId,
+        status: { $ne: 'ARCHIVED' },
+        [`deadlines.${MAX_DEADLINES - 1}`]: { $exists: false },
+      },
+      { $push: { deadlines: { title: dto.title, dueDate: dayToDate(dto.dueDate), done: false } } },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+    return this.casesService.findOne(actor, caseId);
+  }
+
+  /** Changes only what differs; marking done twice keeps the first `doneAt`. */
+  async update(
+    actor: AuthUser,
+    caseId: string,
+    deadlineId: string,
+    dto: UpdateDeadlineDto,
+  ): Promise<CaseView> {
+    const current = await this.writableCase(actor, caseId);
+    const deadline = current.deadlines.id(deadlineId);
+    if (!deadline) throw new NotFoundException(DEADLINE_NOT_FOUND);
+
+    const $set: Record<string, string | Date | boolean> = {};
+    const $unset: Record<string, 1> = {};
+    if (dto.title !== undefined && dto.title !== deadline.title) {
+      $set['deadlines.$.title'] = dto.title;
+    }
+    if (dto.dueDate !== undefined && dto.dueDate !== dateToDay(deadline.dueDate)) {
+      $set['deadlines.$.dueDate'] = dayToDate(dto.dueDate);
+    }
+    if (dto.done !== undefined && dto.done !== deadline.done) {
+      $set['deadlines.$.done'] = dto.done;
+      if (dto.done) $set['deadlines.$.doneAt'] = new Date();
+      else $unset['deadlines.$.doneAt'] = 1;
+    }
+    if (Object.keys($set).length === 0) return this.casesService.findOne(actor, caseId);
+
+    const updated = await this.caseModel.findOneAndUpdate(
+      { _id: caseId, status: { $ne: 'ARCHIVED' }, 'deadlines._id': deadlineId },
+      { $set, ...(Object.keys($unset).length > 0 && { $unset }) },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+    return this.casesService.findOne(actor, caseId);
+  }
+
+  /** Removed for good: a mistyped deadline isn't worth keeping. */
+  async remove(actor: AuthUser, caseId: string, deadlineId: string): Promise<CaseView> {
+    const current = await this.writableCase(actor, caseId);
+    if (!current.deadlines.id(deadlineId)) throw new NotFoundException(DEADLINE_NOT_FOUND);
+
+    const updated = await this.caseModel.findOneAndUpdate(
+      { _id: caseId, status: { $ne: 'ARCHIVED' } },
+      { $pull: { deadlines: { _id: deadlineId } } },
+      { returnDocument: 'after' },
+    );
+    if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+    return this.casesService.findOne(actor, caseId);
+  }
+
+  /** 404 if the case isn't the user's, 403 without `manageDeadlines`, 400 if archived. */
+  private async writableCase(actor: AuthUser, caseId: string): Promise<CaseDocument> {
+    const current = await this.caseAccess.findAccessible(actor, caseId);
+    await this.authorization.authorize(CasePolicy, 'manageDeadlines', actor, {
+      assignedLawyers: current.assignedLawyers.map((userId) => userId.toString()),
+      assignedAssistants: current.assignedAssistants.map((userId) => userId.toString()),
+    });
+    if (current.status === 'ARCHIVED') throw new BadRequestException(CASE_ARCHIVED);
+    return current;
+  }
+}

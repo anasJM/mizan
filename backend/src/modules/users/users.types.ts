@@ -10,6 +10,13 @@ export type AuthUser = {
   isActive: boolean;
 };
 
+/** A user who can be assigned to cases, as the assignee pickers show them. */
+export type AssignableUser = {
+  id: string;
+  name: string;
+  role: Role;
+};
+
 export type Paginated<T> = {
   data: T[];
   total: number;
