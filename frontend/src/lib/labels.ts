@@ -53,6 +53,26 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
   DOCUMENT_ADDED: "Document ajouté",
 };
 
+/** Titles of history entries about a case (the client's labels above are for the client itself). */
+export const CASE_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> = {
+  CASE_OPENED: "Dossier ouvert",
+  UPDATED: "Dossier modifié",
+  STATUS_CHANGED: "Statut du dossier modifié",
+  ARCHIVED: "Dossier archivé",
+  UNARCHIVED: "Dossier restauré",
+};
+
+/** Case fields as named in the history ("Champs modifiés : …"). */
+export const CASE_FIELD_LABELS: Record<string, string> = {
+  title: "Intitulé",
+  type: "Type",
+  description: "Description",
+  court: "Juridiction",
+  opposingParty: "Partie adverse",
+  assignedLawyers: "Avocats",
+  assignedAssistants: "Assistants",
+};
+
 export const CASE_TYPE_LABELS: Record<CaseType, string> = {
   CIVIL: "Civil",
   COMMERCIAL: "Commercial",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Archive,
   ArchiveRestore,
@@ -17,8 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { ACTIVITY_ACTION_LABELS, CLIENT_FIELD_LABELS } from "@/lib/labels";
-import type { ActivityAction, ActivityEntry, Paginated } from "@/lib/types";
+import {
+  ACTIVITY_ACTION_LABELS,
+  CASE_ACTIVITY_LABELS,
+  CASE_FIELD_LABELS,
+  CASE_STATUS_LABELS,
+  CLIENT_FIELD_LABELS,
+} from "@/lib/labels";
+import type { ActivityAction, ActivityEntry, CaseStatus, Paginated } from "@/lib/types";
 
 const PAGE_SIZE = 20;
 
@@ -32,12 +39,30 @@ const ACTION_ICONS: Record<ActivityAction, LucideIcon> = {
   DOCUMENT_ADDED: FileText,
 };
 
+const statusLabel = (status: string) => CASE_STATUS_LABELS[status as CaseStatus] ?? status;
+
+/** Title, changed fields and status change of an entry, in French, by what it is about. */
+function describe(entry: ActivityEntry): { title: string; fields: string[]; change?: string } {
+  const isCase = entry.entityType === "CASE";
+  const title = (isCase && CASE_ACTIVITY_LABELS[entry.action]) || ACTIVITY_ACTION_LABELS[entry.action];
+  const fieldLabels = isCase ? CASE_FIELD_LABELS : CLIENT_FIELD_LABELS;
+  const fields = entry.details?.fields?.map((field) => fieldLabels[field] ?? field) ?? [];
+  const { from, to } = entry.details ?? {};
+  let change: string | undefined;
+  if (entry.action === "STATUS_CHANGED" && from && to) change = `${statusLabel(from)} → ${statusLabel(to)}`;
+  else if (entry.action === "UNARCHIVED" && isCase && to) change = `Statut rétabli : ${statusLabel(to)}`;
+  return { title, fields, change };
+}
+
 type HistoryState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "ready"; entries: ActivityEntry[]; total: number; page: number };
 
-/** The client's automatic activity timeline, newest first. Reloads when reloadKey changes. */
+/**
+ * The client's automatic activity timeline, newest first: the client's own changes and those
+ * of its cases (the API leaves out cases the reader can't access). Reloads when reloadKey changes.
+ */
 export function ClientHistory({ clientId, reloadKey }: { clientId: string; reloadKey: number }) {
   const [state, setState] = useState<HistoryState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
@@ -125,7 +150,8 @@ export function ClientHistory({ clientId, reloadKey }: { clientId: string; reloa
       <ol className="relative flex flex-col gap-5 before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-px before:bg-border">
         {state.entries.map((entry) => {
           const Icon = ACTION_ICONS[entry.action];
-          const fields = entry.details?.fields?.map((field) => CLIENT_FIELD_LABELS[field] ?? field);
+          const { title, fields, change } = describe(entry);
+          const label = entry.details?.label;
           return (
             <li key={entry.id} className="relative flex gap-3">
               <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground">
@@ -133,10 +159,22 @@ export function ClientHistory({ clientId, reloadKey }: { clientId: string; reloa
               </span>
               <div className="min-w-0 pt-0.5">
                 <p className="text-sm font-medium">
-                  {ACTIVITY_ACTION_LABELS[entry.action]}
-                  {entry.details?.label && <span className="font-normal"> · {entry.details.label}</span>}
+                  {title}
+                  {label && (
+                    <span className="font-normal">
+                      {" · "}
+                      {entry.caseId ? (
+                        <Link href={`/dossiers/${entry.caseId}`} className="whitespace-nowrap hover:underline">
+                          {label}
+                        </Link>
+                      ) : (
+                        label
+                      )}
+                    </span>
+                  )}
                 </p>
-                {fields && fields.length > 0 && (
+                {change && <p className="text-sm text-muted-foreground">{change}</p>}
+                {fields.length > 0 && (
                   <p className="text-sm text-muted-foreground">Champs modifiés : {fields.join(", ")}</p>
                 )}
                 <p className="text-xs text-muted-foreground">
