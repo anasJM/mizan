@@ -20,6 +20,8 @@ type ApiOptions = {
   signal?: AbortSignal;
 };
 
+const SERVER_UNAVAILABLE = "Serveur indisponible. Réessayez dans un instant.";
+
 const FALLBACK_MESSAGES: Record<number, string> = {
   400: "Certaines informations sont invalides.",
   401: "Votre session a expiré. Veuillez vous reconnecter.",
@@ -27,6 +29,11 @@ const FALLBACK_MESSAGES: Record<number, string> = {
   404: "Élément introuvable.",
   409: "Cet élément existe déjà.",
   429: "Trop de tentatives. Réessayez dans une minute.",
+  // The Next.js /api proxy answers 500 when the backend is down; Render returns
+  // 502/503 while the free instance wakes up.
+  500: SERVER_UNAVAILABLE,
+  502: SERVER_UNAVAILABLE,
+  503: SERVER_UNAVAILABLE,
 };
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
