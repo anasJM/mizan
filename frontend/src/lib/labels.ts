@@ -4,6 +4,8 @@ import type {
   CaseType,
   ClientStatus,
   ClientType,
+  DocumentCategory,
+  ProcessingStatus,
   Role,
 } from "@/lib/types";
 
@@ -51,6 +53,13 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
   STATUS_CHANGED: "Statut modifié",
   CASE_OPENED: "Dossier ouvert",
   DOCUMENT_ADDED: "Document ajouté",
+  DELETED: "Supprimé",
+};
+
+/** Titles of history entries about a document. */
+export const DOCUMENT_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> = {
+  DOCUMENT_ADDED: "Document ajouté",
+  DELETED: "Document supprimé",
 };
 
 /** Titles of history entries about a case (the client's labels above are for the client itself). */
@@ -105,3 +114,26 @@ export const CASE_STATUSES: CaseStatus[] = ["OPEN", "IN_PROGRESS", "AWAITING_HEA
 
 /** Statuses picked in the status menu; "Archivé" goes through the archive button. */
 export const SETTABLE_CASE_STATUSES: CaseStatus[] = ["OPEN", "IN_PROGRESS", "AWAITING_HEARING", "CLOSED"];
+
+export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
+  CONTRACT: "Contrat",
+  JUDGMENT: "Jugement / Décision",
+  PETITION: "Requête / Assignation",
+  SUMMONS: "Convocation",
+  REPORT: "Procès-verbal",
+  CORRESPONDENCE: "Correspondance",
+  ADMINISTRATIVE: "Pièce administrative",
+  INVOICE: "Facture",
+  OTHER: "Autre",
+};
+
+export const DOCUMENT_CATEGORIES = Object.keys(DOCUMENT_CATEGORY_LABELS) as DocumentCategory[];
+
+export const PROCESSING_STATUS_LABELS: Record<ProcessingStatus, string> = {
+  UPLOADED: "Téléversé",
+  PROCESSING: "Analyse en cours",
+  READY: "Analysé",
+  FAILED: "Échec",
+};
+
+export const PROCESSING_STATUSES = Object.keys(PROCESSING_STATUS_LABELS) as ProcessingStatus[];

@@ -27,6 +27,14 @@ export function formatDay(day: string): string {
   return format(parseISO(day), "d MMM yyyy", { locale: fr });
 }
 
+/** 2_048 → "2 Ko", 1_572_864 → "1,5 Mo" (French units and decimal comma). */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} Ko`;
+  return `${(kb / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
+}
+
 /** Deadlines due within this many days are "soon" (amber). */
 export const SOON_DAYS = 7;
 
