@@ -44,7 +44,8 @@ mizan/
 │           ├── users/           # schema, UsersService, UserPolicy, /users
 │           ├── clients/
 │           ├── cases/
-│           ├── documents/       # upload, storage, keyword search
+│           ├── documents/       # upload, text extraction, keyword search, signed links
+│           ├── storage/         # StorageService: Cloudinary (private raw files)
 │           ├── ai/              # ai.service, nvidia-embeddings.ts, prompts/, chains/, pipeline, rag
 │           ├── calendar/
 │           ├── dashboard/
@@ -92,8 +93,18 @@ All schemas have `timestamps: true`.
 - Indexes: `reference` unique, `assignedLawyers`, `assignedAssistants`, `{ client, updatedAt }`, `{ status, updatedAt }`
 - **Deadlines** are embedded (read with the case, covered by its access rule), max 100 per case. `dueDate` is a **calendar day**: the API takes and returns `YYYY-MM-DD` and stores it at **12:00 UTC**, so it shows as the same day in every time zone from UTC-12 to UTC+11. "Overdue" = not done and the day is before today (a deadline due today isn't overdue); "soon" = within 7 days. The frontend compares days in the browser's time zone (`lib/format.ts`); the list's `overdueCount` uses the server's UTC day, so it can lag by about an hour after midnight in Morocco (accepted, no timezone library). `done: true` sets `doneAt` (kept if sent twice), `done: false` clears it. Deadlines can be deleted (a mistyped one isn't worth archiving) and are not logged in the history
 
-**Document**: `title`, `originalName`, `mimeType`, `size`, `storageUrl`, `storageId`, `case → Case` (**required** in the MVP), `client → Client` (copied from the case), `uploadedBy → User`, `tags: string[]`, `processingStatus: 'UPLOADED'|'PROCESSING'|'READY'|'FAILED'`, `processingError?`, `extractedText` (not returned in list endpoints), `language: 'fr'|'ar'|'other'`, `category`, `categoryConfidence`, `summary`, `keyPoints: string[]`, `extractedDates: [{ date, label, suggestedEventType }]`
-- Text index on `title`, `tags`, `extractedText` for keyword search
+**Document** (class `LegalDocument`, collection `documents`; `Document` clashes with Mongoose's and the DOM's types): `title` (≤ 200), `originalName` (UTF-8, French and Arabic names kept), `fileType: 'PDF'|'DOCX'`, `mimeType` (from the detected type, not the browser's), `size`, `storageId` (Cloudinary public id `<CLOUDINARY_FOLDER>/documents/<docId>.pdf|docx`), `case → Case` (**required** in the MVP), `client → Client` (copied from the case), `uploadedBy → User`, `tags: string[]`, `category?: 'CONTRACT'|'JUDGMENT'|'PETITION'|'SUMMONS'|'REPORT'|'CORRESPONDENCE'|'ADMINISTRATIVE'|'INVOICE'|'OTHER'`, `processingStatus: 'UPLOADED'|'PROCESSING'|'READY'|'FAILED'`, `processingError?`, `extractedText` (`select: false`, never in lists), `textLength`
+- Added on Day 6 (additive, no migration): `language: 'fr'|'ar'|'other'`, `categoryConfidence`, `summary`, `keyPoints: string[]`, `extractedDates: [{ date, label, suggestedEventType }]`
+- **No `storageUrl`:** files are private on Cloudinary (`resource_type: 'raw'`, `type: 'private'`), so a stored URL would never open. `GET /documents/:id/file` checks access, then returns a link signed with `private_download_url` that expires after 5 minutes (`?download=1` makes it an attachment). A plain Cloudinary URL answers 401. Downloads are named `file.pdf` / `file.docx` (Cloudinary's signed links can't set the name; accepted)
+- **Text extracted at upload** (`documents/text-extraction.ts`): `pdf-parse` v2 for PDF, `mammoth` for DOCX, whitespace collapsed, capped at 500k chars. A file that can't be read (corrupt, password-protected, a zip renamed `.docx`) → 400, nothing stored. A readable file with no text (a scan) → stored as `FAILED` "Aucun texte lisible (PDF scanné ?) : l'OCR n'est pas pris en charge". Otherwise `UPLOADED`, ready for the Day 6 pipeline
+- **Known limitation:** Arabic PDFs made by a browser or Word extract as reversed presentation forms (NFKC + reversing each line only partly fixes it). Arabic DOCX extracts cleanly; the Arabic demo files are DOCX. Decide on Day 6 whether to add the heuristic
+- File checks: extension **and** magic bytes (`%PDF-` / `PK\x03\x04`) must agree (400 "Seuls les fichiers PDF et DOCX sont acceptés"); max 10 MB (multer limit → 413; Cloudinary free plan's raw limit; the Vercel rewrite passes bodies this big, checked with an 11 MB body); multer `defParamCharset: 'utf8'` keeps file names intact
+- **Tags:** trimmed, spaces collapsed, lowercased (`fr`), deduplicated (`dto/tags.ts`); max 10 × 40 chars. The tag filter is an exact match
+- **No text index.** Keyword search `?q=` (≤ 100 chars, ≤ 5 words) is a case-insensitive regex: every word must appear in `title`, `tags` or `extractedText`, as a substring, through `looseWordPattern` (`common/utils/mongo.ts`): `echeance` finds "Échéance", `اكتوبر` finds "أكتوبر" (alef/hamza, ya/alef maqsura, ha/ta marbuta folded). `$text` only matches whole words, so `جلسة` would never find `الجلسة` (Arabic attaches the article). Scanning `extractedText` is fine at firm scale; Atlas Search is the path if it grows. If a text index is ever added, set `language_override` to a field other than `language` (MongoDB would read `ar` as a text-search language and reject it)
+- List `GET /documents`: `$and` of `{ case: { $in: getAccessibleCaseIds(user) } }` and the filters (`case`, `category`, `status`, `tag`, `q`), newest first; items carry case reference/title/status, client name and uploader
+- Indexes: `{ case, createdAt }`, `{ createdAt }`, `{ tags }`
+- `category` is chosen by the user or left empty; Day 6 fills it only when empty. Editing (`PATCH`: title, category with `null` to clear, tags) is not logged in the history. Archived case = its documents are read-only (upload/edit/delete → 400) but can still be opened and downloaded
+- **Delete** is a real delete (unlike clients and cases): the record first, then the Cloudinary file (best effort, logged on failure: a leftover file is only wasted space, a record without its file is a broken page), then a `DELETED` entry in the client history. Day 7 must also delete the document's chunks
 
 **DocumentChunk** (written by LangChain's `MongoDBAtlasVectorSearch`): `text`, `embedding: number[]`, plus metadata fields `documentId`, `caseId`, `clientId`, `chunkIndex`, `documentTitle`
 - IDs are stored as **strings** in chunk metadata so vector-search pre-filters stay simple
@@ -104,11 +115,11 @@ All schemas have `timestamps: true`.
 
 **Notification**: `user → User`, `type`, `message`, `link?`, `read`, `createdAt`
 
-**ActivityLog**: `entityType: 'CLIENT'|'CASE'|'DOCUMENT'|'EVENT'`, `entityId`, `action: 'CREATED'|'UPDATED'|'ARCHIVED'|'UNARCHIVED'|'STATUS_CHANGED'|'CASE_OPENED'|'DOCUMENT_ADDED'`, `user → User`, `client?` (the client whose timeline shows the entry), `case?`, `details?: { fields?, from?, to?, label? }` (typed sub-document; the frontend turns it into French text) — powers "client history"
+**ActivityLog**: `entityType: 'CLIENT'|'CASE'|'DOCUMENT'|'EVENT'`, `entityId`, `action: 'CREATED'|'UPDATED'|'ARCHIVED'|'UNARCHIVED'|'STATUS_CHANGED'|'CASE_OPENED'|'DOCUMENT_ADDED'|'DELETED'`, `user → User`, `client?` (the client whose timeline shows the entry), `case?`, `details?: { fields?, from?, to?, label? }` (typed sub-document; the frontend turns it into French text) — powers "client history"
 - Written only by feature services through `ActivityService.log()` (`modules/activity/`, exported to other modules); no API to edit or delete entries. `log()` never throws: a failed write is logged and the user's change still succeeds (no transaction, accepted for the MVP)
 - `UPDATED` entries list the changed field names in `details.fields`; nothing is logged when nothing changed. Archive/restore log only when the status really changes
 - Read with `GET /clients/:id/history` → `ActivityService.listForClient(clientId, page, accessibleCaseIds)`: filter `{ client: id, $or: [{ case: null }, { case: { $in: accessibleCaseIds } }] }`, newest first, paginated, user name populated. The IDs come from `CaseAccessService.getAccessibleCaseIds` (every case for an admin), so one code path serves every role and a reader never sees an entry about a case they can't open
-- Cases write entries with the client's id plus `case` (`CASE_OPENED`, `UPDATED` with fields, `STATUS_CHANGED` from/to, `ARCHIVED`, `UNARCHIVED` with the restored status; `details.label` = reference); documents (Day 5) will do the same. Entries return `caseId` so the timeline links to the case
+- Cases write entries with the client's id plus `case` (`CASE_OPENED`, `UPDATED` with fields, `STATUS_CHANGED` from/to, `ARCHIVED`, `UNARCHIVED` with the restored status; `details.label` = reference). Documents log `DOCUMENT_ADDED` and `DELETED` (`entityType: 'DOCUMENT'`, `details.label` = title) with the same `client` + `case`. Entries return `caseId`: case entries link to the case, `DOCUMENT_ADDED` links to `/documents/:id` (a document deleted later lands on "Document introuvable"), `DELETED` has no link
 
 **ChatConversation**: `user → User`, `title` (first question, shortened), `caseFilter? → Case`, `messages: [{ role, content, sources: [{ document, chunkIndex, title }] }]`
 
@@ -126,15 +137,18 @@ All schemas have `timestamps: true`.
 - Frontend: `proxy.ts` only checks that the cookie exists (redirects to `/login?next=…`); the backend does the real verification. `lib/api.ts` turns a 401 into logout + redirect to `/login`.
 - **Case access (one place):** `CaseAccessService` (`modules/access/`) returns all case IDs for an admin, and for lawyers/assistants the cases where they are in `assignedLawyers` or `assignedAssistants`. Every service that returns cases, documents, deadlines, events, search or AI results uses it. Never trust a case ID sent by the client without checking it.
   - `caseFilter(user)`: the rule as a Mongo filter on `cases` (`{}` for an admin), combined with `$and` with any request filter
-  - `getAccessibleCaseIds(user)`: the IDs, for queries on other collections (client history now; documents, events, RAG later)
+  - `getAccessibleCaseIds(user)`: the IDs, for queries on other collections (client history, documents; events and RAG later)
   - `findAccessible(user, caseId)`: the case or **404 "Dossier introuvable"**, the same answer as for a case that doesn't exist, so nobody can probe which cases exist
   - `AccessModule` registers the Case model itself and doesn't import `CasesModule` (no circular import)
-- **`CasePolicy`** (`cases/cases.policy.ts`): `create` = ADMIN or LAWYER (route check). Record abilities, checked in the services with `AuthorizationService.authorize()` **after** the 404 check, so the order is always 404 → 403: `edit` and `changeStatus` (incl. archive) = admin or an assigned lawyer; `manageDeadlines` = admin or anyone assigned (assistants too). `GET /cases/:id` returns `permissions: { edit, changeStatus, manageDeadlines }` from `AuthorizationService.can()`, so the UI shows buttons without repeating the rules
+- **`CasePolicy`** (`cases/cases.policy.ts`): `create` = ADMIN or LAWYER (route check). Record abilities, checked in the services with `AuthorizationService.authorize()` **after** the 404 check, so the order is always 404 → 403: `edit` and `changeStatus` (incl. archive) = admin or an assigned lawyer; `manageDeadlines` and `manageDocuments` (upload, edit) = admin or anyone assigned (assistants too); `deleteDocuments` = admin or an assigned lawyer. `GET /cases/:id` returns `permissions: { edit, changeStatus, manageDeadlines, manageDocuments }` and `GET /documents/:id` returns `permissions: { edit, delete }`, both from `AuthorizationService.can()`, so the UI shows buttons without repeating the rules
+  - `@nestjs/authorization` finds `@Policy()` classes app-wide, so `DocumentsService` calls `authorize(CasePolicy, …)` without importing `CasesModule`
+  - A document of a case the user can't access answers **404 "Document introuvable"**, like a missing one; then 403; then 400 if the case is archived
 - Events visible to a user: events they created or participate in + events linked to their accessible cases
 - **RAG respects permissions:** vector search always uses a `preFilter` on the case IDs the user can access
 - Global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`), DTOs with class-validator
 - `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints
-- Upload limits: PDF/DOCX only, max 10 MB
+- Upload limits: PDF/DOCX only (extension + magic bytes), max 10 MB, one file, 20 fields
+- Uploaded files are private on Cloudinary; only 5-minute signed links leave the backend, after the access check
 - Secrets only in env vars; `.env.example` in both apps
 
 ## AI design
@@ -180,9 +194,9 @@ All schemas have `timestamps: true`.
 **Prompts** live in `modules/ai/prompts/*.ts` as `ChatPromptTemplate`s (one file per task), written in French, with the instruction to answer in the language of the question.
 
 ### Pipeline 1: on upload (classify + summarize)
-1. Upload → Cloudinary → `Document` saved with `processingStatus: PROCESSING` → API responds immediately
-2. In-process async job (no queue in MVP):
-   - Extract text: `pdf-parse` (PDF), `mammoth` (DOCX). If no text (scanned PDF) → `FAILED` with message "OCR non supporté"
+1. Upload (Day 5, done): text extracted, file on Cloudinary, `Document` saved as `UPLOADED` (or `FAILED` for a scan with no text) → API responds
+2. In-process async job (no queue in MVP), started for `UPLOADED` documents (including those uploaded before Day 6), sets `PROCESSING`:
+   - Reads the stored `extractedText` (`+extractedText`); every write is conditional on the document still existing (it can be deleted mid-run); `category` is set only when the user left it empty
    - **One LLM call → JSON** via `generateJson` (zod schema): `{ language, category, categoryConfidence, summary, keyPoints[], extractedDates[{ date, label, suggestedEventType }] }` (long docs: send the first ~12k characters for the MVP)
    - Split with `RecursiveCharacterTextSplitter` (`chunkSize: 1000`, `chunkOverlap: 150`) into LangChain `Document`s with metadata `{ documentId, caseId, clientId, chunkIndex, documentTitle }`
    - `vectorStore.addDocuments(chunks)` → `NvidiaEmbeddings.embedDocuments` (passage mode) → chunks saved in `documentchunks`
@@ -212,8 +226,8 @@ All schemas have `timestamps: true`.
 | `/login` | Login form with Mizan branding |
 | `/tableau-de-bord` | Upcoming hearings & meetings, overdue/upcoming deadlines, recent documents + AI status; stats cards for admin only |
 | `/clients`, `/clients/[id]` | List with search, status and type filters, create dialog; detail = info, edit, archive/restore (warns about ongoing cases), "Dossiers" card (accessible cases, ongoing first, next deadline, "Nouveau dossier" with the client preset for admins and lawyers), activity timeline (case entries link to the case) |
-| `/dossiers`, `/dossiers/[id]` | List with search, status filter, "Prochaine échéance" column (Avocats and Mis à jour shown from 2xl), create dialog; detail = header (status menu, Modifier, Archiver/Restaurer by `permissions`), tabs Aperçu and Échéances (red count when overdue); Documents, Audiences and Analyse IA tabs are added on the days they're built |
-| `/documents`, `/documents/[id]` | List + keyword search; detail = preview link, AI summary, key points, category, extracted dates (+ "Créer l'audience") |
+| `/dossiers`, `/dossiers/[id]` | List with search, status filter, "Prochaine échéance" column (Avocats and Mis à jour shown from 2xl), create dialog; detail = header (status menu, Modifier, Archiver/Restaurer by `permissions`), tabs Aperçu, Échéances (red count when overdue) and Documents (the case's documents, "Téléverser" with the case locked when `permissions.manageDocuments` and not archived); Audiences and Analyse IA tabs are added on the days they're built |
+| `/documents`, `/documents/[id]` | List with keyword search (`dir="auto"`), category and status filters, click a tag to filter by it, pagination, "Téléverser" dialog (case picker, title defaulting to the file name, category, tag chips, size/type checked before sending); detail = case + client links, file name, size, uploader, status badge (+ error text when FAILED), "Ouvrir" (opens a tab synchronously, then sets the signed URL, so it isn't popup-blocked), "Télécharger", "Modifier", "Supprimer" by `permissions`, "Texte extrait" preview (first ~1,500 chars), "Analyse IA" card (placeholder until Day 6: AI summary, key points, extracted dates + "Créer l'audience") |
 | `/recherche` | Semantic search with excerpts |
 | `/assistant` | Global AI chat with sources and case filter |
 | `/calendrier` | react-big-calendar month/week view, event dialog |
@@ -253,7 +267,7 @@ All schemas have `timestamps: true`.
 - **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
 
 ## API conventions
-- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents`, `/documents/:id`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
+- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents` (multipart `POST`), `/documents/:id` (`GET`/`PATCH`/`DELETE` → 204), `/documents/:id/file?download=1`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
 - List endpoints support `?page=&limit=&q=` and return `{ data, total, page, limit }`
 - Errors: NestJS HTTP exceptions → `{ statusCode, message }`; the frontend shows French messages
   - `lib/api.ts` shows the backend's message for 400/404/409 when it is a string (our French messages); class-validator arrays (English) get a French fallback
@@ -343,6 +357,43 @@ sequenceDiagram
     A-->>U: 200 entries, newest first, with caseId for links
 ```
 
+## Documents: request flows
+**Uploading a document** (`POST /documents`, multipart). `FileInterceptor('file')` runs after the guards, so a signed-out request is refused before the file is read.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant I as FileInterceptor (multer, memory)
+    participant S as DocumentsService
+    participant X as CaseAccessService
+    participant P as AuthorizationService + CasePolicy
+    participant T as extractText
+    participant CL as Cloudinary
+    participant A as ActivityService
+    participant DB as MongoDB
+
+    U->>I: POST /documents with file, case, title, category, tags
+    I->>I: over 10 MB gives 413, then ValidationPipe builds UploadDocumentDto (400)
+    I->>S: upload(actor, dto, file)
+    S->>S: no file, or extension and magic bytes disagree, gives 400
+    S->>X: findAccessible(actor, case)
+    X-->>U: 404 Dossier introuvable if missing or not assigned
+    S->>P: authorize manageDocuments (403 otherwise)
+    S->>S: archived case gives 400
+    S->>T: pdf-parse or mammoth
+    T-->>U: 400 if unreadable or password-protected, nothing stored
+    S->>CL: upload_stream raw private, public id folder/documents/newId.ext
+    CL-->>U: 503 if Cloudinary fails
+    S->>DB: create the document with the new id, UPLOADED, or FAILED when no text
+    alt the insert fails
+        S->>CL: remove the file, no orphan
+    end
+    S->>A: log DOCUMENT_ADDED with client, case and title
+    S-->>U: 201 DocumentView with permissions
+```
+
+**Opening a file** (`GET /documents/:id/file?download=1`): the document is loaded, then its case through `CaseAccessService.findAccessible` (404 "Document introuvable" for a missing document or a case the user can't access), then the backend signs a 5-minute `private_download_url`. The browser goes straight to Cloudinary with it; the file never passes through Render.
+
 ## Coding conventions
 - TypeScript `strict`, no `any`
 - NestJS: one module per feature (controller → service → Mongoose model), DTOs for every input, business logic in services only
@@ -360,4 +411,4 @@ sequenceDiagram
 - **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`). The free service sleeps when idle, so open the app a few minutes before the demo.
 - **Atlas:** free cluster (500 MB limit), network access allowed for Render, create the vector index on `documentchunks`. Two databases on the same cluster: **`mizan`** (production, Render's `MONGODB_URI` ends in `/mizan`) and **`mizan-dev`** (local `.env`). A database appears in Atlas once something is written to it.
 - **Seed production:** run `npm run seed` locally with the prod `MONGODB_URI` and `SEED_ADMIN_*` set in the shell (they override `.env`); never put prod values in `.env`.
-- **Cloudinary:** upload with `resource_type: 'raw'`; check the account's security settings allow PDF delivery
+- **Cloudinary:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` are required (the backend won't start without them); `CLOUDINARY_FOLDER` = `mizan` on Render, `mizan-dev` locally (default), so test files never mix with production. Files are uploaded as private `raw` resources and only reached through signed links

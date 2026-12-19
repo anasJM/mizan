@@ -42,7 +42,8 @@ export type ActivityAction =
   | "UNARCHIVED"
   | "STATUS_CHANGED"
   | "CASE_OPENED"
-  | "DOCUMENT_ADDED";
+  | "DOCUMENT_ADDED"
+  | "DELETED";
 
 /** One line of a client's history timeline. */
 export type ActivityEntry = {
@@ -111,8 +112,57 @@ export type Case = CaseListItem & {
   createdBy: { id: string; name: string } | null;
   /** Sorted by due day. */
   deadlines: Deadline[];
-  permissions: { edit: boolean; changeStatus: boolean; manageDeadlines: boolean };
+  permissions: {
+    edit: boolean;
+    changeStatus: boolean;
+    manageDeadlines: boolean;
+    /** Upload documents to the case and edit them. */
+    manageDocuments: boolean;
+  };
 };
 
 /** An active user who can be assigned to a case (GET /users/assignable). */
 export type AssignableUser = { id: string; name: string; role: Role };
+
+export type DocumentFileType = "PDF" | "DOCX";
+export type DocumentCategory =
+  | "CONTRACT"
+  | "JUDGMENT"
+  | "PETITION"
+  | "SUMMONS"
+  | "REPORT"
+  | "CORRESPONDENCE"
+  | "ADMINISTRATIVE"
+  | "INVOICE"
+  | "OTHER";
+/** UPLOADED after upload; the AI pipeline (Day 6) moves it to PROCESSING, then READY or FAILED. */
+export type ProcessingStatus = "UPLOADED" | "PROCESSING" | "READY" | "FAILED";
+
+/** A document in a list (GET /documents). */
+export type DocumentListItem = {
+  id: string;
+  title: string;
+  originalName: string;
+  fileType: DocumentFileType;
+  /** Bytes. */
+  size: number;
+  category?: DocumentCategory;
+  /** Lowercase. */
+  tags: string[];
+  processingStatus: ProcessingStatus;
+  processingError?: string;
+  case: { id: string; reference: string; title: string; status: CaseStatus } | null;
+  client: { id: string; displayName: string } | null;
+  uploadedBy: { id: string; name: string } | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A document as GET /documents/:id returns it. */
+export type DocumentView = DocumentListItem & {
+  textLength: number;
+  /** The first ~1,500 characters of the extracted text. */
+  textPreview: string;
+  /** From the case's rules; an archived case is read-only on top of that. */
+  permissions: { edit: boolean; delete: boolean };
+};

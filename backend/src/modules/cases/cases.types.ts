@@ -77,6 +77,7 @@ export type CasePermissions = {
   edit: boolean;
   changeStatus: boolean;
   manageDeadlines: boolean;
+  manageDocuments: boolean;
 };
 
 /** A case as `GET /cases/:id` returns it. */

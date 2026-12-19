@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
@@ -9,6 +9,7 @@ import { CaseDeadlines } from "@/components/cases/case-deadlines";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseStatusSelect } from "@/components/cases/case-status-select";
+import { DocumentsView } from "@/components/documents/documents-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,14 +27,27 @@ type DetailState =
   | { kind: "ready"; kase: Case };
 
 /**
- * /dossiers/[id]: tabs "Aperçu" (details, team) and "Échéances"; edit, status and archive
- * for those allowed. Documents, hearings and AI analysis get their tabs on the days they're built.
+ * /dossiers/[id]: tabs "Aperçu" (details, team), "Documents" and "Échéances"; edit, status and
+ * archive for those allowed. Hearings and AI analysis get their tabs on the days they're built.
  */
 export function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
+
+  // Stable while the case's reference and title don't change (the upload dialog resets on a new object).
+  const readyCase = state.kind === "ready" ? state.kase : null;
+  const caseId = readyCase?.id;
+  const caseReference = readyCase?.reference;
+  const caseTitle = readyCase?.title;
+  const documentsCase = useMemo(
+    () =>
+      caseId && caseReference && caseTitle !== undefined
+        ? { id: caseId, reference: caseReference, title: caseTitle }
+        : undefined,
+    [caseId, caseReference, caseTitle],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,6 +182,7 @@ export function CaseDetail() {
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">Aperçu</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="deadlines">
             Échéances
             {overdue > 0 && (
@@ -219,6 +234,13 @@ export function CaseDetail() {
               </CardContent>
             </Card>
           </div>
+        </TabsContent>
+
+        <TabsContent value="documents" className="mt-4">
+          <DocumentsView
+            fixedCase={documentsCase}
+            canUpload={kase.permissions.manageDocuments && !archived}
+          />
         </TabsContent>
 
         <TabsContent value="deadlines" className="mt-4">

@@ -1,0 +1,44 @@
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsMongoId, IsOptional, IsString, MaxLength } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
+import {
+  DOCUMENT_CATEGORIES,
+  MAX_TAG_LENGTH,
+  PROCESSING_STATUSES,
+  type DocumentCategory,
+  type ProcessingStatus,
+} from '../documents.types.js';
+import { normalizeTag } from './tags.js';
+
+/**
+ * `GET /documents?page=&limit=&q=&case=&category=&status=&tag=`, always limited to the
+ * documents of the cases the user can see.
+ */
+export class ListDocumentsQueryDto extends PaginationQueryDto {
+  // Validated so a bad id is a 400, not a CastError (500).
+  @IsOptional()
+  @IsMongoId()
+  case?: string;
+
+  @IsOptional()
+  @IsIn(DOCUMENT_CATEGORIES)
+  category?: DocumentCategory;
+
+  @IsOptional()
+  @IsIn(PROCESSING_STATUSES)
+  status?: ProcessingStatus;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? normalizeTag(value) : value))
+  @IsString()
+  @MaxLength(MAX_TAG_LENGTH)
+  tag?: string;
+}
+
+/** `GET /documents/:id/file?download=true|false`. */
+export class FileLinkQueryDto {
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => value === 'true' || value === '1' || value === true)
+  @IsBoolean()
+  download: boolean = false;
+}

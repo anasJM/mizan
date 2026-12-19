@@ -1,0 +1,382 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { AuthorizationService } from '@nestjs/authorization';
+import { Types, type Model, type PopulateOptions, type QueryFilter } from 'mongoose';
+import { looseWordPattern } from '../../common/utils/mongo.js';
+import { CaseAccessService } from '../access/case-access.service.js';
+import { ActivityService } from '../activity/activity.service.js';
+import { CasePolicy } from '../cases/cases.policy.js';
+import { CASE_ARCHIVED } from '../cases/cases.service.js';
+import type { CaseAssignment, CaseStatus } from '../cases/cases.types.js';
+import type { CaseDocument } from '../cases/schemas/case.schema.js';
+import { clientDisplayName } from '../clients/client-name.js';
+import type { ClientType } from '../clients/clients.types.js';
+import { StorageService } from '../storage/storage.service.js';
+import type { AuthUser, Paginated } from '../users/users.types.js';
+import {
+  MAX_TITLE_LENGTH,
+  type DocumentFileType,
+  type DocumentListItem,
+  type DocumentView,
+} from './documents.types.js';
+import type { ListDocumentsQueryDto } from './dto/list-documents-query.dto.js';
+import type { UpdateDocumentDto } from './dto/update-document.dto.js';
+import type { UploadDocumentDto } from './dto/upload-document.dto.js';
+import { LegalDocument, type LegalDocumentDocument } from './schemas/legal-document.schema.js';
+import { extractText, TextExtractionError } from './text-extraction.js';
+
+export const DOCUMENT_NOT_FOUND = 'Document introuvable';
+const NO_FILE = 'Choisissez un fichier PDF ou DOCX à téléverser';
+const BAD_FILE_TYPE = 'Seuls les fichiers PDF et DOCX sont acceptés';
+const UNREADABLE = 'Fichier illisible ou endommagé : vérifiez-le, puis réessayez';
+const PASSWORD_PROTECTED = 'Ce PDF est protégé par un mot de passe : retirez la protection, puis réessayez';
+const NO_TEXT = 'Aucun texte lisible (PDF scanné ?) : l’OCR n’est pas pris en charge';
+const STORAGE_FAILED = 'Le fichier n’a pas pu être enregistré. Réessayez dans un instant.';
+
+const MIME_TYPES: Record<DocumentFileType, string> = {
+  PDF: 'application/pdf',
+  DOCX: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+
+/** Fields searched by `?q=`: every word typed must appear in one of them. */
+const SEARCH_FIELDS = ['title', 'tags', 'extractedText'] as const;
+const MAX_SEARCH_WORDS = 5;
+const PREVIEW_LENGTH = 1500;
+
+/** The part of multer's file object we use (memory storage). */
+export type UploadedFileData = { originalname: string; size: number; buffer: Buffer };
+
+type PopulatedPaths = {
+  case: { _id: Types.ObjectId; reference: string; title: string; status: CaseStatus } | null;
+  client: {
+    _id: Types.ObjectId;
+    type: ClientType;
+    firstName?: string;
+    lastName?: string;
+    companyName?: string;
+  } | null;
+  uploadedBy: { _id: Types.ObjectId; name: string } | null;
+};
+type PopulatedDocument = Omit<LegalDocumentDocument, keyof PopulatedPaths> & PopulatedPaths;
+
+// Case reference, client name and uploader name, in one query each.
+const POPULATE: PopulateOptions[] = [
+  { path: 'case', select: 'reference title status' },
+  { path: 'client', select: 'type firstName lastName companyName' },
+  { path: 'uploadedBy', select: 'name' },
+];
+
+/**
+ * Documents of cases. Every read and write starts from the case's access rule
+ * (CaseAccessService): a document of a case the user can't see answers 404, like a missing one.
+ * Rights come from CasePolicy on the case: manageDocuments (upload, edit), deleteDocuments.
+ */
+@Injectable()
+export class DocumentsService {
+  private readonly logger = new Logger(DocumentsService.name);
+
+  constructor(
+    @InjectModel(LegalDocument.name) private readonly documentModel: Model<LegalDocument>,
+    private readonly caseAccess: CaseAccessService,
+    private readonly activityService: ActivityService,
+    private readonly storage: StorageService,
+    private readonly authorization: AuthorizationService,
+  ) {}
+
+  /**
+   * Checks the file and the case, extracts the text, stores the file privately on Cloudinary,
+   * then saves the record. A readable file without text (scan) is kept as FAILED.
+   */
+  async upload(
+    actor: AuthUser,
+    dto: UploadDocumentDto,
+    file: UploadedFileData | undefined,
+  ): Promise<DocumentView> {
+    if (!file) throw new BadRequestException(NO_FILE);
+    const fileType = detectFileType(file);
+    if (!fileType) throw new BadRequestException(BAD_FILE_TYPE);
+
+    const kase = await this.caseAccess.findAccessible(actor, dto.case); // 404 first
+    await this.authorization.authorize(CasePolicy, 'manageDocuments', actor, assignmentOf(kase)); // then 403
+    if (kase.status === 'ARCHIVED') throw new BadRequestException(CASE_ARCHIVED);
+
+    let text: string;
+    try {
+      text = await extractText(file.buffer, fileType);
+    } catch (error) {
+      if (!(error instanceof TextExtractionError)) throw error;
+      throw new BadRequestException(error.reason === 'PASSWORD' ? PASSWORD_PROTECTED : UNREADABLE);
+    }
+
+    const id = new Types.ObjectId();
+    const storageId = `${this.storage.folder}/documents/${id.toString()}.${fileType.toLowerCase()}`;
+    try {
+      await this.storage.upload(file.buffer, storageId);
+    } catch (error) {
+      this.logger.error(
+        `Cloudinary upload failed for ${storageId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new ServiceUnavailableException(STORAGE_FAILED);
+    }
+
+    const originalName = baseName(file.originalname);
+    const title = dto.title ?? titleFromFileName(originalName);
+    try {
+      await this.documentModel.create({
+        _id: id,
+        title,
+        originalName,
+        fileType,
+        mimeType: MIME_TYPES[fileType],
+        size: file.size,
+        storageId,
+        case: kase._id,
+        client: kase.client,
+        uploadedBy: actor.id,
+        tags: dto.tags ?? [],
+        category: dto.category,
+        // Day 6's AI pipeline picks up UPLOADED documents; a scan has nothing to analyse.
+        processingStatus: text ? 'UPLOADED' : 'FAILED',
+        ...(!text && { processingError: NO_TEXT }),
+        extractedText: text,
+        textLength: text.length,
+      });
+    } catch (error) {
+      await this.storage.remove(storageId); // no orphan file
+      throw error;
+    }
+
+    await this.activityService.log({
+      entityType: 'DOCUMENT',
+      entityId: id.toString(),
+      clientId: kase.client.toString(),
+      caseId: kase._id.toString(),
+      action: 'DOCUMENT_ADDED',
+      userId: actor.id,
+      details: { label: title },
+    });
+    return this.findOne(actor, id.toString());
+  }
+
+  /** Only documents of the cases the user can see; the request's filters narrow that, never widen it. */
+  async list(
+    actor: AuthUser,
+    { page, limit, q, case: caseId, category, status, tag }: ListDocumentsQueryDto,
+  ): Promise<Paginated<DocumentListItem>> {
+    const caseIds = await this.caseAccess.getAccessibleCaseIds(actor);
+    const conditions: QueryFilter<LegalDocument>[] = [{ case: { $in: caseIds } }];
+    if (caseId) conditions.push({ case: new Types.ObjectId(caseId) });
+    if (category) conditions.push({ category });
+    if (status) conditions.push({ processingStatus: status });
+    if (tag) conditions.push({ tags: tag });
+
+    // Substring match (an Arabic word with its article, a plural…), accents ignored.
+    const words = (q ?? '').split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_WORDS);
+    for (const word of words) {
+      const pattern = looseWordPattern(word);
+      conditions.push({
+        $or: SEARCH_FIELDS.map((field) => ({ [field]: { $regex: pattern, $options: 'i' } })),
+      });
+    }
+
+    const filter: QueryFilter<LegalDocument> = { $and: conditions };
+    const [documents, total] = await Promise.all([
+      this.documentModel
+        .find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate<PopulatedPaths>(POPULATE),
+      this.documentModel.countDocuments(filter),
+    ]);
+    return { data: documents.map(toListItem), total, page, limit };
+  }
+
+  /** 404 when the document doesn't exist or its case isn't the user's. */
+  async findOne(actor: AuthUser, id: string): Promise<DocumentView> {
+    const { kase } = await this.accessibleDocument(actor, id);
+    const found = await this.documentModel
+      .findById(id)
+      .select('+extractedText')
+      .populate<PopulatedPaths>(POPULATE);
+    if (!found) throw new NotFoundException(DOCUMENT_NOT_FOUND);
+
+    const assignment = assignmentOf(kase);
+    const [edit, remove] = await Promise.all([
+      this.authorization.can(CasePolicy, 'manageDocuments', actor, assignment),
+      this.authorization.can(CasePolicy, 'deleteDocuments', actor, assignment),
+    ]);
+    return {
+      ...toListItem(found),
+      textLength: found.textLength,
+      textPreview: found.extractedText.slice(0, PREVIEW_LENGTH),
+      permissions: { edit, delete: remove },
+    };
+  }
+
+  /** Title, category (`null` clears it) and tags. Not logged in the client history. */
+  async update(actor: AuthUser, id: string, dto: UpdateDocumentDto): Promise<DocumentView> {
+    const { doc, kase } = await this.writableDocument(actor, id, 'manageDocuments');
+
+    const $set: { title?: string; category?: string; tags?: string[] } = {};
+    const $unset: { category?: 1 } = {};
+    if (dto.title !== undefined && dto.title !== doc.title) $set.title = dto.title;
+    if (dto.category !== undefined && dto.category !== (doc.category ?? null)) {
+      if (dto.category === null) $unset.category = 1;
+      else $set.category = dto.category;
+    }
+    if (dto.tags !== undefined && !sameTags(dto.tags, doc.tags)) $set.tags = dto.tags;
+
+    if (Object.keys($set).length > 0 || Object.keys($unset).length > 0) {
+      await this.documentModel.updateOne(
+        { _id: id, case: kase._id },
+        {
+          ...(Object.keys($set).length > 0 && { $set }),
+          ...(Object.keys($unset).length > 0 && { $unset }),
+        },
+        { runValidators: true },
+      );
+    }
+    return this.findOne(actor, id); // 404 if it was deleted meanwhile
+  }
+
+  /** A link to the private file, valid 5 minutes; `download` asks the browser to save it. */
+  async fileLink(actor: AuthUser, id: string, download: boolean): Promise<{ url: string }> {
+    const { doc } = await this.accessibleDocument(actor, id);
+    return { url: this.storage.signedUrl(doc.storageId, download) };
+  }
+
+  /** Removed for good: the record, then the file. Admin or an assigned lawyer. */
+  async remove(actor: AuthUser, id: string): Promise<void> {
+    const { doc, kase } = await this.writableDocument(actor, id, 'deleteDocuments');
+
+    const { deletedCount } = await this.documentModel.deleteOne({ _id: id });
+    if (deletedCount === 0) throw new NotFoundException(DOCUMENT_NOT_FOUND); // deleted meanwhile
+    // The record goes first: a file left behind is only wasted space, a record without its file is a broken page.
+    await this.storage.remove(doc.storageId);
+    // Day 7: also delete the document's chunks from the vector store here.
+
+    await this.activityService.log({
+      entityType: 'DOCUMENT',
+      entityId: id,
+      clientId: kase.client.toString(),
+      caseId: kase._id.toString(),
+      action: 'DELETED',
+      userId: actor.id,
+      details: { label: doc.title },
+    });
+  }
+
+  /** The document and its case, or 404 (missing, or its case isn't the user's). */
+  private async accessibleDocument(
+    actor: AuthUser,
+    id: string,
+  ): Promise<{ doc: LegalDocumentDocument; kase: CaseDocument }> {
+    const doc = await this.documentModel.findById(id);
+    if (!doc) throw new NotFoundException(DOCUMENT_NOT_FOUND);
+    try {
+      const kase = await this.caseAccess.findAccessible(actor, doc.case.toString());
+      return { doc, kase };
+    } catch (error) {
+      // Same answer as a missing document: nobody learns which documents exist.
+      if (error instanceof NotFoundException) throw new NotFoundException(DOCUMENT_NOT_FOUND);
+      throw error;
+    }
+  }
+
+  /** 404, then 403 without the right on the case, then 400 if the case is archived. */
+  private async writableDocument(
+    actor: AuthUser,
+    id: string,
+    ability: 'manageDocuments' | 'deleteDocuments',
+  ): Promise<{ doc: LegalDocumentDocument; kase: CaseDocument }> {
+    const found = await this.accessibleDocument(actor, id);
+    await this.authorization.authorize(CasePolicy, ability, actor, assignmentOf(found.kase));
+    if (found.kase.status === 'ARCHIVED') throw new BadRequestException(CASE_ARCHIVED);
+    return found;
+  }
+}
+
+/**
+ * PDF or DOCX, from the extension AND the first bytes (a renamed file is refused).
+ * A DOCX is a zip: a zip that isn't a Word file passes here and fails at text extraction.
+ */
+function detectFileType(file: UploadedFileData): DocumentFileType | null {
+  const extension = file.originalname.toLowerCase().split('.').pop();
+  const head = file.buffer.subarray(0, 1024);
+  if (extension === 'pdf' && head.includes('%PDF-')) return 'PDF';
+  if (
+    extension === 'docx' &&
+    head[0] === 0x50 && // P
+    head[1] === 0x4b && // K
+    head[2] === 0x03 &&
+    head[3] === 0x04
+  ) {
+    return 'DOCX';
+  }
+  return null;
+}
+
+/** Some browsers send a path; keep the name only. */
+function baseName(name: string): string {
+  return (name.split(/[\\/]/).pop() ?? name).slice(0, 255);
+}
+
+/** "convocation_audience-2027.pdf" → "convocation audience-2027". */
+function titleFromFileName(name: string): string {
+  const title = name
+    .replace(/\.[^.]+$/, '')
+    .replace(/_+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_TITLE_LENGTH);
+  return title || 'Document sans titre';
+}
+
+function sameTags(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((tag, index) => tag === b[index]);
+}
+
+function assignmentOf(kase: CaseDocument): CaseAssignment {
+  return {
+    assignedLawyers: kase.assignedLawyers.map((userId) => userId.toString()),
+    assignedAssistants: kase.assignedAssistants.map((userId) => userId.toString()),
+  };
+}
+
+function toListItem(found: PopulatedDocument): DocumentListItem {
+  return {
+    id: found._id.toString(),
+    title: found.title,
+    originalName: found.originalName,
+    fileType: found.fileType,
+    size: found.size,
+    ...(found.category && { category: found.category }),
+    tags: found.tags,
+    processingStatus: found.processingStatus,
+    ...(found.processingError && { processingError: found.processingError }),
+    case: found.case
+      ? {
+          id: found.case._id.toString(),
+          reference: found.case.reference,
+          title: found.case.title,
+          status: found.case.status,
+        }
+      : null,
+    client: found.client
+      ? { id: found.client._id.toString(), displayName: clientDisplayName(found.client) }
+      : null,
+    uploadedBy: found.uploadedBy
+      ? { id: found.uploadedBy._id.toString(), name: found.uploadedBy.name }
+      : null,
+    createdAt: found.createdAt,
+    updatedAt: found.updatedAt,
+  };
+}

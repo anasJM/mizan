@@ -16,6 +16,7 @@ export class ApiError extends Error {
 
 type ApiOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  /** Sent as JSON, except FormData (file uploads), which the browser encodes itself. */
   body?: unknown;
   signal?: AbortSignal;
 };
@@ -28,6 +29,7 @@ const FALLBACK_MESSAGES: Record<number, string> = {
   403: "Vous n'avez pas accès à cette ressource.",
   404: "Élément introuvable.",
   409: "Cet élément existe déjà.",
+  413: "Fichier trop volumineux (10 Mo maximum).",
   429: "Trop de tentatives. Réessayez dans une minute.",
   // The Next.js /api proxy answers 500 when the backend is down; Render returns
   // 502/503 while the free instance wakes up.
@@ -39,14 +41,16 @@ const FALLBACK_MESSAGES: Record<number, string> = {
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const { method = "GET", body, signal } = options;
 
+  // FormData sets its own multipart Content-Type (with the boundary): no header from us.
+  const isForm = body instanceof FormData;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       signal,
       cache: "no-store",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;

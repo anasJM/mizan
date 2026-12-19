@@ -1,0 +1,349 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FileText, FileType2, RefreshCw, Search, Upload, X } from "lucide-react";
+import type { PickedCase } from "@/components/documents/case-picker";
+import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
+import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { api, ApiError } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import {
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_CATEGORY_LABELS,
+  PROCESSING_STATUS_LABELS,
+  PROCESSING_STATUSES,
+} from "@/lib/labels";
+import type { DocumentCategory, DocumentListItem, Paginated, ProcessingStatus } from "@/lib/types";
+
+const PAGE_SIZE = 20;
+const ALL = "ALL";
+const TAGS_CELL = "hidden xl:table-cell";
+
+type ListState =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; result: Paginated<DocumentListItem> };
+
+type DocumentsViewProps = {
+  /** On a case page: only that case's documents, uploads go to it, no "Dossier" column. */
+  fixedCase?: PickedCase;
+  /** Show the upload button (on a case: `permissions.manageDocuments` and not archived). */
+  canUpload: boolean;
+};
+
+/**
+ * Documents the user can see (those of their cases; all for an admin): keyword search in the
+ * title, tags and text, category / status / tag filters, upload. Used by /documents and the
+ * "Documents" tab of a case.
+ */
+export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
+  const router = useRouter();
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<DocumentCategory | typeof ALL>(ALL);
+  const [status, setStatus] = useState<ProcessingStatus | typeof ALL>(ALL);
+  const [tag, setTag] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [state, setState] = useState<ListState>({ kind: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  // Search 300 ms after the last keystroke, from page 1.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // The id only, so a new `fixedCase` object with the same case doesn't refetch.
+  const fixedCaseId = fixedCase?.id;
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+    if (fixedCaseId) params.set("case", fixedCaseId);
+    if (query) params.set("q", query);
+    if (category !== ALL) params.set("category", category);
+    if (status !== ALL) params.set("status", status);
+    if (tag) params.set("tag", tag);
+    // Loading state before each fetch is intended.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState({ kind: "loading" });
+    api<Paginated<DocumentListItem>>(`/documents?${params}`, { signal: controller.signal })
+      .then((result) => setState({ kind: "ready", result }))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setState({
+          kind: "error",
+          message: error instanceof ApiError ? error.message : "Une erreur est survenue.",
+        });
+      });
+    return () => controller.abort();
+  }, [fixedCaseId, page, query, category, status, tag, reloadKey]);
+
+  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const filtered = query !== "" || category !== ALL || status !== ALL || tag !== null;
+  const columns = fixedCase ? 5 : 6;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              dir="auto"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Mots du titre, des tags ou du texte…"
+              aria-label="Rechercher dans les documents"
+              className="pl-8"
+            />
+          </div>
+          <Select
+            value={category}
+            onValueChange={(value) => {
+              setCategory(value as DocumentCategory | typeof ALL);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Filtrer par catégorie" className="w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Toutes catégories</SelectItem>
+              {DOCUMENT_CATEGORIES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {DOCUMENT_CATEGORY_LABELS[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={status}
+            onValueChange={(value) => {
+              setStatus(value as ProcessingStatus | typeof ALL);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Filtrer par statut" className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Tous statuts</SelectItem>
+              {PROCESSING_STATUSES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {PROCESSING_STATUS_LABELS[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {tag && (
+            <Badge variant="secondary" className="gap-1 pr-1" dir="auto">
+              Tag : {tag}
+              <button
+                type="button"
+                className="rounded-sm p-0.5 hover:bg-muted-foreground/20"
+                onClick={() => {
+                  setTag(null);
+                  setPage(1);
+                }}
+                aria-label="Retirer le filtre par tag"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            </Badge>
+          )}
+        </div>
+        {canUpload && (
+          <Button onClick={() => setUploadOpen(true)}>
+            <Upload data-icon="inline-start" aria-hidden="true" />
+            Téléverser
+          </Button>
+        )}
+      </div>
+
+      <div className="rounded-lg border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-4">Document</TableHead>
+              {!fixedCase && <TableHead>Dossier</TableHead>}
+              <TableHead>Catégorie</TableHead>
+              <TableHead className={TAGS_CELL}>Tags</TableHead>
+              <TableHead>Statut</TableHead>
+              <TableHead className="pr-4">Ajouté le</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {state.kind === "loading" &&
+              Array.from({ length: fixedCase ? 3 : 5 }, (_, index) => (
+                <TableRow key={index}>
+                  {Array.from({ length: columns }, (_, cell) => (
+                    <TableCell key={cell} className={cell === 0 ? "pl-4" : cell === 2 ? TAGS_CELL : undefined}>
+                      <Skeleton className="h-4 w-full max-w-32" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+
+            {state.kind === "error" && (
+              <TableRow>
+                <TableCell colSpan={columns} className="py-12 text-center">
+                  <p className="mb-3 text-sm text-muted-foreground">{state.message}</p>
+                  <Button variant="outline" size="sm" onClick={reload}>
+                    <RefreshCw data-icon="inline-start" aria-hidden="true" />
+                    Réessayer
+                  </Button>
+                </TableCell>
+              </TableRow>
+            )}
+
+            {state.kind === "ready" && state.result.data.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={columns} className="py-12 text-center">
+                  <FileText className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
+                  <p className="text-sm text-muted-foreground">
+                    {filtered
+                      ? "Aucun document ne correspond à ces critères."
+                      : canUpload
+                        ? "Aucun document pour le moment. Ajoutez le premier avec « Téléverser »."
+                        : "Aucun document pour le moment."}
+                  </p>
+                </TableCell>
+              </TableRow>
+            )}
+
+            {state.kind === "ready" &&
+              state.result.data.map((document) => (
+                <TableRow
+                  key={document.id}
+                  className="cursor-pointer"
+                  onClick={() => router.push(`/documents/${document.id}`)}
+                >
+                  <TableCell className="max-w-56 pl-4 xl:max-w-72">
+                    <div className="flex items-center gap-2.5">
+                      <FileType2
+                        className={document.fileType === "PDF" ? "size-5 shrink-0 text-destructive/70" : "size-5 shrink-0 text-primary/70"}
+                        aria-label={document.fileType}
+                      />
+                      <div className="min-w-0">
+                        <Link
+                          href={`/documents/${document.id}`}
+                          className="block truncate font-medium hover:underline"
+                          dir="auto"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {document.title}
+                        </Link>
+                        <p className="truncate text-xs text-muted-foreground" dir="auto">
+                          {document.originalName}
+                        </p>
+                      </div>
+                    </div>
+                  </TableCell>
+                  {!fixedCase && (
+                    <TableCell className="max-w-44">
+                      {document.case ? (
+                        <>
+                          <Link
+                            href={`/dossiers/${document.case.id}`}
+                            className="font-medium whitespace-nowrap hover:underline"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {document.case.reference}
+                          </Link>
+                          <p className="truncate text-xs text-muted-foreground" dir="auto">
+                            {document.client?.displayName}
+                          </p>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  )}
+                  <TableCell className="whitespace-nowrap">
+                    {document.category ? (
+                      DOCUMENT_CATEGORY_LABELS[document.category]
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className={`max-w-48 ${TAGS_CELL}`}>
+                    <div className="flex flex-wrap gap-1">
+                      {document.tags.map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          title={`Filtrer par « ${value} »`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setTag(value);
+                            setPage(1);
+                          }}
+                        >
+                          <Badge variant="secondary" className="hover:bg-muted-foreground/20" dir="auto">
+                            {value}
+                          </Badge>
+                        </button>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <DocumentStatusBadge status={document.processingStatus} />
+                  </TableCell>
+                  <TableCell className="pr-4 whitespace-nowrap text-muted-foreground">
+                    {formatDate(document.createdAt)}
+                  </TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {state.kind === "ready" && state.result.total > PAGE_SIZE && (
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span>
+            Page {page} sur {Math.ceil(state.result.total / PAGE_SIZE)} · {state.result.total} documents
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
+              Précédent
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page * PAGE_SIZE >= state.result.total}
+              onClick={() => setPage(page + 1)}
+            >
+              Suivant
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {canUpload && (
+        <UploadDocumentDialog
+          open={uploadOpen}
+          onOpenChange={setUploadOpen}
+          fixedCase={fixedCase}
+          // From /documents: open the new document. From a case: stay and show it in the list.
+          onUploaded={(document) => (fixedCase ? reload() : router.push(`/documents/${document.id}`))}
+        />
+      )}
+    </div>
+  );
+}

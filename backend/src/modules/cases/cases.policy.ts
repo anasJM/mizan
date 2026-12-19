@@ -26,14 +26,28 @@ export class CasePolicy {
 
   /** Add, complete and remove deadlines: assistants too. */
   manageDeadlines(user: AuthUser, assignment: CaseAssignment): boolean {
-    return (
-      user.role === 'ADMIN' ||
-      assignment.assignedLawyers.includes(user.id) ||
-      assignment.assignedAssistants.includes(user.id)
-    );
+    return isAdminOrAssigned(user, assignment);
+  }
+
+  /** Upload documents to the case and edit their title, category and tags: assistants too. */
+  manageDocuments(user: AuthUser, assignment: CaseAssignment): boolean {
+    return isAdminOrAssigned(user, assignment);
+  }
+
+  /** Delete a document of the case for good (file included): not assistants. */
+  deleteDocuments(user: AuthUser, assignment: CaseAssignment): boolean {
+    return isAdminOrAssignedLawyer(user, assignment);
   }
 }
 
 function isAdminOrAssignedLawyer(user: AuthUser, assignment: CaseAssignment): boolean {
   return user.role === 'ADMIN' || assignment.assignedLawyers.includes(user.id);
+}
+
+function isAdminOrAssigned(user: AuthUser, assignment: CaseAssignment): boolean {
+  return (
+    user.role === 'ADMIN' ||
+    assignment.assignedLawyers.includes(user.id) ||
+    assignment.assignedAssistants.includes(user.id)
+  );
 }

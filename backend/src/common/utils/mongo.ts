@@ -27,3 +27,33 @@ export function duplicateKeyField(error: unknown): string | undefined {
 export function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+// Letters that people often type without their accent (French) or hamza (Arabic).
+const LETTER_VARIANTS = [
+  'aàâäAÀÂÄ',
+  'cçCÇ',
+  'eéèêëEÉÈÊË',
+  'iîïIÎÏ',
+  'oôöOÔÖ',
+  'uùûüUÙÛÜ',
+  'yÿYŸ',
+  'اأإآ', // alef with or without hamza / madda
+  'يى', // ya / alef maqsura
+  'هة', // ha / ta marbuta (word endings)
+];
+const VARIANTS_OF = new Map<string, string>();
+for (const group of LETTER_VARIANTS) for (const letter of group) VARIANTS_OF.set(letter, group);
+
+/**
+ * A regex source that finds `word` anywhere, whatever the accents: "echeance" finds
+ * "Échéance", "اكتوبر" finds "أكتوبر". User input is escaped. Use with the `i` option.
+ */
+export function looseWordPattern(word: string): string {
+  // By code point on purpose: the regex matches code points too (a combining mark is its own char).
+  return Array.from(word)
+    .map((char) => {
+      const group = VARIANTS_OF.get(char);
+      return group ? `[${group}]` : escapeRegex(char);
+    })
+    .join('');
+}
