@@ -378,10 +378,11 @@ export class CasesService {
 
   private async toView(actor: AuthUser, found: PopulatedCase): Promise<CaseView> {
     const assignment = assignmentOf(found);
-    const [edit, changeStatus, manageDeadlines] = await Promise.all([
+    const [edit, changeStatus, manageDeadlines, manageDocuments] = await Promise.all([
       this.authorization.can(CasePolicy, 'edit', actor, assignment),
       this.authorization.can(CasePolicy, 'changeStatus', actor, assignment),
       this.authorization.can(CasePolicy, 'manageDeadlines', actor, assignment),
+      this.authorization.can(CasePolicy, 'manageDocuments', actor, assignment),
     ]);
     return {
       ...toListItem(found),
@@ -390,7 +391,7 @@ export class CasesService {
         ? { id: found.createdBy._id.toString(), name: found.createdBy.name }
         : null,
       deadlines: sortedDeadlines(found.deadlines).map(toDeadlineView),
-      permissions: { edit, changeStatus, manageDeadlines },
+      permissions: { edit, changeStatus, manageDeadlines, manageDocuments },
     };
   }
 }

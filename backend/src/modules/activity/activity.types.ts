@@ -9,6 +9,8 @@ export const ACTIVITY_ACTIONS = [
   'STATUS_CHANGED',
   'CASE_OPENED',
   'DOCUMENT_ADDED',
+  // A document removed for good (clients and cases are archived, never deleted).
+  'DELETED',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
