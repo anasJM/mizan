@@ -27,9 +27,18 @@ export class StorageService {
 
   /** `publicId` includes the folder and the extension (raw files keep it), e.g. `mizan/documents/<id>.pdf`. */
   upload(buffer: Buffer, publicId: string): Promise<UploadApiResponse> {
+    // With Cloudinary's "dynamic folders", the path in the public id doesn't place the file in a
+    // Media Library folder: `asset_folder` does. Same path, so the console matches the id.
+    const assetFolder = publicId.slice(0, publicId.lastIndexOf('/'));
     return new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
-        { public_id: publicId, resource_type: 'raw', type: 'private', overwrite: false },
+        {
+          public_id: publicId,
+          asset_folder: assetFolder,
+          resource_type: 'raw',
+          type: 'private',
+          overwrite: false,
+        },
         (error, result) => {
           if (error || !result) reject(new Error(error?.message ?? 'Cloudinary upload returned nothing'));
           else resolve(result);
