@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 18 Dec 2026 (end of Day 4)
-**Current day in plan:** Day 5 (Documents) next. On schedule (Days 2, 3 and 4 each finished in one day)
+**Last updated:** 19 Dec 2026 (end of Day 5)
+**Current day in plan:** Day 5 (Documents) built and tested locally, not merged yet; Day 6 (AI pipeline 1) next. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -34,19 +34,6 @@
   - Login rate limit fixed: keyed on the email (it never triggered in production before, see decisions)
   - Mongoose 9: `returnDocument: 'after'` instead of the deprecated `new: true` (users service too)
   - Verified: 30 curl checks locally, browser click-through by Anas (incl. error state), deployed: `/api/clients` 401 without cookie, `/clients` redirects to login, rate limit 429 on the 6th try
-
-## In progress
-- Nothing: Day 4 merged (PR #6)
-
-## Next (Day 5: Documents)
-- [ ] Anas: click through the deployed cases (see "Day 4" below: lawyer A vs lawyer B, assistant on deadlines) with real prod accounts
-- [ ] Anas: fix local DNS (Windows DNS → 1.1.1.1 / 8.8.8.8, or restart the router): the router doesn't answer the Atlas SRV lookup, so `npm run start:dev` can't reach MongoDB
-- [ ] Document schema + upload to Cloudinary (`resource_type: 'raw'`, PDF/DOCX only, 10 MB), **every document belongs to a case**: upload checks the case with `CaseAccessService.findAccessible` (404) and `CasePolicy`-style rights (assigned users upload)
-- [ ] List/filter by case, category, tags; keyword search (text index on title, tags, extractedText); every query filtered by `getAccessibleCaseIds`
-- [ ] Activity `DOCUMENT_ADDED` with `client` + `case` (already hidden from readers without access by the history filter)
-- [ ] `/documents` + `/documents/[id]`, "Documents" tab on `/dossiers/[id]`, "Documents" in the sidebar
-- [ ] Generate the fake FR/AR demo documents (6–8 text-based PDF/DOCX, see `02-scope.md`)
-
 - **Day 4** (PR #6, merged)
   - `CaseAccessService` (`modules/access/`): `caseFilter`, `getAccessibleCaseIds`, `findAccessible` (404 "Dossier introuvable" for a case that doesn't exist **or** isn't the user's)
   - Cases module: schema with `previousStatus` and embedded deadlines, `DOS-YYYY-NNNN` references from a `counters` collection, `CasePolicy` (`create`, `edit`, `changeStatus`, `manageDeadlines`), checks always 404 → 403
@@ -55,6 +42,28 @@
   - Frontend: `/dossiers` (search, status filter, "Prochaine échéance" column, create dialog with client search and assignee checklists), `/dossiers/[id]` (status menu, edit, archive/restore by `permissions`, tabs Aperçu + Échéances with add/edit/complete/delete), client page "Dossiers" card + "Nouveau dossier" with the client preset, case-aware history with links, archive warning for clients with ongoing cases
   - Sequence diagrams of the case flows in `03-architecture.md` ("Cases: request flows")
   - Verified locally on `mizan-dev`: curl checks for every slice (access per role, validation, archive read-only, deadlines, history per role), a scripted browser click-through per slice as admin, two lawyers and an assistant, builds and lint in both apps
+- **Day 5** (branch `feat/documents`, pushed, not merged: see "In progress")
+  - Storage module (`modules/storage/`): `StorageService` uploads PDF/DOCX to Cloudinary as **private** raw files, removes them (best effort), signs 5-minute links; `CLOUDINARY_*` now required, `CLOUDINARY_FOLDER` (`mizan-dev` default, `mizan` on Render)
+  - Text extraction at upload (`documents/text-extraction.ts`): `pdf-parse` v2 + `mammoth`; unreadable/password-protected → 400, scans → stored as `FAILED` with the OCR message
+  - Documents module: `LegalDocument` schema (collection `documents`), `CasePolicy.manageDocuments` (anyone assigned) and `deleteDocuments` (admin or assigned lawyer), checks 404 → 403 → archived 400; magic-byte check, UTF-8 file names, normalized tags; `DOCUMENT_ADDED` / `DELETED` on the client timeline
+  - Routes: `POST /documents` (multipart), `GET /documents` (filters `case`, `category`, `status`, `tag`, keyword `q` with accent/hamza folding via `looseWordPattern`), `GET/PATCH/DELETE /documents/:id`, `GET /documents/:id/file?download=1` (signed link)
+  - Frontend: `/documents` (search, filters, tag click, upload dialog with case picker and tag chips), `/documents/[id]` (Ouvrir, Télécharger, Modifier, Supprimer by permissions, extracted text preview, "Analyse IA" placeholder), "Documents" tab on cases, "Documents" in the sidebar, history entries link to documents; `lib/api.ts` sends `FormData` and turns 413 into a French message
+  - 8 fake demo documents in `docs/demo-documents/` (+ README with the fictional cases and dates), generated by `backend/scripts/generate-demo-documents.ts` (`npx tsx scripts/generate-demo-documents.ts`): 4 FR PDF, 2 FR DOCX, 2 AR DOCX; hearings on 21 and 28 Jan 2027
+  - Verified locally on `mizan-dev` with real Cloudinary uploads: access per role (admin, two lawyers, assistant), validation (bad type, renamed zip, too big, scan, archived case), FR + AR search and filters, edit, private file (plain URL 401, signed inline/attachment 200, expired 401), delete (record + file gone, history per role), 11 MB body passes the Vercel rewrite; builds and lint in both apps. Local DNS works again
+
+## In progress
+- Day 5 on `feat/documents` (6 feature commits + docs), waiting for:
+  - [ ] Anas: browser click-through (upload from `/documents` and from a case tab, edit, tag filter, Ouvrir/Télécharger, delete as lawyer, no "Supprimer" for the assistant, history links, loading/empty/error states, Arabic titles and file names). Test data is in `mizan-dev` (DOS-2026-0001: 3 docs, lawyer A + assistant C; DOS-2026-0002: 1 doc, lawyer B; `test-*@mizan.test` accounts)
+  - [ ] **On Render, before merging:** set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (the fixed key) and `CLOUDINARY_FOLDER=mizan`. They are required now: without them the backend won't start and production goes down
+  - [ ] Open the PR, merge, then test the deployed app: upload a FR PDF and an AR DOCX, open/download, search, delete; a file just under 10 MB through Vercel
+
+## Next (Day 6: AI pipeline 1)
+- [ ] Anas: click through the deployed cases (Day 4: lawyer A vs lawyer B, assistant on deadlines) with real prod accounts, if not done yet
+- [ ] Pipeline in `AiService` (LangChain): picks up `UPLOADED` documents (incl. those uploaded on Day 5), reads the stored `extractedText`, one `generateJson` call → language, category (only if empty), summary, key points, dates; `PROCESSING` → `READY`/`FAILED`
+- [ ] Every pipeline write is conditional on the document still existing (it can be deleted mid-run)
+- [ ] Decide on Arabic PDFs: they extract as reversed presentation forms (NFKC + line reversal only partly helps); add the heuristic or keep it as a known limitation (the demo's Arabic files are DOCX)
+- [ ] Document page: fill the "Analyse IA" card, poll the status while `PROCESSING`, "Généré par IA, à vérifier"
+- Later days: Day 7 `DELETE /documents/:id` must also delete the document's chunks (comment in `DocumentsService.remove`); Day 10 seed uploads `docs/demo-documents/` through `DocumentsService`
 
 ## Decisions log
 | Date | Decision | Why |
@@ -105,12 +114,24 @@
 | 18 Dec 2026 | Client history filtered in the query with `getAccessibleCaseIds` (all IDs for an admin, one code path) | entries about other people's cases never leave the server |
 | 18 Dec 2026 | Archiving a client leaves its cases untouched and only blocks new ones; the dialog warns about ongoing cases (counted among those the user can access) | archiving a client shouldn't silently close legal work; the count follows the access rule |
 | 18 Dec 2026 | Case list hides "Avocats" and "Mis à jour" below 2xl (1536 px) | 7 columns didn't fit a 1280–1440 px laptop; full responsive pass on Day 10 |
+| 19 Dec 2026 | Upload limit stays **10 MB** | an 11 MB body passed the Vercel `/api` rewrite and reached Render; also Cloudinary's free-plan limit for raw files |
+| 19 Dec 2026 | Files **private** on Cloudinary (`type: 'private'`); `GET /documents/:id/file` returns a signed link valid 5 min after the access check; no `storageUrl` stored | a public URL would bypass the case access rule; the file goes straight from Cloudinary to the browser, not through Render. Downloads are named `file.pdf` (Cloudinary's signed links can't set the name; accepted) |
+| 19 Dec 2026 | Delete documents: admin + the case's assigned lawyers; assistants upload and edit only. Real delete (record, then file), logged as `DELETED` | a mistaken upload must be removable, but not by everyone; documents aren't clients or cases, so "archive, don't delete" doesn't apply |
+| 19 Dec 2026 | Text extracted at upload (Day 5), not in the AI job | Day 6 only sends stored text to the LLM; an unreadable or password-protected file is refused at once (400, nothing stored); a scan is kept as `FAILED` because the firm still wants the file |
+| 19 Dec 2026 | Keyword search = regex substring with accent/hamza folding (`looseWordPattern`), **no `$text` index** | `$text` matches whole words only: `جلسة` never finds `الجلسة`, `contrat` never finds `contrats`; a text index also rejects `language: 'ar'` unless `language_override` is changed. Fine at firm scale; Atlas Search if it grows |
+| 19 Dec 2026 | Tags normalized (trimmed, lowercase, deduplicated, max 10 × 40) | the tag filter stays an exact, indexed match |
+| 19 Dec 2026 | `CLOUDINARY_FOLDER`: `mizan-dev` locally, `mizan` on Render; Cloudinary env vars required from Day 5 | test files never mix with production; same split as the two databases |
+| 19 Dec 2026 | No `?case=` URL filter on `/documents`; the case's Documents tab shows a case's documents | one place per view, less URL state |
+| 19 Dec 2026 | Demo Arabic files are DOCX, not PDF | pdfkit can't shape Arabic, and Arabic PDFs extract badly (see blockers) |
 
 ## Open questions / blockers
 - Official submission date: not announced (working to 29 Dec 2026)
 - Qwen 4 used one odd Arabic word in a chat answer: check Arabic RAG answers on Day 8, switch to the backup LLM if weak
 - Day 1 took two calendar days; Days 2, 3 and 4 were each finished the same day: on schedule
-- **Local DNS:** the router (`fd00:6868:6868::1`) doesn't answer the Atlas SRV/TXT lookups, so the local backend can't connect to MongoDB. Fix on the PC (Windows DNS 1.1.1.1 / 8.8.8.8) or restart the router. Production isn't affected
+- **Render env before merging Day 5:** the three `CLOUDINARY_*` keys (fixed key) + `CLOUDINARY_FOLDER=mizan`, or the backend won't start
+- **Arabic PDFs** made by a browser or Word extract as reversed presentation forms; Arabic DOCX is fine. Decision on Day 6 (heuristic or known limitation)
+- Windows Git Bash mangles Arabic arguments passed to `curl.exe`: test Arabic requests with Node `fetch` scripts instead
+- ~~Local DNS~~: works again (19 Dec)
 - The case list still scrolls sideways below ~1100 px: responsive pass on Day 10
 - Next 16 dev shows a console error "Could not validate … instant navigation" on every page (dev only, there before Day 4): look at it if it ever shows in production
 - ~~Login rate limit behind Vercel~~: fixed on Day 3 (keyed on the email, 429 confirmed in production)
