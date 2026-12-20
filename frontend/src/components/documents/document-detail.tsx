@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Download, ExternalLink, Pencil, RefreshCw, SearchX, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { DeleteDocumentButton } from "@/components/documents/delete-document-button";
+import { DocumentAnalysisCard } from "@/components/documents/document-analysis-card";
 import { DocumentEditDialog } from "@/components/documents/document-edit-dialog";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,10 @@ import { formatDateTime, formatFileSize } from "@/lib/format";
 import { DOCUMENT_CATEGORY_LABELS } from "@/lib/labels";
 import type { DocumentView } from "@/lib/types";
 
+const POLL_INTERVAL_MS = 3_000;
+/** 60 × 3 s = 3 minutes of visible polling. */
+const POLL_MAX_TRIES = 60;
+
 type DetailState =
   | { kind: "loading" }
   | { kind: "not-found" }
@@ -25,7 +30,7 @@ type DetailState =
 
 /**
  * /documents/[id]: the file (open, download), its case and client, category and tags, the
- * extracted text, and the "Analyse IA" card that the AI pipeline fills on Day 6.
+ * extracted text, and the "Analyse IA" card (polled while the analysis is pending).
  */
 export function DocumentDetail() {
   const { id } = useParams<{ id: string }>();
@@ -34,6 +39,13 @@ export function DocumentDetail() {
   const [retryKey, setRetryKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
   const [opening, setOpening] = useState(false);
+  // Polling gave up after POLL_MAX_TRIES; "Actualiser" restarts it (pollKey).
+  const [stalled, setStalled] = useState(false);
+  const [pollKey, setPollKey] = useState(0);
+
+  const pending =
+    state.kind === "ready" &&
+    (state.document.processingStatus === "UPLOADED" || state.document.processingStatus === "PROCESSING");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,6 +68,53 @@ export function DocumentDetail() {
       });
     return () => controller.abort();
   }, [id, retryKey]);
+
+  /**
+   * While the AI analysis is waiting or running, reload the document every 3 s, quietly (no
+   * loading state; an error keeps what is shown). Paused while the tab is hidden; gives up after
+   * ~3 minutes of visible polling ("Actualiser" starts again). Stops as soon as it is READY or FAILED.
+   */
+  useEffect(() => {
+    if (!pending) return;
+    let cancelled = false;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | undefined;
+
+    async function poll() {
+      if (cancelled) return;
+      if (window.document.hidden) {
+        timer = setTimeout(() => void poll(), POLL_INTERVAL_MS);
+        return;
+      }
+      if (tries >= POLL_MAX_TRIES) {
+        setStalled(true);
+        return;
+      }
+      tries += 1;
+      controller = new AbortController();
+      try {
+        const updated = await api<DocumentView>(`/documents/${id}`, { signal: controller.signal });
+        if (!cancelled) setState({ kind: "ready", document: updated });
+      } catch (error) {
+        // Deleted meanwhile, or its case unassigned: same page as a missing document.
+        if (!cancelled && error instanceof ApiError && error.status === 404) {
+          setState({ kind: "not-found" });
+          return;
+        }
+        // Anything else (network, server waking up): keep the last data and try again.
+      }
+      if (!cancelled) timer = setTimeout(() => void poll(), POLL_INTERVAL_MS);
+    }
+
+    // After "Actualiser", check at once; otherwise wait one interval.
+    timer = setTimeout(() => void poll(), pollKey > 0 ? 0 : POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller?.abort();
+    };
+  }, [pending, id, pollKey]);
 
   /**
    * The file is private: ask the backend for a link valid 5 minutes. To open it, the tab is
@@ -253,24 +312,16 @@ export function DocumentDetail() {
           </Card>
         </div>
 
-        <Card className="h-fit border-primary/20 bg-accent/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="size-4 text-primary" aria-hidden="true" />
-              Analyse IA
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            {document.processingStatus === "FAILED" ? (
-              <p className="text-destructive">{document.processingError ?? "L'analyse a échoué."}</p>
-            ) : (
-              <p className="text-muted-foreground">
-                Bientôt ici : la catégorie proposée, un résumé, les points clés et les dates importantes du
-                document.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <DocumentAnalysisCard
+          document={document}
+          archived={archived}
+          stalled={stalled && pending}
+          onRefresh={() => {
+            setStalled(false);
+            setPollKey((key) => key + 1);
+          }}
+          onUpdated={(updated) => setState({ kind: "ready", document: updated })}
+        />
       </div>
 
       {document.permissions.edit && (
