@@ -36,9 +36,10 @@ export class AiService {
       apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
       configuration: { baseURL: config.get('NVIDIA_BASE_URL', { infer: true }) },
       temperature: 0,
-      // The free endpoint can be slow (15–60 s for one document on 20 Dec 2026). One retry
-      // (429 and 5xx included): at most ~3 min per document, under the worker's 5-minute "stuck" limit.
-      timeout: 90_000,
+      // The free endpoint can be very slow (15–165 s for one short document on 20 Dec 2026).
+      // One retry (timeouts, 429 and 5xx): at most ~5 min per document, under the worker's
+      // 10-minute "stuck" limit.
+      timeout: 150_000,
       maxRetries: 1,
     });
   }

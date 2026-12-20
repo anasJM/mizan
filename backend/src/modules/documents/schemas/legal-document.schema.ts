@@ -131,7 +131,7 @@ export class LegalDocument {
 
   // --- Worker bookkeeping (the document's status is the queue, see DocumentAnalysisWorker).
 
-  // When the current run claimed the document; a run older than 5 minutes is considered stuck.
+  // When the current run claimed the document; a run older than 10 minutes is considered stuck.
   @Prop()
   processingStartedAt?: Date;
 

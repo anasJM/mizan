@@ -10,6 +10,7 @@ import { AuthorizationService } from '@nestjs/authorization';
 import { Types, type Model, type PopulateOptions, type QueryFilter } from 'mongoose';
 import { looseWordPattern } from '../../common/utils/mongo.js';
 import { CaseAccessService } from '../access/case-access.service.js';
+import { DocumentAnalysisWorker } from '../ai/document-analysis.worker.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { CasePolicy } from '../cases/cases.policy.js';
 import { CASE_ARCHIVED } from '../cases/cases.service.js';
@@ -21,6 +22,7 @@ import { StorageService } from '../storage/storage.service.js';
 import type { AuthUser, Paginated } from '../users/users.types.js';
 import {
   MAX_TITLE_LENGTH,
+  type DocumentAnalysis,
   type DocumentFileType,
   type DocumentListItem,
   type DocumentView,
@@ -38,6 +40,7 @@ const UNREADABLE = 'Fichier illisible ou endommagé : vérifiez-le, puis réessa
 const PASSWORD_PROTECTED = 'Ce PDF est protégé par un mot de passe : retirez la protection, puis réessayez';
 const NO_TEXT = 'Aucun texte lisible (PDF scanné ?) : l’OCR n’est pas pris en charge';
 const STORAGE_FAILED = 'Le fichier n’a pas pu être enregistré. Réessayez dans un instant.';
+const NOT_REANALYZABLE = 'Ce document ne peut pas être réanalysé';
 
 const MIME_TYPES: Record<DocumentFileType, string> = {
   PDF: 'application/pdf',
@@ -87,6 +90,7 @@ export class DocumentsService {
     private readonly activityService: ActivityService,
     private readonly storage: StorageService,
     private readonly authorization: AuthorizationService,
+    private readonly analysisWorker: DocumentAnalysisWorker,
   ) {}
 
   /**
@@ -162,6 +166,8 @@ export class DocumentsService {
       userId: actor.id,
       details: { label: title },
     });
+    // The AI analysis starts now in the background; the page polls the status.
+    if (text) this.analysisWorker.kick();
     return this.findOne(actor, id.toString());
   }
 
@@ -217,8 +223,25 @@ export class DocumentsService {
       ...toListItem(found),
       textLength: found.textLength,
       textPreview: found.extractedText.slice(0, PREVIEW_LENGTH),
-      permissions: { edit, delete: remove },
+      analysis: toAnalysis(found),
+      permissions: { edit, delete: remove, reanalyze: edit && canReanalyze(found) },
     };
+  }
+
+  /**
+   * "Relancer l'analyse": only after a FAILED analysis of a document that has text (a READY one is
+   * never redone: free AI quota). Same checks as editing: 404, then 403, then 400 if archived.
+   */
+  async reanalyze(actor: AuthUser, id: string): Promise<DocumentView> {
+    const { kase } = await this.writableDocument(actor, id, 'manageDocuments');
+    // Conditional: a double click, or a status that changed meanwhile, matches nothing.
+    const { matchedCount } = await this.documentModel.updateOne(
+      { _id: id, case: kase._id, processingStatus: 'FAILED', textLength: { $gt: 0 } },
+      { $set: { processingStatus: 'UPLOADED', processingAttempts: 0 }, $unset: { processingError: 1 } },
+    );
+    if (matchedCount === 0) throw new BadRequestException(NOT_REANALYZABLE);
+    this.analysisWorker.kick();
+    return this.findOne(actor, id);
   }
 
   /** Title, category (`null` clears it) and tags. Not logged in the client history. */
@@ -348,6 +371,39 @@ function assignmentOf(kase: CaseDocument): CaseAssignment {
   return {
     assignedLawyers: kase.assignedLawyers.map((userId) => userId.toString()),
     assignedAssistants: kase.assignedAssistants.map((userId) => userId.toString()),
+  };
+}
+
+/** A failed analysis can be run again, unless the file had no text (a scan: nothing to analyse). */
+function canReanalyze(found: PopulatedDocument): boolean {
+  return found.processingStatus === 'FAILED' && found.textLength > 0;
+}
+
+/** The AI fields of a READY document, or null. */
+function toAnalysis(found: PopulatedDocument): DocumentAnalysis | null {
+  if (
+    found.processingStatus !== 'READY' ||
+    !found.summary ||
+    !found.language ||
+    !found.aiCategory ||
+    !found.analyzedAt
+  ) {
+    return null;
+  }
+  return {
+    language: found.language,
+    category: found.aiCategory,
+    categoryConfidence: found.categoryConfidence ?? 0,
+    summary: found.summary,
+    keyPoints: found.keyPoints,
+    extractedDates: found.extractedDates.map(({ date, time, label, suggestedEventType }) => ({
+      date,
+      ...(time && { time }),
+      label,
+      suggestedEventType,
+    })),
+    truncated: found.analysisTruncated ?? false,
+    analyzedAt: found.analyzedAt,
   };
 }
 

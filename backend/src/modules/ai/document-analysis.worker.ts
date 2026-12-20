@@ -6,8 +6,11 @@ import { LegalDocument } from '../documents/schemas/legal-document.schema.js';
 import { AiError, AiService, type AiErrorReason } from './ai.service.js';
 import { analyzeDocument } from './chains/document-analysis.chain.js';
 
-/** A PROCESSING run older than this is considered stuck (Render restarted, the process crashed). */
-const STUCK_AFTER_MS = 5 * 60_000;
+/**
+ * A PROCESSING run older than this is considered stuck (Render restarted, the process crashed).
+ * Must stay above the longest live run: 2 × AiService's 150-s timeout.
+ */
+const STUCK_AFTER_MS = 10 * 60_000;
 /** After this many stuck runs the document is FAILED instead of being tried again. */
 const MAX_ATTEMPTS = 3;
 /** Safety net: stuck runs are swept and missed documents picked up at least this often. */
@@ -188,7 +191,7 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     return true;
   }
 
-  /** PROCESSING for more than 5 minutes = the run died. Try again, or FAILED after 3 runs. */
+  /** PROCESSING for more than 10 minutes = the run died. Try again, or FAILED after 3 runs. */
   private async sweepStuckRuns(): Promise<void> {
     const stuck = {
       processingStatus: 'PROCESSING' as const,

@@ -5,7 +5,6 @@ import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { validate, type Env } from './config/env.validation.js';
-import { AiModule } from './modules/ai/ai.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CasesModule } from './modules/cases/cases.module.js';
 import { ClientsModule } from './modules/clients/clients.module.js';
@@ -29,7 +28,7 @@ import { UsersModule } from './modules/users/users.module.js';
     AuthenticationModule.forRoot({}),
     // Global guard: every route must declare who may call it (@Can, @Can.Anyone or @Public).
     AuthorizationModule.forRoot(),
-    // Rate-limit settings; only routes with ThrottlerGuard use them (login).
+    // Rate-limit settings; only routes with ThrottlerGuard use them (login, AI analysis).
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     HealthModule,
     UsersModule,
@@ -37,7 +36,6 @@ import { UsersModule } from './modules/users/users.module.js';
     ClientsModule,
     CasesModule,
     DocumentsModule,
-    AiModule,
   ],
 })
 export class AppModule {}
