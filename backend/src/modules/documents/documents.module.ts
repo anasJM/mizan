@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccessModule } from '../access/access.module.js';
 import { ActivityModule } from '../activity/activity.module.js';
+import { AiModule } from '../ai/ai.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
@@ -15,10 +16,10 @@ import { LegalDocument, LegalDocumentSchema } from './schemas/legal-document.sch
     AccessModule, // CaseAccessService: which cases (so documents) the user can see
     ActivityModule, // ActivityService: "Document ajouté / supprimé" on the client timeline
     StorageModule, // StorageService: private files on Cloudinary
+    AiModule, // DocumentAnalysisWorker: woken up after an upload or "Relancer l'analyse"
   ],
   controllers: [DocumentsController],
   providers: [DocumentsService],
-  // The Day 6 AI pipeline reads documents through it.
   exports: [DocumentsService],
 })
 export class DocumentsModule {}

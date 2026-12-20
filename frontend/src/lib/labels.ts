@@ -5,8 +5,10 @@ import type {
   ClientStatus,
   ClientType,
   DocumentCategory,
+  DocumentLanguage,
   ProcessingStatus,
   Role,
+  SuggestedEventType,
 } from "@/lib/types";
 
 /** French labels for enum values coming from the API. */
@@ -137,3 +139,17 @@ export const PROCESSING_STATUS_LABELS: Record<ProcessingStatus, string> = {
 };
 
 export const PROCESSING_STATUSES = Object.keys(PROCESSING_STATUS_LABELS) as ProcessingStatus[];
+
+export const LANGUAGE_LABELS: Record<DocumentLanguage, string> = {
+  fr: "Français",
+  ar: "Arabe",
+  other: "Autre langue",
+};
+
+/** What an extracted date could become in the calendar. */
+export const EVENT_TYPE_LABELS: Record<SuggestedEventType, string> = {
+  HEARING: "Audience",
+  MEETING: "Rendez-vous",
+  DEADLINE: "Échéance",
+  REMINDER: "Date utile",
+};

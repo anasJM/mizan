@@ -28,7 +28,7 @@ import { UsersModule } from './modules/users/users.module.js';
     AuthenticationModule.forRoot({}),
     // Global guard: every route must declare who may call it (@Can, @Can.Anyone or @Public).
     AuthorizationModule.forRoot(),
-    // Rate-limit settings; only routes with ThrottlerGuard use them (login).
+    // Rate-limit settings; only routes with ThrottlerGuard use them (login, AI analysis).
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     HealthModule,
     UsersModule,

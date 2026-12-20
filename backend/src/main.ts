@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.validation.js';
+import { DocumentAnalysisWorker } from './modules/ai/document-analysis.worker.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -35,5 +36,8 @@ async function bootstrap() {
 
   // Render provides PORT and needs the app bound to 0.0.0.0.
   await app.listen(config.get('PORT', { infer: true }), '0.0.0.0');
+
+  // The AI worker runs only in the real server, never in `npm run seed` (same modules).
+  app.get(DocumentAnalysisWorker).start();
 }
 await bootstrap();

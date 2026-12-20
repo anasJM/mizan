@@ -9,12 +9,15 @@ import {
   Post,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe.js';
+import { userTracker } from '../../common/utils/user-tracker.js';
 import type { AuthUser, Paginated } from '../users/users.types.js';
 import { DocumentsService, type UploadedFileData } from './documents.service.js';
 import { MAX_UPLOAD_BYTES, type DocumentListItem, type DocumentView } from './documents.types.js';
@@ -86,6 +89,22 @@ export class DocumentsController {
     @Body() dto: UpdateDocumentDto,
   ): Promise<DocumentView> {
     return this.documentsService.update(actor, id, dto);
+  }
+
+  /**
+   * "Relancer l'analyse" after a FAILED AI analysis: back in the queue, the worker starts at once.
+   * 10 per minute per user (the key is the user id: behind the Vercel rewrite the IP changes).
+   */
+  @Post(':id/analyze')
+  @Can.Anyone()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: userTracker } })
+  @HttpCode(200)
+  reanalyze(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<DocumentView> {
+    return this.documentsService.reanalyze(actor, id);
   }
 
   // Documents can be deleted (a wrong upload); clients and cases are only archived.

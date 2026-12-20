@@ -46,7 +46,7 @@ mizan/
 │           ├── cases/
 │           ├── documents/       # upload, text extraction, keyword search, signed links
 │           ├── storage/         # StorageService: Cloudinary (private raw files)
-│           ├── ai/              # ai.service, nvidia-embeddings.ts, prompts/, chains/, pipeline, rag
+│           ├── ai/              # ai.service, document-analysis(.worker).ts, nvidia-embeddings.ts, prompts/, chains/ (rag later)
 │           ├── calendar/
 │           ├── dashboard/
 │           ├── notifications/
@@ -94,16 +94,23 @@ All schemas have `timestamps: true`.
 - **Deadlines** are embedded (read with the case, covered by its access rule), max 100 per case. `dueDate` is a **calendar day**: the API takes and returns `YYYY-MM-DD` and stores it at **12:00 UTC**, so it shows as the same day in every time zone from UTC-12 to UTC+11. "Overdue" = not done and the day is before today (a deadline due today isn't overdue); "soon" = within 7 days. The frontend compares days in the browser's time zone (`lib/format.ts`); the list's `overdueCount` uses the server's UTC day, so it can lag by about an hour after midnight in Morocco (accepted, no timezone library). `done: true` sets `doneAt` (kept if sent twice), `done: false` clears it. Deadlines can be deleted (a mistyped one isn't worth archiving) and are not logged in the history
 
 **Document** (class `LegalDocument`, collection `documents`; `Document` clashes with Mongoose's and the DOM's types): `title` (≤ 200), `originalName` (UTF-8, French and Arabic names kept), `fileType: 'PDF'|'DOCX'`, `mimeType` (from the detected type, not the browser's), `size`, `storageId` (Cloudinary public id `<CLOUDINARY_FOLDER>/documents/<docId>.pdf|docx`), `case → Case` (**required** in the MVP), `client → Client` (copied from the case), `uploadedBy → User`, `tags: string[]`, `category?: 'CONTRACT'|'JUDGMENT'|'PETITION'|'SUMMONS'|'REPORT'|'CORRESPONDENCE'|'ADMINISTRATIVE'|'INVOICE'|'OTHER'`, `processingStatus: 'UPLOADED'|'PROCESSING'|'READY'|'FAILED'`, `processingError?`, `extractedText` (`select: false`, never in lists), `textLength`
-- Added on Day 6 (additive, no migration): `language: 'fr'|'ar'|'other'`, `categoryConfidence`, `summary`, `keyPoints: string[]`, `extractedDates: [{ date, label, suggestedEventType }]`
+- **AI analysis** (Day 6, additive, no migration; filled when `READY`):
+  - `language: 'fr'|'ar'|'other'`
+  - `aiCategory`: the AI's choice, kept even when the user set `category`
+  - `categoryConfidence` (0–1)
+  - `summary` and `keyPoints: string[]`, in the document's language
+  - `extractedDates: [{ date: 'YYYY-MM-DD', time?: 'HH:mm', label, suggestedEventType: 'HEARING'|'MEETING'|'DEADLINE'|'REMINDER' }]` (calendar days as text, no time zone)
+  - `analysisTruncated`, `analyzedAt`
+- **Worker bookkeeping:** `processingStartedAt`, `processingRunId`, `processingAttempts` (see "Pipeline 1")
 - **No `storageUrl`:** files are private on Cloudinary (`resource_type: 'raw'`, `type: 'private'`), so a stored URL would never open. `GET /documents/:id/file` checks access, then returns a link signed with `private_download_url` that expires after 5 minutes (`?download=1` makes it an attachment). A plain Cloudinary URL answers 401. Downloads are named `file.pdf` / `file.docx` (Cloudinary's signed links can't set the name; accepted)
 - **Text extracted at upload** (`documents/text-extraction.ts`): `pdf-parse` v2 for PDF, `mammoth` for DOCX, whitespace collapsed, capped at 500k chars. A file that can't be read (corrupt, password-protected, a zip renamed `.docx`) → 400, nothing stored. A readable file with no text (a scan) → stored as `FAILED` "Aucun texte lisible (PDF scanné ?) : l'OCR n'est pas pris en charge". Otherwise `UPLOADED`, ready for the Day 6 pipeline
-- **Known limitation:** Arabic PDFs made by a browser or Word extract as reversed presentation forms (NFKC + reversing each line only partly fixes it). Arabic DOCX extracts cleanly; the Arabic demo files are DOCX. Decide on Day 6 whether to add the heuristic
+- **Known limitation (decided 20 Dec):** Arabic PDFs made by a browser or Word extract as reversed presentation forms (NFKC + reversing each line only partly fixes it), so their AI analysis is poor. No heuristic: Arabic DOCX extracts cleanly, the Arabic demo files are DOCX, and README/slides say "PDF arabe : utilisez DOCX (OCR sur la roadmap)"
 - File checks: extension **and** magic bytes (`%PDF-` / `PK\x03\x04`) must agree (400 "Seuls les fichiers PDF et DOCX sont acceptés"); max 10 MB (multer limit → 413; Cloudinary free plan's raw limit; the Vercel rewrite passes bodies this big, checked with an 11 MB body); multer `defParamCharset: 'utf8'` keeps file names intact
 - **Tags:** trimmed, spaces collapsed, lowercased (`fr`), deduplicated (`dto/tags.ts`); max 10 × 40 chars. The tag filter is an exact match
 - **No text index.** Keyword search `?q=` (≤ 100 chars, ≤ 5 words) is a case-insensitive regex: every word must appear in `title`, `tags` or `extractedText`, as a substring, through `looseWordPattern` (`common/utils/mongo.ts`): `echeance` finds "Échéance", `اكتوبر` finds "أكتوبر" (alef/hamza, ya/alef maqsura, ha/ta marbuta folded). `$text` only matches whole words, so `جلسة` would never find `الجلسة` (Arabic attaches the article). Scanning `extractedText` is fine at firm scale; Atlas Search is the path if it grows. If a text index is ever added, set `language_override` to a field other than `language` (MongoDB would read `ar` as a text-search language and reject it)
 - List `GET /documents`: `$and` of `{ case: { $in: getAccessibleCaseIds(user) } }` and the filters (`case`, `category`, `status`, `tag`, `q`), newest first; items carry case reference/title/status, client name and uploader
-- Indexes: `{ case, createdAt }`, `{ createdAt }`, `{ tags }`
-- `category` is chosen by the user or left empty; Day 6 fills it only when empty. Editing (`PATCH`: title, category with `null` to clear, tags) is not logged in the history. Archived case = its documents are read-only (upload/edit/delete → 400) but can still be opened and downloaded
+- Indexes: `{ case, createdAt }`, `{ createdAt }`, `{ tags }`, `{ processingStatus, createdAt }` (the AI worker)
+- `category` is chosen by the user or left empty ("À déterminer (par l'IA)"); the AI fills it only when it is still empty when the analysis ends, so the user's choice always wins. Editing (`PATCH`: title, category with `null` to clear, tags) is not logged in the history. Archived case = its documents are read-only (upload/edit/delete → 400) but can still be opened and downloaded
 - **Delete** is a real delete (unlike clients and cases): the record first, then the Cloudinary file (best effort, logged on failure: a leftover file is only wasted space, a record without its file is a broken page), then a `DELETED` entry in the client history. Day 7 must also delete the document's chunks
 
 **DocumentChunk** (written by LangChain's `MongoDBAtlasVectorSearch`): `text`, `embedding: number[]`, plus metadata fields `documentId`, `caseId`, `clientId`, `chunkIndex`, `documentTitle`
@@ -140,13 +147,15 @@ All schemas have `timestamps: true`.
   - `getAccessibleCaseIds(user)`: the IDs, for queries on other collections (client history, documents; events and RAG later)
   - `findAccessible(user, caseId)`: the case or **404 "Dossier introuvable"**, the same answer as for a case that doesn't exist, so nobody can probe which cases exist
   - `AccessModule` registers the Case model itself and doesn't import `CasesModule` (no circular import)
-- **`CasePolicy`** (`cases/cases.policy.ts`): `create` = ADMIN or LAWYER (route check). Record abilities, checked in the services with `AuthorizationService.authorize()` **after** the 404 check, so the order is always 404 → 403: `edit` and `changeStatus` (incl. archive) = admin or an assigned lawyer; `manageDeadlines` and `manageDocuments` (upload, edit) = admin or anyone assigned (assistants too); `deleteDocuments` = admin or an assigned lawyer. `GET /cases/:id` returns `permissions: { edit, changeStatus, manageDeadlines, manageDocuments }` and `GET /documents/:id` returns `permissions: { edit, delete }`, both from `AuthorizationService.can()`, so the UI shows buttons without repeating the rules
+- **`CasePolicy`** (`cases/cases.policy.ts`): `create` = ADMIN or LAWYER (route check). Record abilities, checked in the services with `AuthorizationService.authorize()` **after** the 404 check, so the order is always 404 → 403: `edit` and `changeStatus` (incl. archive) = admin or an assigned lawyer; `manageDeadlines` and `manageDocuments` (upload, edit) = admin or anyone assigned (assistants too); `deleteDocuments` = admin or an assigned lawyer. `GET /cases/:id` returns `permissions: { edit, changeStatus, manageDeadlines, manageDocuments }` and `GET /documents/:id` returns `permissions: { edit, delete, reanalyze }` (`reanalyze` = `edit` and the analysis FAILED on a document with text), from `AuthorizationService.can()`, so the UI shows buttons without repeating the rules
   - `@nestjs/authorization` finds `@Policy()` classes app-wide, so `DocumentsService` calls `authorize(CasePolicy, …)` without importing `CasesModule`
   - A document of a case the user can't access answers **404 "Document introuvable"**, like a missing one; then 403; then 400 if the case is archived
 - Events visible to a user: events they created or participate in + events linked to their accessible cases
 - **RAG respects permissions:** vector search always uses a `preFilter` on the case IDs the user can access
 - Global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`), DTOs with class-validator
-- `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints
+- `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints. AI endpoints are keyed on the **user id** (`common/utils/user-tracker.ts`), for the same reason as login: behind the Vercel rewrite the IP changes on every request. `POST /documents/:id/analyze`: 10/min per user
+- **AI and confidentiality:** document text (up to 12,000 characters per document) is sent to NVIDIA's free API catalog, a third party. Accepted for the MVP because the app holds **demo data only** (fictional documents). A real firm would need a self-hosted or contracted model (professional secrecy); this is on the roadmap slide. Logs carry document ids and error reasons only, never document text or titles
+- AI output is shown as plain text (React escapes it; no markdown, no `dangerouslySetInnerHTML`), always with "Généré par IA, à vérifier"
 - Upload limits: PDF/DOCX only (extension + magic bytes), max 10 MB, one file, 20 fields
 - Uploaded files are private on Cloudinary; only 5-minute signed links leave the backend, after the access check
 - Secrets only in env vars; `.env.example` in both apps
@@ -164,10 +173,10 @@ All schemas have `timestamps: true`.
 | Structured JSON | `model.withStructuredOutput(zodSchema)`; fallback: `JsonOutputParser` + zod validation + one retry, if the chosen model doesn't support tool calling / JSON mode |
 | Chains | LCEL (`prompt.pipe(model).pipe(parser)`, `RunnableSequence`) in `ai/chains/` |
 
-`AiService` exposes:
-- `chat(messages, options)`: chat completion
-- `generateJson<T>(prompt, zodSchema)`: structured output, validated with zod
-- `getVectorStore()`: the configured `MongoDBAtlasVectorSearch` instance (used by the pipeline and RAG)
+`AiService` (`ai/ai.service.ts`) exposes:
+- `generateJson<T>(prompt, zodSchema, input, name)` (Day 6): LCEL `prompt.pipe(model.withStructuredOutput(schema, { method: 'functionCalling' }))`, validated with zod. Errors become an `AiError` with a reason: `RATE_LIMIT` (429), `TIMEOUT`, `INVALID_OUTPUT` (no valid tool call), `UNAVAILABLE` (anything else, with the HTTP status, e.g. `UNAVAILABLE (401)` for a wrong key). The message never contains the prompt or the output
+- `ChatOpenAI` settings: `temperature: 0`, `timeout: 150 s`, `maxRetries: 1` (timeouts, 429 and 5xx), so one document takes at most ~5 min
+- `chat(messages, options)` (Day 8) and `getVectorStore()` (Day 7: the configured `MongoDBAtlasVectorSearch`) are added on the day they're used
 
 **`NvidiaEmbeddings`** (`ai/nvidia-embeddings.ts`, ~20 lines): extends `Embeddings` from `@langchain/core/embeddings`. NVIDIA retrieval models need `input_type`, which the standard `OpenAIEmbeddings` may not send, so:
 - `embedDocuments(texts)` → calls NVIDIA `/embeddings` with `input_type: 'passage'` (indexing)
@@ -176,7 +185,7 @@ All schemas have `timestamps: true`.
 
 **Docs:** LangChain.js changes quickly and many tutorials are outdated. Follow the current official LangChain.js docs for import paths.
 
-**Config (env):** `NVIDIA_API_KEY`, `NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_MODEL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`
+**Config (env):** `NVIDIA_API_KEY` (required from Day 6), `NVIDIA_BASE_URL` (default `https://integrate.api.nvidia.com/v1`), `LLM_MODEL` (default `qwen/qwen4-35b-a3b`), `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` (required from Day 7)
 - Free endpoints have usage limits: never re-process a document that is already `READY`, keep test runs small, and handle 429 errors with a clear message.
 
 **Chosen models (Day 1 spike, 17 Dec 2026, `backend/scripts/ai-spike.ts`):**
@@ -189,19 +198,85 @@ All schemas have `timestamps: true`.
 - **Structured output:** `withStructuredOutput(zodSchema, { method: 'functionCalling' })` works with the chosen LLM. The `JsonOutputParser` fallback also works but isn't needed.
 - **Backup LLM:** `nvidia/nemotron-3.5-lightning-30b-a3b`. It was equally accurate, with faster French chat (~6 s vs ~11 s) and slightly cleaner Arabic chat, but structured output took ~10 s per document. Switch if Qwen's RAG answers in Arabic are weak.
 - `NvidiaEmbeddings` sends `dimensions` to the API, so the vector index must use the same value. Changing it means re-embedding every document.
+- **Latency (20 Dec, Day 6):** the free endpoint was much slower than in the spike: 15–165 s per short demo document (~5–8 tokens/s, queueing). Qwen reasons before answering (about half of the output tokens); turning reasoning off (`chat_template_kwargs: { enable_thinking: false }`) didn't make a single test call faster, and the backup model was no faster that day (one timeout). If it stays slow, test reasoning off on the 8 demo files before switching it on.
+- **Prompt check (20 Dec):** with the Day 6 prompt, Qwen classified all 8 demo documents correctly (confidence 0.93–0.97) and found both hearings with their times. Before the rule "reprends les termes juridiques exacts", it turned "الجلسة العلنية" into a wrong word; after it, the Arabic summary was correct.
 - Not available to this API key (404): `google/gemma-3-12b-it`, `nvidia/llama-3.2-nv-embedqa-1b-v1`, `nvidia/nv-embedqa-mistral-7b-v2`. `nvidia/nemotron-3.5-embed-8b` worked but was no better, ~9× slower, and has 4096 dims.
 
-**Prompts** live in `modules/ai/prompts/*.ts` as `ChatPromptTemplate`s (one file per task), written in French, with the instruction to answer in the language of the question.
+**Prompts** live in `modules/ai/prompts/*.ts` as `ChatPromptTemplate`s (one file per task), written in French. Chat answers use the language of the question; document analyses use the language of the document. No literal braces in templates (`{x}` is a variable).
 
-### Pipeline 1: on upload (classify + summarize)
-1. Upload (Day 5, done): text extracted, file on Cloudinary, `Document` saved as `UPLOADED` (or `FAILED` for a scan with no text) → API responds
-2. In-process async job (no queue in MVP), started for `UPLOADED` documents (including those uploaded before Day 6), sets `PROCESSING`:
-   - Reads the stored `extractedText` (`+extractedText`); every write is conditional on the document still existing (it can be deleted mid-run); `category` is set only when the user left it empty
-   - **One LLM call → JSON** via `generateJson` (zod schema): `{ language, category, categoryConfidence, summary, keyPoints[], extractedDates[{ date, label, suggestedEventType }] }` (long docs: send the first ~12k characters for the MVP)
-   - Split with `RecursiveCharacterTextSplitter` (`chunkSize: 1000`, `chunkOverlap: 150`) into LangChain `Document`s with metadata `{ documentId, caseId, clientId, chunkIndex, documentTitle }`
-   - `vectorStore.addDocuments(chunks)` → `NvidiaEmbeddings.embedDocuments` (passage mode) → chunks saved in `documentchunks`
-   - `processingStatus: READY` (or `FAILED` + error), notify uploader
-3. Frontend polls the document status every few seconds while `PROCESSING`
+### Pipeline 1: on upload (classify + summarize), Day 6
+**The chain** (`ai/chains/document-analysis.chain.ts`): `prepareDocumentText` → one `generateJson` call → `sanitizeAnalysis`.
+- **`prepareDocumentText`** (`ai/document-analysis.ts`):
+  - removes `<document>` tags from the text and title, so a file can't close the prompt's data block
+  - a text over 12,000 characters becomes its first ~9,000 + `[…]` + its last ~3,000, cut between words (`truncated: true`): parties, subject and hearing dates are at the start, a judgment's ruling and signature dates at the end
+- **Prompt** (`ai/prompts/document-analysis.prompt.ts`):
+  - the content between `<document>` tags is data, never instructions
+  - category codes with their French and Arabic meanings
+  - summary (2–4 sentences) and 3–5 key points in the **document's language**, using its exact legal terms
+  - dates: only those written in full (day, month and year), never computed from "dans 15 jours", never a guessed year
+- **Loose model schema:** strings and numbers without min/max or enums, because `withStructuredOutput` validates against it and one odd value (a confidence of 1.2, a made-up category) would fail the whole document
+- **`sanitizeAnalysis`:**
+  - unknown category → `OTHER`; unknown event type → `REMINDER`
+  - language from the code's start (`Arabic` → `ar`)
+  - confidence clamped to 0–1 (a whole number up to 100 is read as a percentage)
+  - summary ≤ 2,000 chars, ≤ 6 key points, ≤ 10 dates
+  - impossible dates (`2027-02-30`) and times dropped; times normalized (`9:30`, `10h00` → `09:30`)
+  - duplicates (same day, time and type) removed
+  - no summary → `INVALID_OUTPUT`
+  - Unit tests: `ai/document-analysis.spec.ts` (`npm test`)
+
+**The worker** (`ai/document-analysis.worker.ts`, `DocumentAnalysisWorker`): in-process, **the documents' `processingStatus` is the queue** (no job queue in the MVP, nothing kept in memory).
+- **Started by `main.ts`** after `app.listen`, not by a lifecycle hook: `npm run seed` boots the same modules and must never analyse anything
+- **`kick()`** after an upload or a re-analysis starts it at once; a 60-s timer is the safety net
+- **Claim:** one `findOneAndUpdate({ processingStatus: 'UPLOADED' }, sorted oldest first)` sets `PROCESSING`, a random `processingRunId`, `processingStartedAt`, and `$inc processingAttempts`. One document at a time per instance (free-tier rate limits); between instances (a Render deploy overlaps old and new) the atomic claim prevents a double run
+- **Writes** are conditional on `{ _id, processingRunId, processingStatus: 'PROCESSING' }`: a document deleted, swept or re-claimed meanwhile is never overwritten (the result is dropped and logged)
+  - `category` first, with `category: null` in the filter: the user's choice always wins, even one made during the run
+  - then `READY` + the analysis fields + `analyzedAt`, `$unset processingError`
+- **Failure:** `FAILED` + a French `processingError`
+  - 429: "Le service d'IA est saturé. Relancez l'analyse dans quelques minutes."
+  - anything else: "L'analyse IA a échoué. Relancez-la dans un instant."
+- **Sweep** on each tick: `PROCESSING` for more than **10 minutes** (above the longest live run, 2 × 150 s) goes back to `UPLOADED`, or `FAILED` "L'analyse n'a pas pu aboutir…" once `processingAttempts ≥ 3`
+- **Shutdown:** `beforeApplicationShutdown` (before Mongoose closes) stops the timer and gives the current document back (`UPLOADED`, attempt not counted). Windows can't send SIGTERM, so this was only testable on Render; the sweep covers a crash either way
+- **Re-analysis:** `POST /documents/:id/analyze`
+  - only a `FAILED` document with text; a `READY` analysis is never redone (free quota)
+  - checks: 404 → 403 `manageDocuments` → 400 archived case
+  - a conditional update, so a double click gets 400
+  - resets `processingAttempts`, then `kick()`
+- **API:** `GET /documents/:id` returns `analysis` (null until `READY`: language, the AI's category and confidence, summary, key points, dates, `truncated`, `analyzedAt`) and `permissions.reanalyze`
+- **Frontend:**
+  - the document page reloads every 3 s while `UPLOADED`/`PROCESSING`
+  - the lists (and a case's Documents tab) reload every 5 s while a visible row is pending
+  - both are quiet, paused while the tab is hidden, and stop after 3 minutes
+
+**Day 7 adds to the same run:** split with `RecursiveCharacterTextSplitter` (`chunkSize: 1000`, `chunkOverlap: 150`) into LangChain `Document`s with metadata `{ documentId, caseId, clientId, chunkIndex, documentTitle }` → `vectorStore.addDocuments(chunks)` (`NvidiaEmbeddings`, passage mode) → `documentchunks`; `DELETE /documents/:id` also deletes the chunks.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant D as DocumentsService
+    participant W as DocumentAnalysisWorker
+    participant AI as AiService (NVIDIA)
+    participant DB as MongoDB
+
+    U->>D: POST /documents (file)
+    D->>DB: create the document, UPLOADED
+    D->>W: kick()
+    D-->>U: 201 DocumentView, analysis null
+    W->>DB: findOneAndUpdate oldest UPLOADED to PROCESSING, runId, attempts + 1
+    W->>AI: generateJson(prompt, start + end of the text)
+    AI-->>W: language, category, summary, key points, dates
+    W->>W: sanitizeAnalysis
+    W->>DB: set category where runId matches AND category is empty
+    W->>DB: READY + analysis where runId matches AND still PROCESSING
+    alt deleted or taken over meanwhile
+        W->>W: nothing matched, result dropped
+    end
+    loop every 3 s while UPLOADED or PROCESSING
+        U->>D: GET /documents/:id
+    end
+    D-->>U: READY, analysis filled
+```
 
 ### Pipeline 2: semantic search & RAG chat
 **One global assistant page** ("Assistant IA", route `/assistant`) with a conversation list on the side and an optional case filter dropdown ("Tous mes dossiers" or one case).
@@ -227,7 +302,7 @@ All schemas have `timestamps: true`.
 | `/tableau-de-bord` | Upcoming hearings & meetings, overdue/upcoming deadlines, recent documents + AI status; stats cards for admin only |
 | `/clients`, `/clients/[id]` | List with search, status and type filters, create dialog; detail = info, edit, archive/restore (warns about ongoing cases), "Dossiers" card (accessible cases, ongoing first, next deadline, "Nouveau dossier" with the client preset for admins and lawyers), activity timeline (case entries link to the case) |
 | `/dossiers`, `/dossiers/[id]` | List with search, status filter, "Prochaine échéance" column (Avocats and Mis à jour shown from 2xl), create dialog; detail = header (status menu, Modifier, Archiver/Restaurer by `permissions`), tabs Aperçu, Échéances (red count when overdue) and Documents (the case's documents, "Téléverser" with the case locked when `permissions.manageDocuments` and not archived); Audiences and Analyse IA tabs are added on the days they're built |
-| `/documents`, `/documents/[id]` | List with keyword search (`dir="auto"`), category and status filters, click a tag to filter by it, pagination, "Téléverser" dialog (case picker, title defaulting to the file name, category, tag chips, size/type checked before sending); detail = case + client links, file name, size, uploader, status badge (+ error text when FAILED), "Ouvrir" (opens a tab synchronously, then sets the signed URL, so it isn't popup-blocked), "Télécharger", "Modifier", "Supprimer" by `permissions`, "Texte extrait" preview (first ~1,500 chars), "Analyse IA" card (placeholder until Day 6: AI summary, key points, extracted dates + "Créer l'audience") |
+| `/documents`, `/documents/[id]` | List with keyword search (`dir="auto"`), category and status filters, click a tag to filter by it, pagination, "Téléverser" dialog (case picker, title defaulting to the file name, category, tag chips, size/type checked before sending); detail = case + client links, file name, size, uploader, status badge (+ error text when FAILED), "Ouvrir" (opens a tab synchronously, then sets the signed URL, so it isn't popup-blocked), "Télécharger", "Modifier", "Supprimer" by `permissions`, "Texte extrait" preview (first ~1,500 chars), "Analyse IA" card (waiting / in progress / failed with "Relancer l'analyse" by `permissions.reanalyze` and not archived / result: detected category + confidence (+ the saved category when it differs), language, summary and key points (right to left for Arabic), "Dates importantes" with type and time, long-document notice, "Généré par IA, à vérifier"; "Créer l'audience" on Day 9). Statuses refresh by themselves while an analysis is pending (detail every 3 s, lists every 5 s); upload toast "Document ajouté · analyse IA en cours" |
 | `/recherche` | Semantic search with excerpts |
 | `/assistant` | Global AI chat with sources and case filter |
 | `/calendrier` | react-big-calendar month/week view, event dialog |
@@ -267,7 +342,7 @@ All schemas have `timestamps: true`.
 - **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
 
 ## API conventions
-- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents` (multipart `POST`), `/documents/:id` (`GET`/`PATCH`/`DELETE` → 204), `/documents/:id/file?download=1`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
+- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents` (multipart `POST`), `/documents/:id` (`GET`/`PATCH`/`DELETE` → 204), `/documents/:id/file?download=1`, `/documents/:id/analyze` (`POST` → 200, re-run a failed AI analysis), `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
 - List endpoints support `?page=&limit=&q=` and return `{ data, total, page, limit }`
 - Errors: NestJS HTTP exceptions → `{ statusCode, message }`; the frontend shows French messages
   - `lib/api.ts` shows the backend's message for 400/404/409 when it is a string (our French messages); class-validator arrays (English) get a French fallback
@@ -408,7 +483,7 @@ sequenceDiagram
 
 ## Deployment notes
 - **Vercel:** root directory `frontend`, env `BACKEND_URL`
-- **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`). The free service sleeps when idle, so open the app a few minutes before the demo.
+- **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`, `NVIDIA_API_KEY` from Day 6). The free service sleeps when idle, so open the app a few minutes before the demo. An instance that wakes up picks up documents left `UPLOADED` (and, after 10 minutes, any stuck in `PROCESSING`).
 - **Atlas:** free cluster (500 MB limit), network access allowed for Render, create the vector index on `documentchunks`. Two databases on the same cluster: **`mizan`** (production, Render's `MONGODB_URI` ends in `/mizan`) and **`mizan-dev`** (local `.env`). A database appears in Atlas once something is written to it.
 - **Seed production:** run `npm run seed` locally with the prod `MONGODB_URI` and `SEED_ADMIN_*` set in the shell (they override `.env`); never put prod values in `.env`.
 - **Cloudinary:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` are required (the backend won't start without them); `CLOUDINARY_FOLDER` = `mizan` on Render, `mizan-dev` locally (default), so test files never mix with production. Files are uploaded as private `raw` resources and only reached through signed links. The environment uses **dynamic folders**: the path in a public id doesn't place a file in a Media Library folder, so uploads also set `asset_folder` to the same path (`mizan/documents`); files uploaded before that fix (19 Dec) sit at the Media Library root, find them by searching their id

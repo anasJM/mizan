@@ -94,7 +94,9 @@ export function UploadDocumentDialog({ open, onOpenChange, fixedCase, onUploaded
     try {
       const document = await api<DocumentView>("/documents", { method: "POST", body });
       toast.success(
-        document.processingStatus === "FAILED" ? "Document ajouté, mais aucun texte n'a pu être lu" : "Document ajouté",
+        document.processingStatus === "FAILED"
+          ? "Document ajouté, mais aucun texte n'a pu être lu"
+          : "Document ajouté · analyse IA en cours",
       );
       onOpenChange(false);
       onUploaded(document);

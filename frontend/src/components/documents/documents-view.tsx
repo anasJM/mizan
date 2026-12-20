@@ -26,6 +26,9 @@ import type { DocumentCategory, DocumentListItem, Paginated, ProcessingStatus } 
 const PAGE_SIZE = 20;
 const ALL = "ALL";
 const TAGS_CELL = "hidden xl:table-cell";
+const LIST_POLL_INTERVAL_MS = 5_000;
+/** 36 × 5 s = 3 minutes of visible polling. */
+const LIST_POLL_MAX_TRIES = 36;
 
 type ListState =
   | { kind: "loading" }
@@ -65,20 +68,22 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // The id only, so a new `fixedCase` object with the same case doesn't refetch.
-  const fixedCaseId = fixedCase?.id;
+  // One string for the request: the same filters and page for the first load and the refreshes.
+  // (The case id only, so a new `fixedCase` object with the same case doesn't refetch.)
+  const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+  if (fixedCase?.id) params.set("case", fixedCase.id);
+  if (query) params.set("q", query);
+  if (category !== ALL) params.set("category", category);
+  if (status !== ALL) params.set("status", status);
+  if (tag) params.set("tag", tag);
+  const listQuery = params.toString();
+
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
-    if (fixedCaseId) params.set("case", fixedCaseId);
-    if (query) params.set("q", query);
-    if (category !== ALL) params.set("category", category);
-    if (status !== ALL) params.set("status", status);
-    if (tag) params.set("tag", tag);
     // Loading state before each fetch is intended.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ kind: "loading" });
-    api<Paginated<DocumentListItem>>(`/documents?${params}`, { signal: controller.signal })
+    api<Paginated<DocumentListItem>>(`/documents?${listQuery}`, { signal: controller.signal })
       .then((result) => setState({ kind: "ready", result }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -88,7 +93,55 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
         });
       });
     return () => controller.abort();
-  }, [fixedCaseId, page, query, category, status, tag, reloadKey]);
+  }, [listQuery, reloadKey]);
+
+  // A document on screen is still waiting for, or going through, its AI analysis.
+  const analysing =
+    state.kind === "ready" &&
+    state.result.data.some(
+      (document) => document.processingStatus === "UPLOADED" || document.processingStatus === "PROCESSING",
+    );
+
+  /**
+   * While `analysing`, reload the same page every 5 s, quietly (no loading state, an error keeps
+   * the rows), so the status badges change by themselves. Paused while the tab is hidden; stops
+   * after ~3 minutes of visible polling. A new search, filter or page cancels it (the main load
+   * starts over, and polling resumes from its result).
+   */
+  useEffect(() => {
+    if (!analysing) return;
+    let cancelled = false;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | undefined;
+
+    async function poll() {
+      if (cancelled) return;
+      if (window.document.hidden) {
+        timer = setTimeout(() => void poll(), LIST_POLL_INTERVAL_MS);
+        return;
+      }
+      if (tries >= LIST_POLL_MAX_TRIES) return;
+      tries += 1;
+      controller = new AbortController();
+      try {
+        const result = await api<Paginated<DocumentListItem>>(`/documents?${listQuery}`, {
+          signal: controller.signal,
+        });
+        if (!cancelled) setState({ kind: "ready", result });
+      } catch {
+        // Keep the rows on screen; try again at the next interval.
+      }
+      if (!cancelled) timer = setTimeout(() => void poll(), LIST_POLL_INTERVAL_MS);
+    }
+
+    timer = setTimeout(() => void poll(), LIST_POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller?.abort();
+    };
+  }, [analysing, listQuery]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
   const filtered = query !== "" || category !== ALL || status !== ALL || tag !== null;

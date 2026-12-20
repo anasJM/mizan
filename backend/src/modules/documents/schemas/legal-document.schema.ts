@@ -6,11 +6,34 @@ import { User } from '../../users/schemas/user.schema.js';
 import {
   DOCUMENT_CATEGORIES,
   DOCUMENT_FILE_TYPES,
+  DOCUMENT_LANGUAGES,
   PROCESSING_STATUSES,
+  SUGGESTED_EVENT_TYPES,
   type DocumentCategory,
   type DocumentFileType,
+  type DocumentLanguage,
   type ProcessingStatus,
+  type SuggestedEventType,
 } from '../documents.types.js';
+
+/** A date found by the AI (see ExtractedDate). Stored as text: a calendar day, no time zone. */
+@Schema({ _id: false })
+export class ExtractedDateEntry {
+  // YYYY-MM-DD
+  @Prop({ required: true })
+  date: string;
+
+  // HH:mm, only when the document gives a time
+  @Prop()
+  time?: string;
+
+  @Prop({ required: true })
+  label: string;
+
+  @Prop({ required: true, enum: SUGGESTED_EVENT_TYPES, type: String })
+  suggestedEventType: SuggestedEventType;
+}
+const ExtractedDateEntrySchema = SchemaFactory.createForClass(ExtractedDateEntry);
 
 /**
  * An uploaded PDF/DOCX. It always belongs to a case, so the case's access rule covers it.
@@ -76,6 +99,50 @@ export class LegalDocument {
   @Prop({ required: true, default: 0 })
   textLength: number;
 
+  // --- AI analysis (pipeline 1), filled when READY. Day 5 documents get them on their first run.
+
+  @Prop({ enum: DOCUMENT_LANGUAGES, type: String })
+  language?: DocumentLanguage;
+
+  // What the AI chose, kept even when the user had set `category` (which then stays theirs).
+  @Prop({ enum: DOCUMENT_CATEGORIES, type: String })
+  aiCategory?: DocumentCategory;
+
+  // 0–1
+  @Prop()
+  categoryConfidence?: number;
+
+  // In the document's language.
+  @Prop()
+  summary?: string;
+
+  @Prop({ type: [String], default: [] })
+  keyPoints: string[];
+
+  @Prop({ type: [ExtractedDateEntrySchema], default: [] })
+  extractedDates: ExtractedDateEntry[];
+
+  // True when the text was too long and the AI read only its start and end.
+  @Prop()
+  analysisTruncated?: boolean;
+
+  @Prop()
+  analyzedAt?: Date;
+
+  // --- Worker bookkeeping (the document's status is the queue, see DocumentAnalysisWorker).
+
+  // When the current run claimed the document; a run older than 10 minutes is considered stuck.
+  @Prop()
+  processingStartedAt?: Date;
+
+  // Random id of the run that claimed the document: only that run may write its result.
+  @Prop()
+  processingRunId?: string;
+
+  // Runs started since the last upload or "Relancer l'analyse"; 3 stuck runs → FAILED.
+  @Prop({ required: true, default: 0 })
+  processingAttempts: number;
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -87,3 +154,5 @@ export const LegalDocumentSchema = SchemaFactory.createForClass(LegalDocument);
 LegalDocumentSchema.index({ case: 1, createdAt: -1 });
 LegalDocumentSchema.index({ createdAt: -1 });
 LegalDocumentSchema.index({ tags: 1 });
+// The AI worker: the oldest UPLOADED document, and stuck PROCESSING ones.
+LegalDocumentSchema.index({ processingStatus: 1, createdAt: 1 });

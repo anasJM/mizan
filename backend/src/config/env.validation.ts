@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * Environment variables the app needs to start.
  * A variable becomes required here on the day its feature lands
- * (NVIDIA_* on Day 6); see .env.example.
+ * (EMBEDDING_* on Day 7); see .env.example.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production']).default('development'),
@@ -26,6 +26,10 @@ const envSchema = z.object({
     .string()
     .regex(/^[a-z0-9-]+$/, 'lowercase letters, digits and dashes only')
     .default('mizan-dev'),
+  // AI (NVIDIA API catalog, OpenAI-compatible). Models chosen in the Day 1 spike.
+  NVIDIA_API_KEY: z.string().min(1),
+  NVIDIA_BASE_URL: z.url().default('https://integrate.api.nvidia.com/v1'),
+  LLM_MODEL: z.string().min(1).default('qwen/qwen4-35b-a3b'),
 });
 
 export type Env = z.infer<typeof envSchema>;

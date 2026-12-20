@@ -26,4 +26,4 @@ Nest's packages are ESM only, and this project is ESM too:
 - `src/config/env.validation.ts`: zod schema for env vars; add a variable there when its feature lands, and to `.env.example`.
 - `src/modules/<feature>/`: one module per feature (module → controller → service, plus DTOs and schemas). `health/` serves `GET /health`.
 - Lint with oxlint (`npm run lint`); `no-explicit-any` is an error.
-- Automated tests are out of scope for the MVP (LATER in `docs/02-scope.md`); test manually and say how.
+- Automated tests are out of scope for the MVP (LATER in `docs/02-scope.md`), except Vitest unit tests for pure functions where a silent bug would be costly (e.g. `modules/ai/document-analysis.spec.ts`, run with `npm test`). Test everything else manually and say how.
