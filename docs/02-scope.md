@@ -76,7 +76,8 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 - Chat tab inside each case
 - Multi-language UI (Arabic RTL, English)
 - Docker, CI/CD pipeline, automated tests
-- OCR for scanned PDFs
+- OCR for scanned PDFs (also the fix for Arabic PDFs, which extract badly; DOCX works)
+- Self-hosted or contracted AI model for real client documents (professional secrecy: the MVP sends document text to NVIDIA's free API, demo data only)
 - Email/SMS notifications, password reset by email
 - Refresh tokens, 2FA, audit exports
 - Background job queue (BullMQ + Redis) instead of in-process processing
