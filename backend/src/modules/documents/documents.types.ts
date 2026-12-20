@@ -21,6 +21,24 @@ export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export const PROCESSING_STATUSES = ['UPLOADED', 'PROCESSING', 'READY', 'FAILED'] as const;
 export type ProcessingStatus = (typeof PROCESSING_STATUSES)[number];
 
+/** Main language of a document, detected by the AI. */
+export const DOCUMENT_LANGUAGES = ['fr', 'ar', 'other'] as const;
+export type DocumentLanguage = (typeof DOCUMENT_LANGUAGES)[number];
+
+/** What an extracted date could become in the calendar (Day 9: "Créer l'audience"). */
+export const SUGGESTED_EVENT_TYPES = ['HEARING', 'MEETING', 'DEADLINE', 'REMINDER'] as const;
+export type SuggestedEventType = (typeof SUGGESTED_EVENT_TYPES)[number];
+
+/** A date the AI found in the document: a calendar day, with a time when the text gives one. */
+export type ExtractedDate = {
+  /** `YYYY-MM-DD` */
+  date: string;
+  /** `HH:mm`, 24 h */
+  time?: string;
+  label: string;
+  suggestedEventType: SuggestedEventType;
+};
+
 /** 10 MB: Cloudinary's free-plan limit for raw files; the Vercel rewrite passes bodies this big. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
