@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 20 Dec 2026 (Day 6 built and verified locally, PR open)
-**Current day in plan:** Day 6 (AI pipeline 1) to merge and deploy, then Day 7 (embeddings + semantic search). On schedule (Days 2–6 each finished in one day)
+**Last updated:** 20 Dec 2026 (end of Day 6, merged and deployed)
+**Current day in plan:** Day 7 (embeddings + semantic search) next. On schedule (Days 2–6 each finished in one day)
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -53,7 +53,7 @@
   - Deployed: Render has the `CLOUDINARY_*` keys (same product environment as local) and `CLOUDINARY_FOLDER=mizan`; `/api/documents` 401 without a cookie, `/documents` redirects to login; Anas uploaded a PDF in production and opened it with "Ouvrir"; the file is private under `mizan/documents/`
   - Fix PR #8: uploads set Cloudinary's `asset_folder` (the environment uses dynamic folders, so files showed at the Media Library root); the 5 files uploaded before were moved into `mizan/documents` and `mizan-dev/documents`; confirmed by Anas with a new production upload
 
-- **Day 6** (branch `feat/ai-pipeline`, PR open, not merged yet)
+- **Day 6** (PR #10, merged and deployed)
   - AI layer (`modules/ai/`):
     - `AiService.generateJson` (LCEL + `withStructuredOutput`), errors mapped to `AiError` reasons (`RATE_LIMIT`, `TIMEOUT`, `INVALID_OUTPUT`, `UNAVAILABLE`) without document text
     - `ChatOpenAI` timeout 150 s, 1 retry
@@ -91,18 +91,18 @@
       - wrong key → FAILED with French message and `UNAVAILABLE (401)` in the log; archived case → 400; re-analysis → READY; double click → 400
     - full run: 8 uploads → all READY in 10.4 min (~75 s each), user-chosen category kept, both hearings found, Arabic detected
     - builds, lint and tests in both apps
+  - Deployed (20 Dec, 17:05): `NVIDIA_API_KEY` on Render; PR #10 merged with a merge commit; `/health` OK; `POST /documents/:id/analyze` answers 401 without a cookie on Render and through the Vercel rewrite (404 before the deploy), so the new code started with a valid env
   - **Not verified yet:** the UI in a browser (no automation tool here), and the SIGTERM shutdown hook (only testable on Render)
 
 ## In progress
-- Day 6 PR (`feat/ai-pipeline`): waiting for `NVIDIA_API_KEY` on Render, Anas's browser check, then merge and deploy
+- Nothing: Day 6 merged (PR #10) and deployed
 
 ## Next
-- [ ] **Anas: add `NVIDIA_API_KEY` on Render before merging** (the backend won't start without it); `LLM_MODEL` and `NVIDIA_BASE_URL` have defaults
-- [ ] Anas: browser check of Day 6 locally:
-  - the analysis card on a READY FR document and on the Arabic one (right to left)
+- [ ] Anas: browser check of Day 6 (deployed or local):
+  - the analysis card on a READY FR document and on an Arabic one (right to left)
   - live status on upload (detail page, `/documents`, a case's Documents tab)
-  - "Relancer l'analyse" after a failure (start the backend with a wrong `NVIDIA_API_KEY`)
-- [ ] After deploy: production Day 5 uploads go READY; upload the FR convocation in production and check the card; look in the Render logs for "analysis interrupted, back in the queue" if a deploy happened mid-run
+  - "Relancer l'analyse" after a failure (locally: start the backend with a wrong `NVIDIA_API_KEY`)
+- [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
 - [ ] **Day 7:** in the same worker run, chunks (`RecursiveCharacterTextSplitter` 1000/150) → `NvidiaEmbeddings` → `documentchunks`; Atlas vector index (1024 dims, `caseId`/`documentId` filters); `DELETE /documents/:id` also deletes the chunks; `/search/semantic` + `/recherche` page with the access pre-filter; `EMBEDDING_*` required
 - [ ] Day 7: decide how to embed documents that are already READY (they won't run the pipeline again)
