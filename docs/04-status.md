@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 21 Dec 2026 (Day 7 built, PR open, merge waiting for NVIDIA's embeddings)
+**Last updated:** 21 Dec 2026, end of session (Day 7 built, draft PR #12 open, merge waiting for NVIDIA's embeddings)
 **Current day in plan:** Day 7 (embeddings + semantic search), code done; checks with real embeddings pending (NVIDIA outage). Day 8 next. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -95,7 +95,7 @@
   - **Not verified yet:** the UI in a browser (no automation tool here), and the SIGTERM shutdown hook (only testable on Render)
 
 ## In progress
-- **Day 7** (branch `feat/semantic-search`, PR open, **not merged: waiting for NVIDIA's embeddings to come back**)
+- **Day 7** (branch `feat/semantic-search`, draft PR #12, **not merged: waiting for NVIDIA's embeddings to come back**)
   - Built: vector index script (`mizan-dev` done), chunking + `DocumentChunk` + `AiService.embedPassages/embedQuery`, indexing queue in the worker (automatic backfill), chunks deleted with the document, `POST /search/semantic`, `/recherche` page, "Indexé pour la recherche" on the document page
   - Verified locally on `mizan-dev` (21 Dec): 25 unit tests; index created through the driver in ~20 s and safe to run twice; NVIDIA outage path (one failed call per minute, retried after 10 min, attempts not counted, no orphan chunks); delete removes chunks; search API: 401, 400 × 5, 404 unknown case, 404 case of another lawyer, 200 empty for a user with no case, French 503 while NVIDIA is down, 20/min then 429; the startup check stays quiet when the index exists; `/recherche` redirects to login without a session; the 503 message passes through the Vercel-style rewrite; builds and lint in both apps
   - **Not verified yet (needs NVIDIA):** documents actually indexed, real search results (FR question → AR passage), no duplicates on a repeated or killed run, delete during indexing; the page in a browser
@@ -208,7 +208,7 @@
 | 21 Dec 2026 | Don't switch embedding provider during the 21 Dec NVIDIA outage; switch at the start of Day 8 if it's still down | no other NVIDIA embedding model is available to our key; the code already waits and retries; switching costs ~2–3 h and a second third party for the text |
 
 ## Open questions / blockers
-- **NVIDIA embeddings down** (21 Dec, from ~17:20, still down at 19:15): `nemotron-3.5-embed-1b` and `-8b` answer 400 "DEGRADED" or hang; no other NVIDIA embedding model is available to our key. Day 7 can't be merged until real searches are checked; fallback rule in "Next". The LLM still answers (53 s for a trivial question that evening)
+- **NVIDIA embeddings down** (21 Dec, from ~17:20, still down at 19:41: 1b times out, 8b "DEGRADED"): `nemotron-3.5-embed-1b` and `-8b` answer 400 "DEGRADED" or hang; no other NVIDIA embedding model is available to our key. Day 7 can't be merged until real searches are checked; fallback rule in "Next". The LLM still answers (53 s for a trivial question that evening)
 - Official submission date: not announced (working to 29 Dec 2026)
 - Qwen 4 used one odd Arabic word in a chat answer, and once in a Day 6 summary ("العلوية" for "العلنية"); the prompt rule "reprends les termes juridiques exacts" fixed the summary. Check Arabic RAG answers on Day 8, switch to the backup LLM if weak
 - **NVIDIA latency** (20 Dec): 15–165 s per short document (spike: ~4 s). Fine in the background, but for the live demo pre-upload the documents and upload only one live; see "Next" for the reasoning-off test
