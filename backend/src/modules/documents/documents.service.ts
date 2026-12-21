@@ -11,6 +11,7 @@ import { Types, type Model, type PopulateOptions, type QueryFilter } from 'mongo
 import { looseWordPattern } from '../../common/utils/mongo.js';
 import { CaseAccessService } from '../access/case-access.service.js';
 import { DocumentAnalysisWorker } from '../ai/document-analysis.worker.js';
+import { DocumentChunksService } from '../ai/document-chunks.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { CasePolicy } from '../cases/cases.policy.js';
 import { CASE_ARCHIVED } from '../cases/cases.service.js';
@@ -91,6 +92,7 @@ export class DocumentsService {
     private readonly storage: StorageService,
     private readonly authorization: AuthorizationService,
     private readonly analysisWorker: DocumentAnalysisWorker,
+    private readonly chunks: DocumentChunksService,
   ) {}
 
   /**
@@ -224,6 +226,13 @@ export class DocumentsService {
       textLength: found.textLength,
       textPreview: found.extractedText.slice(0, PREVIEW_LENGTH),
       analysis: toAnalysis(found),
+      searchIndex: found.indexedAt
+        ? {
+            indexedAt: found.indexedAt,
+            chunkCount: found.chunkCount ?? 0,
+            truncated: found.indexTruncated ?? false,
+          }
+        : null,
       permissions: { edit, delete: remove, reanalyze: edit && canReanalyze(found) },
     };
   }
@@ -284,7 +293,16 @@ export class DocumentsService {
     if (deletedCount === 0) throw new NotFoundException(DOCUMENT_NOT_FOUND); // deleted meanwhile
     // The record goes first: a file left behind is only wasted space, a record without its file is a broken page.
     await this.storage.remove(doc.storageId);
-    // Day 7: also delete the document's chunks from the vector store here.
+    // Then its search chunks. Best effort like the file: a leftover chunk never shows, because
+    // search results are looked up in `documents` (and the worker removes chunks it wrote for a
+    // document deleted during its run).
+    try {
+      await this.chunks.removeForDocument(doc._id);
+    } catch (error) {
+      this.logger.warn(
+        `Chunks of deleted document ${id} not removed: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
+    }
 
     await this.activityService.log({
       entityType: 'DOCUMENT',

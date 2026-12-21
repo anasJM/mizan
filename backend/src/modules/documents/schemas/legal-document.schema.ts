@@ -143,6 +143,36 @@ export class LegalDocument {
   @Prop({ required: true, default: 0 })
   processingAttempts: number;
 
+  // --- Semantic search index (Day 7): the text's chunks + embeddings in `documentchunks`.
+  // Every document with text gets them once its analysis is over (READY or FAILED); separate
+  // fields from the analysis, so the two never overwrite each other.
+
+  // Set when every chunk is written: the document is searchable.
+  @Prop()
+  indexedAt?: Date;
+
+  @Prop()
+  chunkCount?: number;
+
+  // More than MAX_CHUNKS chunks: the end of the text isn't searchable.
+  @Prop()
+  indexTruncated?: boolean;
+
+  // Claim of the current indexing run (same pattern as processingRunId / processingStartedAt).
+  @Prop()
+  indexRunId?: string;
+
+  @Prop()
+  indexStartedAt?: Date;
+
+  // Not tried again before this time (after an AI service error: NVIDIA down, quota).
+  @Prop()
+  indexRetryAt?: Date;
+
+  // Runs that crashed or got unusable vectors; API errors don't count. 3 → not tried again.
+  @Prop({ required: true, default: 0 })
+  indexAttempts: number;
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -156,3 +186,5 @@ LegalDocumentSchema.index({ createdAt: -1 });
 LegalDocumentSchema.index({ tags: 1 });
 // The AI worker: the oldest UPLOADED document, and stuck PROCESSING ones.
 LegalDocumentSchema.index({ processingStatus: 1, createdAt: 1 });
+// The indexing queue: the oldest documents not indexed yet.
+LegalDocumentSchema.index({ indexedAt: 1, createdAt: 1 });

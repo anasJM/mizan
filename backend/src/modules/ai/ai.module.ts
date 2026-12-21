@@ -3,11 +3,13 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { LegalDocument, LegalDocumentSchema } from '../documents/schemas/legal-document.schema.js';
 import { AiService } from './ai.service.js';
 import { DocumentAnalysisWorker } from './document-analysis.worker.js';
+import { DocumentChunksService } from './document-chunks.service.js';
 import { DocumentChunk, DocumentChunkSchema } from './schemas/document-chunk.schema.js';
 
 /**
  * Every model call goes through AiService (LangChain.js + NVIDIA API catalog).
- * DocumentAnalysisWorker runs pipeline 1 in the background (started by main.ts).
+ * DocumentAnalysisWorker runs pipeline 1 and the search indexing in the background (started by
+ * main.ts); DocumentChunksService owns the semantic-search chunks.
  * Exported so feature modules that import AiModule can inject them.
  */
 @Module({
@@ -20,7 +22,7 @@ import { DocumentChunk, DocumentChunkSchema } from './schemas/document-chunk.sch
       { name: DocumentChunk.name, schema: DocumentChunkSchema },
     ]),
   ],
-  providers: [AiService, DocumentAnalysisWorker],
-  exports: [AiService, DocumentAnalysisWorker],
+  providers: [AiService, DocumentAnalysisWorker, DocumentChunksService],
+  exports: [AiService, DocumentAnalysisWorker, DocumentChunksService],
 })
 export class AiModule {}

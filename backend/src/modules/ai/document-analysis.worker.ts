@@ -5,6 +5,8 @@ import type { Model, Types } from 'mongoose';
 import { LegalDocument } from '../documents/schemas/legal-document.schema.js';
 import { AiError, AiService, type AiErrorReason } from './ai.service.js';
 import { analyzeDocument } from './chains/document-analysis.chain.js';
+import { DocumentChunksService } from './document-chunks.service.js';
+import { splitIntoChunks } from './document-chunks.js';
 
 /**
  * A PROCESSING run older than this is considered stuck (Render restarted, the process crashed).
@@ -24,8 +26,20 @@ const ERROR_MESSAGES: Record<AiErrorReason, string> = {
 };
 const STUCK_MESSAGE = 'L’analyse n’a pas pu aboutir. Relancez-la dans un instant.';
 
+/** After an AI service error (NVIDIA down, quota), a document waits this long before indexing again. */
+const INDEX_RETRY_MS = 10 * 60_000;
+/** Indexing runs that crashed or got unusable vectors; then the document isn't tried again. */
+const MAX_INDEX_ATTEMPTS = 3;
+
+type IndexOutcome = 'indexed' | 'none' | 'paused';
+
 /**
- * Pipeline 1 in the background: classify + summarize every UPLOADED document.
+ * Pipeline 1 in the background: classify + summarize every UPLOADED document, then (Day 7) split
+ * every analysed document with text into chunks and embed them for semantic search.
+ *
+ * Analysis comes first: after each indexed document the worker looks for new uploads again.
+ * Indexing pauses until the next tick after any failure, so an NVIDIA outage costs about one call
+ * a minute, not one per document.
  *
  * The documents' `processingStatus` IS the queue: nothing is kept in memory, so a restart loses
  * nothing. One document at a time (free-tier rate limits). Each run claims a document with an
@@ -48,10 +62,13 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
   private wakeAgain = false;
   /** The document this instance is analysing, to give it back on shutdown. */
   private current?: { id: Types.ObjectId; runId: string };
+  /** The document this instance is indexing, to give it back on shutdown. */
+  private currentIndex?: { id: Types.ObjectId; runId: string };
 
   constructor(
     @InjectModel(LegalDocument.name) private readonly documentModel: Model<LegalDocument>,
     private readonly ai: AiService,
+    private readonly chunks: DocumentChunksService,
   ) {}
 
   /** Called once by main.ts after the server listens: picks up whatever was left UPLOADED. */
@@ -77,6 +94,7 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
   async beforeApplicationShutdown(): Promise<void> {
     this.stopping = true;
     clearInterval(this.timer);
+    await this.releaseIndexRun();
     const current = this.current;
     if (!current) return;
     try {
@@ -90,6 +108,21 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     }
   }
 
+  /** Shutdown during indexing: the claim is dropped so the next instance indexes it at once. */
+  private async releaseIndexRun(): Promise<void> {
+    const current = this.currentIndex;
+    if (!current) return;
+    try {
+      await this.documentModel.updateOne(
+        { _id: current.id, indexRunId: current.runId },
+        { $unset: { indexRunId: 1, indexStartedAt: 1 }, $inc: { indexAttempts: -1 } },
+      );
+      this.logger.log(`Document ${current.id.toString()}: indexing interrupted, back in the queue`);
+    } catch (error) {
+      this.logger.warn(`Could not requeue indexing of ${current.id.toString()}: ${errorName(error)}`);
+    }
+  }
+
   private async tick(): Promise<void> {
     try {
       await this.sweepStuckRuns();
@@ -99,7 +132,10 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     await this.drain();
   }
 
-  /** Analyses UPLOADED documents one by one until there are none left. */
+  /**
+   * Analyses UPLOADED documents one by one, then indexes analysed ones, until there is nothing
+   * left (or indexing paused after a failure).
+   */
   private async drain(): Promise<void> {
     if (this.running) {
       this.wakeAgain = true;
@@ -109,8 +145,9 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     try {
       do {
         this.wakeAgain = false;
-        while (!this.stopping && (await this.processNext())) {
-          // next document
+        while (!this.stopping) {
+          if (await this.processNext()) continue; // analysis first
+          if ((await this.indexNext()) !== 'indexed') break;
         }
       } while (this.wakeAgain && !this.stopping);
     } catch (error) {
@@ -189,6 +226,84 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
       this.current = undefined;
     }
     return true;
+  }
+
+  /**
+   * Claims the oldest document waiting for the search index, splits its text, embeds the chunks
+   * and stores them. 'none' when nothing is waiting, 'paused' after a failure.
+   */
+  private async indexNext(): Promise<IndexOutcome> {
+    const runId = randomUUID();
+    const now = new Date();
+    const doc = await this.documentModel
+      .findOneAndUpdate(
+        {
+          // Analysis over (FAILED ones too: searchable even when the LLM is down), with text.
+          processingStatus: { $in: ['READY', 'FAILED'] },
+          textLength: { $gt: 0 },
+          indexedAt: null,
+          // `$not` forms also match documents from before Day 7, which have none of these fields.
+          indexAttempts: { $not: { $gte: MAX_INDEX_ATTEMPTS } },
+          indexRetryAt: { $not: { $gt: now } },
+          // Not being indexed right now (a claim older than 10 minutes is a dead run).
+          indexStartedAt: { $not: { $gte: new Date(now.getTime() - STUCK_AFTER_MS) } },
+        },
+        {
+          $set: { indexRunId: runId, indexStartedAt: now },
+          $inc: { indexAttempts: 1 },
+        },
+        { sort: { createdAt: 1 }, returnDocument: 'after' },
+      )
+      .select('+extractedText');
+    if (!doc) return 'none';
+
+    const id = doc._id;
+    const owned = { _id: id, indexRunId: runId };
+    this.currentIndex = { id, runId };
+    const started = Date.now();
+    try {
+      const { chunks, truncated } = await splitIntoChunks(doc.extractedText);
+      const vectors = await this.ai.embedPassages(chunks);
+      await this.chunks.replace(id, doc.case, chunks, vectors);
+      const saved = await this.documentModel.updateOne(owned, {
+        $set: { indexedAt: new Date(), chunkCount: chunks.length, indexTruncated: truncated },
+        $unset: { indexRunId: 1, indexStartedAt: 1, indexRetryAt: 1 },
+      });
+      const seconds = ((Date.now() - started) / 1000).toFixed(1);
+      if (saved.matchedCount === 1) {
+        this.logger.log(`Document ${id.toString()}: indexed, ${chunks.length} chunks in ${seconds} s`);
+      } else if (!(await this.documentModel.exists({ _id: id }))) {
+        // Deleted during the run: DocumentsService.remove may have deleted the chunks before we
+        // wrote them, so remove them here too.
+        await this.chunks.removeForDocument(id);
+        this.logger.log(`Document ${id.toString()}: deleted during indexing, chunks removed`);
+      } else {
+        // Another run took it over (a dead-run claim after 10 min): same chunks, nothing to undo.
+        this.logger.log(`Document ${id.toString()}: indexing taken over by another run`);
+      }
+      return 'indexed';
+    } catch (error) {
+      if (this.stopping) return 'paused'; // shutdown: releaseIndexRun gave it back
+      // The AI service failed (down, quota, timeout): wait and try again, without counting it.
+      // Unusable vectors or a database error count: 3 of them and the document isn't tried again.
+      const serviceError = error instanceof AiError && error.reason !== 'INVALID_OUTPUT';
+      if (error instanceof AiError) {
+        this.logger.warn(`Document ${id.toString()}: indexing failed, ${error.message}, retry in 10 min`);
+      } else {
+        this.logger.error(
+          `Document ${id.toString()}: indexing failed`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
+      await this.documentModel.updateOne(owned, {
+        $set: { indexRetryAt: new Date(Date.now() + INDEX_RETRY_MS) },
+        $unset: { indexRunId: 1, indexStartedAt: 1 },
+        ...(serviceError && { $inc: { indexAttempts: -1 } }),
+      });
+      return 'paused';
+    } finally {
+      this.currentIndex = undefined;
+    }
   }
 
   /** PROCESSING for more than 10 minutes = the run died. Try again, or FAILED after 3 runs. */

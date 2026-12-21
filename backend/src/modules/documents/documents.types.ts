@@ -86,6 +86,15 @@ export type DocumentAnalysis = {
   analyzedAt: Date;
 };
 
+/** The document's place in the semantic search (Day 7), once its chunks are stored. */
+export type DocumentSearchIndex = {
+  indexedAt: Date;
+  /** Passages stored for the search. */
+  chunkCount: number;
+  /** A very long text: its end isn't searchable. */
+  truncated: boolean;
+};
+
 /** A document as `GET /documents/:id` returns it. */
 export type DocumentView = DocumentListItem & {
   textLength: number;
@@ -93,5 +102,7 @@ export type DocumentView = DocumentListItem & {
   textPreview: string;
   /** Null until the document is READY. */
   analysis: DocumentAnalysis | null;
+  /** Null until the document is searchable (indexed after its analysis, when it has text). */
+  searchIndex: DocumentSearchIndex | null;
   permissions: DocumentPermissions;
 };
