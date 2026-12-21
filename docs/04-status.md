@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 20 Dec 2026 (end of Day 6, merged and deployed)
-**Current day in plan:** Day 7 (embeddings + semantic search) next. On schedule (Days 2–6 each finished in one day)
+**Last updated:** 21 Dec 2026 (Day 7 built, PR open, merge waiting for NVIDIA's embeddings)
+**Current day in plan:** Day 7 (embeddings + semantic search), code done; checks with real embeddings pending (NVIDIA outage). Day 8 next. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -95,7 +95,10 @@
   - **Not verified yet:** the UI in a browser (no automation tool here), and the SIGTERM shutdown hook (only testable on Render)
 
 ## In progress
-- Nothing: Day 6 merged (PR #10) and deployed
+- **Day 7** (branch `feat/semantic-search`, PR open, **not merged: waiting for NVIDIA's embeddings to come back**)
+  - Built: vector index script (`mizan-dev` done), chunking + `DocumentChunk` + `AiService.embedPassages/embedQuery`, indexing queue in the worker (automatic backfill), chunks deleted with the document, `POST /search/semantic`, `/recherche` page, "Indexé pour la recherche" on the document page
+  - Verified locally on `mizan-dev` (21 Dec): 25 unit tests; index created through the driver in ~20 s and safe to run twice; NVIDIA outage path (one failed call per minute, retried after 10 min, attempts not counted, no orphan chunks); delete removes chunks; search API: 401, 400 × 5, 404 unknown case, 404 case of another lawyer, 200 empty for a user with no case, French 503 while NVIDIA is down, 20/min then 429; the startup check stays quiet when the index exists; `/recherche` redirects to login without a session; the 503 message passes through the Vercel-style rewrite; builds and lint in both apps
+  - **Not verified yet (needs NVIDIA):** documents actually indexed, real search results (FR question → AR passage), no duplicates on a repeated or killed run, delete during indexing; the page in a browser
 
 ## Next
 - [ ] Anas: browser check of Day 6 (deployed or local):
@@ -104,12 +107,18 @@
   - "Relancer l'analyse" after a failure (locally: start the backend with a wrong `NVIDIA_API_KEY`)
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
-- [ ] **Day 7:** in the same worker run, chunks (`RecursiveCharacterTextSplitter` 1000/150) → `NvidiaEmbeddings` → `documentchunks`; Atlas vector index (1024 dims, `caseId`/`documentId` filters); `DELETE /documents/:id` also deletes the chunks; `/search/semantic` + `/recherche` page with the access pre-filter; `EMBEDDING_*` required
-- [ ] Day 7: decide how to embed documents that are already READY (they won't run the pipeline again)
+- [ ] **Day 7, before merging** (when NVIDIA's embeddings answer again: `npx tsx scripts/search-files.ts "audience" ../docs/demo-documents/convocation-audience.pdf`):
+  - start the backend locally; `npx tsx scripts/index-status.ts` until every document with text is "indexed", 0 orphan chunks
+  - search the 3 examples on `/recherche` (FR question → FR + AR convocations), a lawyer assigned to some cases only, an unrelated question; measure the scores and choose the minimum score (Atlas scale, 0.5 = unrelated)
+  - repeat test (clear `indexedAt` on one document → same chunk count) and kill test (stop the backend during indexing → no duplicates)
+  - Anas: browser check of `/recherche` (states, case filter incl. archived, Arabic excerpts right to left) and of the upload dialog (archived cases still greyed out)
+  - create the index on production: in PowerShell from `backend/`, `$env:MONGODB_URI="<prod URI>"; npx tsx scripts/create-vector-index.ts; Remove-Item Env:MONGODB_URI` (must print `Database: mizan`)
+  - merge, then on the deployed app: Render log "indexed, N chunks"; a search on `/recherche`
+- [ ] **If NVIDIA's embeddings are still down at the start of Day 8:** switch embeddings to another provider first (see the outage note in `03-architecture.md`), while nothing is embedded yet
 - [ ] If NVIDIA stays slow: test Qwen with reasoning off on the 8 demo files before switching it on
 - [ ] Day 9 ("Créer l'audience"): the same hearing appears in several documents (convocation, letter, invoice), so don't create duplicate events
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
-- Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way
+- Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
 
 ## Decisions log
 | Date | Decision | Why |
@@ -184,8 +193,22 @@
 | 20 Dec 2026 | Keep Qwen (`qwen/qwen4-35b-a3b`), with reasoning on | all 8 demo files right; the backup model wasn't faster and labelled dates worse; reasoning off wasn't faster in one test |
 | 20 Dec 2026 | Vitest unit tests for costly pure functions only (`sanitizeAnalysis`, `prepareDocumentText`); the rest stays manual | a silent bug there would show wrong hearing dates; no Nest or DB test setup in the MVP |
 | 20 Dec 2026 | Lists poll every 5 s and the detail page every 3 s only while an analysis is pending; paused when the tab is hidden, stop after 3 minutes | statuses change live without websockets, and a forgotten tab doesn't keep calling Render |
+| 21 Dec 2026 | Vector search with our own `$vectorSearch` on a Mongoose `DocumentChunk` model, not `@langchain/mongodb` | `@langchain/mongodb` 1.3 depends on the `mongodb` 6 driver, Mongoose 9 on `mongodb` 7: a second driver and connection, or a type cast. LangChain still does the splitting, the embeddings class and (Day 8) the LCEL chain |
+| 21 Dec 2026 | Indexing is a second queue in the same worker (`indexedAt` + its own claim fields), after the analysis, not part of the analysis run | documents analysed before Day 7 are indexed automatically (no backfill script); an embedding failure never throws away a 75-s LLM analysis |
+| 21 Dec 2026 | Documents whose AI analysis FAILED are indexed too, when they have text | still searchable when the LLM is down |
+| 21 Dec 2026 | Indexing failures: AI service errors → retry after 10 min, not counted; unusable vectors, database errors, crashes → counted, 3 max; pause until the next tick after any failure | a real NVIDIA outage (400 "DEGRADED", not retried by LangChain) would have failed every document for good within minutes under a plain 3-attempt rule; one call a minute during an outage |
+| 21 Dec 2026 | Chunks upserted on a unique `(document, chunkIndex)`; `case`/`document` stored as ObjectIds; no title or client in chunks | a repeated run can't duplicate; results look the document up, so titles are current and deleted documents never show |
+| 21 Dec 2026 | Chunks of 1,000 characters, 150 overlap, French and Arabic sentence separators, leading punctuation stripped, max 200 per document | the splitter moves a sentence's full stop to the next chunk; 200 × ~8 KB keeps the free 500 MB cluster safe |
+| 21 Dec 2026 | `POST /search/semantic` (not GET), 20/min per user; the question is never logged | the question stays out of access logs and browser history; each search costs an AI call |
+| 21 Dec 2026 | Query embedding: 10 s timeout, 1 retry; indexing: 30 s, 4 retries | someone waits for a search (~20 s worst case instead of minutes when NVIDIA hangs); indexing runs in the background |
+| 21 Dec 2026 | `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` have defaults (like `LLM_MODEL`) | Render needs no new variable, so a deploy can't fail at startup |
+| 21 Dec 2026 | Vector index created by `scripts/create-vector-index.ts`, once per database; the backend warns at startup if it's missing | `$vectorSearch` on a missing index returns nothing and no error; the script refuses an index with other dimensions |
+| 21 Dec 2026 | No minimum score yet; the score is only a tooltip on `/recherche` | to be chosen from measured scores (Atlas reports `(1 + cosine) / 2`); a number means nothing to a lawyer |
+| 21 Dec 2026 | `lib/api.ts` shows the backend's message for 503 too, and only for NestJS-shaped bodies (`statusCode` matching) | "La recherche IA est indisponible…" instead of "Serveur indisponible"; Render's own wake-up 503 keeps the generic text |
+| 21 Dec 2026 | Don't switch embedding provider during the 21 Dec NVIDIA outage; switch at the start of Day 8 if it's still down | no other NVIDIA embedding model is available to our key; the code already waits and retries; switching costs ~2–3 h and a second third party for the text |
 
 ## Open questions / blockers
+- **NVIDIA embeddings down** (21 Dec, from ~17:20, still down at 19:15): `nemotron-3.5-embed-1b` and `-8b` answer 400 "DEGRADED" or hang; no other NVIDIA embedding model is available to our key. Day 7 can't be merged until real searches are checked; fallback rule in "Next". The LLM still answers (53 s for a trivial question that evening)
 - Official submission date: not announced (working to 29 Dec 2026)
 - Qwen 4 used one odd Arabic word in a chat answer, and once in a Day 6 summary ("العلوية" for "العلنية"); the prompt rule "reprends les termes juridiques exacts" fixed the summary. Check Arabic RAG answers on Day 8, switch to the backup LLM if weak
 - **NVIDIA latency** (20 Dec): 15–165 s per short document (spike: ~4 s). Fine in the background, but for the live demo pre-upload the documents and upload only one live; see "Next" for the reasoning-off test
