@@ -1,15 +1,100 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
+import type { Env } from '../../config/env.validation.js';
 import { DocumentChunk } from './schemas/document-chunk.schema.js';
+import { VECTOR_INDEX_NAME } from './vector-index.js';
+
+/** A chunk found by the vector search. `score`: Atlas's (1 + cosine) / 2, from 0 to 1. */
+export type ChunkHit = {
+  document: Types.ObjectId;
+  chunkIndex: number;
+  text: string;
+  score: number;
+};
+
+/** Candidates the index compares per result (Atlas recommends 10–20× the limit). */
+const CANDIDATES_PER_RESULT = 10;
 
 /**
  * The `documentchunks` collection: a document's text in pieces, with their embeddings.
  * Written by DocumentAnalysisWorker, removed with the document (DocumentsService.remove).
  */
 @Injectable()
-export class DocumentChunksService {
-  constructor(@InjectModel(DocumentChunk.name) private readonly chunkModel: Model<DocumentChunk>) {}
+export class DocumentChunksService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(DocumentChunksService.name);
+
+  constructor(
+    @InjectModel(DocumentChunk.name) private readonly chunkModel: Model<DocumentChunk>,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
+
+  /**
+   * NestJS lifecycle hook, once at startup. $vectorSearch on a missing (or still building) index
+   * returns no results and NO error, so the search would look empty for no visible reason: say it
+   * in the log. Never throws; read-only (`npm run seed` runs it too).
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      const indexes = (await this.chunkModel.listSearchIndexes()) as {
+        name?: string;
+        queryable?: boolean;
+        status?: string;
+        latestDefinition?: { fields?: { type?: string; numDimensions?: number }[] };
+      }[];
+      const index = indexes.find((found) => found.name === VECTOR_INDEX_NAME);
+      const expected = this.config.get('EMBEDDING_DIMENSIONS', { infer: true });
+      const dimensions = index?.latestDefinition?.fields?.find((f) => f.type === 'vector')?.numDimensions;
+      if (!index) {
+        this.logger.warn(
+          `Vector index "${VECTOR_INDEX_NAME}" missing: semantic search returns nothing. ` +
+            'Run: npx tsx scripts/create-vector-index.ts',
+        );
+      } else if (dimensions !== expected) {
+        this.logger.warn(
+          `Vector index has ${dimensions ?? '?'} dimensions, EMBEDDING_DIMENSIONS is ${expected}: ` +
+            'semantic search will fail. See scripts/create-vector-index.ts',
+        );
+      } else if (!index.queryable) {
+        this.logger.warn(`Vector index not queryable yet (status ${index.status ?? '?'})`);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Could not check the vector index: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    }
+  }
+
+  /**
+   * The chunks closest to `queryVector`, best first, among the given cases only: the filter runs
+   * inside $vectorSearch (before the top results are chosen), so another case's chunks can
+   * neither show nor push the user's own results out of the list.
+   */
+  async search(queryVector: number[], caseIds: Types.ObjectId[], limit: number): Promise<ChunkHit[]> {
+    if (caseIds.length === 0) return [];
+    return this.chunkModel.aggregate<ChunkHit>([
+      {
+        $vectorSearch: {
+          index: VECTOR_INDEX_NAME,
+          path: 'embedding',
+          queryVector,
+          numCandidates: limit * CANDIDATES_PER_RESULT,
+          limit,
+          filter: { case: { $in: caseIds } },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          document: 1,
+          chunkIndex: 1,
+          text: 1,
+          score: { $meta: 'vectorSearchScore' },
+        },
+      },
+    ]);
+  }
 
   /**
    * Stores a document's chunks, replacing what an earlier run left. Upserts on

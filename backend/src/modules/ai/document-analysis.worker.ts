@@ -6,7 +6,7 @@ import { LegalDocument } from '../documents/schemas/legal-document.schema.js';
 import { AiError, AiService, type AiErrorReason } from './ai.service.js';
 import { analyzeDocument } from './chains/document-analysis.chain.js';
 import { DocumentChunksService } from './document-chunks.service.js';
-import { splitIntoChunks } from './document-chunks.js';
+import { MAX_INDEX_ATTEMPTS, splitIntoChunks } from './document-chunks.js';
 
 /**
  * A PROCESSING run older than this is considered stuck (Render restarted, the process crashed).
@@ -28,8 +28,6 @@ const STUCK_MESSAGE = 'L’analyse n’a pas pu aboutir. Relancez-la dans un ins
 
 /** After an AI service error (NVIDIA down, quota), a document waits this long before indexing again. */
 const INDEX_RETRY_MS = 10 * 60_000;
-/** Indexing runs that crashed or got unusable vectors; then the document isn't tried again. */
-const MAX_INDEX_ATTEMPTS = 3;
 
 type IndexOutcome = 'indexed' | 'none' | 'paused';
 

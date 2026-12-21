@@ -31,6 +31,7 @@ export class AiError extends Error {
 export class AiService {
   private readonly model: ChatOpenAI;
   private readonly embeddings: NvidiaEmbeddings;
+  private readonly queryEmbeddings: NvidiaEmbeddings;
   private readonly dimensions: number;
 
   constructor(config: ConfigService<Env, true>) {
@@ -46,15 +47,19 @@ export class AiService {
       maxRetries: 1,
     });
     this.dimensions = config.get('EMBEDDING_DIMENSIONS', { infer: true });
-    this.embeddings = new NvidiaEmbeddings({
+    const embeddingParams = {
       apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
       baseUrl: config.get('NVIDIA_BASE_URL', { infer: true }),
       model: config.get('EMBEDDING_MODEL', { infer: true }),
       dimensions: this.dimensions,
-      // Embeddings answered in < 1 s per batch in the Day 1 spike; 30 s leaves room for a slow day.
-      // 4 retries (429, 5xx, timeouts) with backoff, set in NvidiaEmbeddings.
-      timeoutMs: 30_000,
-    });
+    };
+    // Indexing runs in the background, so it can be patient: embeddings answered in < 1 s per
+    // batch in the Day 1 spike, 30 s leaves room for a slow day, with 4 retries (429, 5xx,
+    // timeouts) and backoff.
+    this.embeddings = new NvidiaEmbeddings({ ...embeddingParams, timeoutMs: 30_000, maxRetries: 4 });
+    // A search question: someone is waiting, so ~20 s at most (10 s, one retry) before the
+    // "recherche indisponible" message, instead of minutes when NVIDIA hangs.
+    this.queryEmbeddings = new NvidiaEmbeddings({ ...embeddingParams, timeoutMs: 10_000, maxRetries: 1 });
   }
 
   /**
@@ -81,7 +86,7 @@ export class AiService {
   async embedQuery(text: string): Promise<number[]> {
     let vector: number[] | undefined;
     try {
-      vector = await this.embeddings.embedQuery(text);
+      vector = await this.queryEmbeddings.embedQuery(text);
     } catch (error) {
       throw toAiError(error);
     }

@@ -11,6 +11,12 @@ export const CHUNK_OVERLAP = 150;
 export const MAX_CHUNKS = 200;
 
 /**
+ * Indexing runs that crashed or got unusable vectors (AI service errors don't count); then the
+ * document isn't tried again (DocumentAnalysisWorker), nor counted as "pending" by the search.
+ */
+export const MAX_INDEX_ATTEMPTS = 3;
+
+/**
  * Paragraphs first, then lines, then sentences (French and Arabic punctuation), then words.
  * Extracted text keeps its line breaks (documents/text-extraction.ts), so most cuts fall between
  * paragraphs.
