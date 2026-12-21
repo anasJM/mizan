@@ -2,8 +2,7 @@ import { z } from 'zod';
 
 /**
  * Environment variables the app needs to start.
- * A variable becomes required here on the day its feature lands
- * (EMBEDDING_* on Day 7); see .env.example.
+ * A variable becomes required here on the day its feature lands; see .env.example.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production']).default('development'),
@@ -30,6 +29,11 @@ const envSchema = z.object({
   NVIDIA_API_KEY: z.string().min(1),
   NVIDIA_BASE_URL: z.url().default('https://integrate.api.nvidia.com/v1'),
   LLM_MODEL: z.string().min(1).default('qwen/qwen4-35b-a3b'),
+  // Embeddings for semantic search (Day 7). The dimensions must match the Atlas Vector Search
+  // index (scripts/create-vector-index.ts reads the same value); changing either means
+  // re-embedding every document.
+  EMBEDDING_MODEL: z.string().min(1).default('nvidia/nemotron-3.5-embed-1b'),
+  EMBEDDING_DIMENSIONS: z.coerce.number().int().min(256).max(4096).default(1024),
 });
 
 export type Env = z.infer<typeof envSchema>;
