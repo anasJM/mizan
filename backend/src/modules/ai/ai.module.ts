@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { LegalDocument, LegalDocumentSchema } from '../documents/schemas/legal-document.schema.js';
 import { AiService } from './ai.service.js';
 import { DocumentAnalysisWorker } from './document-analysis.worker.js';
+import { DocumentChunk, DocumentChunkSchema } from './schemas/document-chunk.schema.js';
 
 /**
  * Every model call goes through AiService (LangChain.js + NVIDIA API catalog).
@@ -12,7 +13,13 @@ import { DocumentAnalysisWorker } from './document-analysis.worker.js';
 @Module({
   // Registers the LegalDocument model here too (like AccessModule with Case), so AiModule doesn't
   // import DocumentsModule: DocumentsModule imports AiModule, and there is no circular import.
-  imports: [MongooseModule.forFeature([{ name: LegalDocument.name, schema: LegalDocumentSchema }])],
+  // DocumentChunk: the semantic-search chunks, written by the worker (Day 7).
+  imports: [
+    MongooseModule.forFeature([
+      { name: LegalDocument.name, schema: LegalDocumentSchema },
+      { name: DocumentChunk.name, schema: DocumentChunkSchema },
+    ]),
+  ],
   providers: [AiService, DocumentAnalysisWorker],
   exports: [AiService, DocumentAnalysisWorker],
 })

@@ -8,6 +8,8 @@ export interface NvidiaEmbeddingsParams extends EmbeddingsParams {
   dimensions?: number;
   /** Texts per API request. */
   batchSize?: number;
+  /** Milliseconds before one request is abandoned (then retried like a 5xx). */
+  timeoutMs?: number;
 }
 
 type NvidiaEmbeddingResponse = {
@@ -35,6 +37,7 @@ export class NvidiaEmbeddings extends Embeddings {
   private readonly baseUrl: string;
   private readonly dimensions?: number;
   private readonly batchSize: number;
+  private readonly timeoutMs: number;
 
   constructor(params: NvidiaEmbeddingsParams) {
     super({ maxRetries: 4, ...params });
@@ -45,6 +48,7 @@ export class NvidiaEmbeddings extends Embeddings {
     ).replace(/\/+$/, '');
     this.dimensions = params.dimensions;
     this.batchSize = params.batchSize ?? 32;
+    this.timeoutMs = params.timeoutMs ?? 30_000;
   }
 
   async embedDocuments(texts: string[]): Promise<number[][]> {
@@ -80,6 +84,9 @@ export class NvidiaEmbeddings extends Embeddings {
           truncate: 'END',
           ...(this.dimensions ? { dimensions: this.dimensions } : {}),
         }),
+        // Without it a hung request would block the caller forever. Fails with a TimeoutError,
+        // which LangChain's AsyncCaller retries.
+        signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!res.ok) {
         throw new NvidiaApiError(res.status, await res.text());

@@ -4,6 +4,7 @@ import type { ChatPromptTemplate } from '@langchain/core/prompts';
 import { ChatOpenAI } from '@langchain/openai';
 import type { z } from 'zod';
 import type { Env } from '../../config/env.validation.js';
+import { NvidiaEmbeddings } from './nvidia-embeddings.js';
 
 export type AiErrorReason = 'RATE_LIMIT' | 'TIMEOUT' | 'INVALID_OUTPUT' | 'UNAVAILABLE';
 
@@ -23,12 +24,14 @@ export class AiError extends Error {
 }
 
 /**
- * The only place that talks to the LLM (NVIDIA API catalog, OpenAI-compatible, via LangChain).
- * Day 7 adds the embeddings and the vector store here.
+ * The only place that talks to the AI models (NVIDIA API catalog, via LangChain): the LLM and
+ * the embeddings.
  */
 @Injectable()
 export class AiService {
   private readonly model: ChatOpenAI;
+  private readonly embeddings: NvidiaEmbeddings;
+  private readonly dimensions: number;
 
   constructor(config: ConfigService<Env, true>) {
     this.model = new ChatOpenAI({
@@ -42,6 +45,56 @@ export class AiService {
       timeout: 150_000,
       maxRetries: 1,
     });
+    this.dimensions = config.get('EMBEDDING_DIMENSIONS', { infer: true });
+    this.embeddings = new NvidiaEmbeddings({
+      apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
+      baseUrl: config.get('NVIDIA_BASE_URL', { infer: true }),
+      model: config.get('EMBEDDING_MODEL', { infer: true }),
+      dimensions: this.dimensions,
+      // Embeddings answered in < 1 s per batch in the Day 1 spike; 30 s leaves room for a slow day.
+      // 4 retries (429, 5xx, timeouts) with backoff, set in NvidiaEmbeddings.
+      timeoutMs: 30_000,
+    });
+  }
+
+  /**
+   * Embeddings of document chunks (passage mode), in the same order as `texts`.
+   * Throws AiError; INVALID_OUTPUT when the API returns the wrong number or size of vectors
+   * (which would break the vector index silently).
+   */
+  async embedPassages(texts: string[]): Promise<number[][]> {
+    if (texts.length === 0) return [];
+    let vectors: number[][];
+    try {
+      vectors = await this.embeddings.embedDocuments(texts);
+    } catch (error) {
+      throw toAiError(error);
+    }
+    if (vectors.length !== texts.length) {
+      throw new AiError('INVALID_OUTPUT', `${vectors.length} vectors for ${texts.length} texts`);
+    }
+    vectors.forEach((vector) => this.checkVector(vector));
+    return vectors;
+  }
+
+  /** Embedding of a search question (query mode). Throws AiError. */
+  async embedQuery(text: string): Promise<number[]> {
+    let vector: number[] | undefined;
+    try {
+      vector = await this.embeddings.embedQuery(text);
+    } catch (error) {
+      throw toAiError(error);
+    }
+    if (!vector) throw new AiError('INVALID_OUTPUT', 'no vector');
+    this.checkVector(vector);
+    return vector;
+  }
+
+  /** The index expects EMBEDDING_DIMENSIONS finite numbers per vector. */
+  private checkVector(vector: number[]): void {
+    if (vector.length !== this.dimensions || !vector.every(Number.isFinite)) {
+      throw new AiError('INVALID_OUTPUT', `vector of ${vector.length} dimensions`);
+    }
   }
 
   /**
