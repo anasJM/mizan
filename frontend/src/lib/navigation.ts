@@ -1,4 +1,12 @@
-import { Contact, FileText, FolderOpen, LayoutDashboard, Users, type LucideIcon } from "lucide-react";
+import {
+  Contact,
+  FileSearch,
+  FileText,
+  FolderOpen,
+  LayoutDashboard,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { Role } from "@/lib/types";
 
 export type NavItem = {
@@ -15,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/clients", label: "Clients", icon: Contact },
   { href: "/dossiers", label: "Dossiers", icon: FolderOpen },
   { href: "/documents", label: "Documents", icon: FileText },
+  { href: "/recherche", label: "Recherche", icon: FileSearch },
   { href: "/utilisateurs", label: "Utilisateurs", icon: Users, roles: ["ADMIN"] },
 ];
 

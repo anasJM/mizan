@@ -23,15 +23,26 @@ type CasePickerProps = {
   value: PickedCase | null;
   onChange: (kase: PickedCase) => void;
   invalid?: boolean;
+  /** Archived cases can be picked too (a search filter: reading them is fine). */
+  allowArchived?: boolean;
+  /** Button text when nothing is picked. */
+  placeholder?: string;
 };
 
 type SearchState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; cases: CaseListItem[] };
 
 /**
  * Searchable list of the cases the user can see (the server searches, 10 at a time).
- * Archived cases are shown but can't be picked: they are read-only.
+ * Archived cases are shown but can't be picked (they are read-only), unless `allowArchived`.
  */
-export function CasePicker({ id, value, onChange, invalid }: CasePickerProps) {
+export function CasePicker({
+  id,
+  value,
+  onChange,
+  invalid,
+  allowArchived = false,
+  placeholder = "Choisir un dossier",
+}: CasePickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [state, setState] = useState<SearchState>({ kind: "loading" });
@@ -69,7 +80,7 @@ export function CasePicker({ id, value, onChange, invalid }: CasePickerProps) {
           className="w-full justify-between font-normal"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")} dir="auto">
-            {value ? `${value.reference} · ${value.title}` : "Choisir un dossier"}
+            {value ? `${value.reference} · ${value.title}` : placeholder}
           </span>
           <ChevronsUpDown className="opacity-50" aria-hidden="true" />
         </Button>
@@ -103,7 +114,7 @@ export function CasePicker({ id, value, onChange, invalid }: CasePickerProps) {
                       <CommandItem
                         key={kase.id}
                         value={kase.id}
-                        disabled={archived}
+                        disabled={archived && !allowArchived}
                         onSelect={() => {
                           onChange({ id: kase.id, reference: kase.reference, title: kase.title });
                           setOpen(false);
@@ -114,7 +125,9 @@ export function CasePicker({ id, value, onChange, invalid }: CasePickerProps) {
                             <span className="font-medium">{kase.reference}</span> · {kase.title}
                           </p>
                           <p className="truncate text-xs text-muted-foreground" dir="auto">
-                            {archived ? "Archivé : lecture seule" : kase.client?.displayName}
+                            {archived && !allowArchived
+                              ? "Archivé : lecture seule"
+                              : [archived && "Archivé", kase.client?.displayName].filter(Boolean).join(" · ")}
                           </p>
                         </div>
                         <Check

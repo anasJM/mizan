@@ -195,9 +195,42 @@ export type DocumentView = DocumentListItem & {
   textPreview: string;
   /** Null until processingStatus is READY. */
   analysis: DocumentAnalysis | null;
+  /** Null until the document is searchable (indexed after its analysis, when it has text). */
+  searchIndex: { indexedAt: string; chunkCount: number; truncated: boolean } | null;
   /**
    * From the case's rules; an archived case is read-only on top of that.
    * reanalyze: "Relancer l'analyse", only after a FAILED analysis of a document with text.
    */
   permissions: { edit: boolean; delete: boolean; reanalyze: boolean };
+};
+
+/** A passage of a document that matches a semantic search. */
+export type SearchExcerpt = {
+  /** Position of the passage in the document, from 0. */
+  chunkIndex: number;
+  text: string;
+  /** Similarity from 0 to 1. */
+  score: number;
+};
+
+/** A document in the semantic search results, with its best passages (best first). */
+export type SemanticSearchHit = {
+  document: {
+    id: string;
+    title: string;
+    fileType: DocumentFileType;
+    category?: DocumentCategory;
+    language?: DocumentLanguage;
+  };
+  case: { id: string; reference: string; title: string; status: CaseStatus } | null;
+  client: { id: string; displayName: string } | null;
+  score: number;
+  excerpts: SearchExcerpt[];
+};
+
+/** POST /search/semantic. */
+export type SemanticSearchResponse = {
+  results: SemanticSearchHit[];
+  /** Searched documents not indexed yet: they can't appear in the results. */
+  pendingCount: number;
 };

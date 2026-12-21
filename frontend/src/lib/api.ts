@@ -63,8 +63,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 
   if (!res.ok) {
     // Our backend writes French messages for these; others get a French fallback.
+    // 503: the backend's own "IA indisponible" messages; Render's 503 while it wakes up isn't a
+    // NestJS error body, so it still gets "Serveur indisponible" (see readErrorMessage).
     const useBackendMessage =
-      [400, 404, 409].includes(res.status) || (res.status === 401 && path === "/auth/login");
+      [400, 404, 409, 503].includes(res.status) || (res.status === 401 && path === "/auth/login");
     throw new ApiError(res.status, await readErrorMessage(res, useBackendMessage));
   }
 
@@ -83,7 +85,8 @@ async function redirectToLogin(): Promise<void> {
 /**
  * NestJS errors look like { statusCode, message }. Our own messages are French
  * strings; validation errors are arrays of English messages, so those get a
- * French fallback instead.
+ * French fallback instead. A body without the matching statusCode didn't come
+ * from NestJS (a proxy or Render's own error page): fallback too.
  */
 async function readErrorMessage(res: Response, useBackendMessage: boolean): Promise<string> {
   const fallback = FALLBACK_MESSAGES[res.status] ?? "Une erreur est survenue. Veuillez réessayer.";
@@ -94,7 +97,9 @@ async function readErrorMessage(res: Response, useBackendMessage: boolean): Prom
       typeof body === "object" &&
       body !== null &&
       "message" in body &&
-      typeof body.message === "string"
+      typeof body.message === "string" &&
+      "statusCode" in body &&
+      body.statusCode === res.status
     ) {
       return body.message;
     }
