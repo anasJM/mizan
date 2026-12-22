@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { BaseMessage } from '@langchain/core/messages';
+import { StringOutputParser } from '@langchain/core/output_parsers';
 import type { ChatPromptTemplate } from '@langchain/core/prompts';
 import { ChatOpenAI } from '@langchain/openai';
 import type { z } from 'zod';
@@ -31,6 +33,14 @@ const LLM_TIMEOUT_MS = 60_000;
 const LLM_MAX_RETRIES = 1;
 
 /**
+ * Chat: someone is waiting, and the Vercel rewrite gives up after 120 s. One try per model:
+ * 2 × 25 s, plus ~20 s at most for the question's embedding.
+ */
+const CHAT_TIMEOUT_MS = 25_000;
+/** Room for a long list in Arabic; stops a model that rambles. */
+const CHAT_MAX_TOKENS = 1_500;
+
+/**
  * The only place that talks to the AI models, via LangChain: the LLM (NVIDIA API catalog) and the
  * embeddings (NVIDIA or Jina, see EMBEDDING_PROVIDER).
  */
@@ -39,6 +49,8 @@ export class AiService {
   private readonly logger = new Logger(AiService.name);
   /** The main LLM, then the backup, tried in this order (see withFallback). */
   private readonly models: ChatOpenAI[];
+  /** The same two models, with the chat's shorter limits. */
+  private readonly chatModels: ChatOpenAI[];
   private readonly embeddings: RetrievalEmbeddings;
   private readonly queryEmbeddings: RetrievalEmbeddings;
   private readonly dimensions: number;
@@ -56,20 +68,26 @@ export class AiService {
       config.get('LLM_MODEL', { infer: true }),
       config.get('LLM_FALLBACK_MODEL', { infer: true }),
     ]);
-    this.models = [...modelNames].map(
-      (model) =>
-        new ChatOpenAI({
-          model,
-          apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
-          configuration: { baseURL: config.get('NVIDIA_BASE_URL', { infer: true }) },
-          temperature: 0,
-          timeout: LLM_TIMEOUT_MS,
-          maxRetries: LLM_MAX_RETRIES,
-          // Reasoning off (sent as is to NVIDIA): these models otherwise "think" for thousands of
-          // characters first, which took up to 95 s, or used up the whole answer (22 Dec 2026).
-          modelKwargs: { chat_template_kwargs: { enable_thinking: false } },
-        }),
-    );
+    const createModels = (limits: { timeout: number; maxRetries: number; maxTokens?: number }) =>
+      [...modelNames].map(
+        (model) =>
+          new ChatOpenAI({
+            model,
+            apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
+            configuration: { baseURL: config.get('NVIDIA_BASE_URL', { infer: true }) },
+            temperature: 0,
+            ...limits,
+            // Reasoning off (sent as is to NVIDIA): these models otherwise "think" for thousands of
+            // characters first, which took up to 95 s, or used up the whole answer (22 Dec 2026).
+            modelKwargs: { chat_template_kwargs: { enable_thinking: false } },
+          }),
+      );
+    this.models = createModels({ timeout: LLM_TIMEOUT_MS, maxRetries: LLM_MAX_RETRIES });
+    this.chatModels = createModels({
+      timeout: CHAT_TIMEOUT_MS,
+      maxRetries: 0,
+      maxTokens: CHAT_MAX_TOKENS,
+    });
     this.dimensions = config.get('EMBEDDING_DIMENSIONS', { infer: true });
     const provider = config.get('EMBEDDING_PROVIDER', { infer: true });
     const model = config.get('EMBEDDING_MODEL', { infer: true });
@@ -144,11 +162,26 @@ export class AiService {
     input: Record<string, string>,
     name: string,
   ): Promise<T> {
-    return this.withFallback((model) =>
+    return this.withFallback(this.models, (model) =>
       prompt
         .pipe(model.withStructuredOutput<T>(schema, { name, method: 'functionCalling' }))
         .invoke(input),
     );
+  }
+
+  /**
+   * Free text, for the chat: prompt → model → string (an LCEL chain). An empty answer counts as a
+   * failure, so the backup model gets a try. Throws AiError.
+   */
+  async generateText(
+    prompt: ChatPromptTemplate,
+    input: Record<string, string | BaseMessage[]>,
+  ): Promise<string> {
+    return this.withFallback(this.chatModels, async (model) => {
+      const text = await prompt.pipe(model).pipe(new StringOutputParser()).invoke(input);
+      if (!text.trim()) throw new AiError('INVALID_OUTPUT', 'empty answer');
+      return text;
+    });
   }
 
   /**
@@ -157,9 +190,12 @@ export class AiService {
    * `withFallbacks`, which switches silently: the log must say that the main model is failing.
    * Throws the last AiError when every model failed.
    */
-  private async withFallback<T>(call: (model: ChatOpenAI) => Promise<T>): Promise<T> {
+  private async withFallback<T>(
+    models: ChatOpenAI[],
+    call: (model: ChatOpenAI) => Promise<T>,
+  ): Promise<T> {
     let failure = new AiError('UNAVAILABLE', 'no model');
-    for (const model of this.models) {
+    for (const model of models) {
       try {
         return await call(model);
       } catch (error) {

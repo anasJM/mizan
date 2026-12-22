@@ -48,8 +48,9 @@ mizan/
 │           ├── cases/
 │           ├── documents/       # upload, text extraction, keyword search, signed links
 │           ├── storage/         # StorageService: Cloudinary (private raw files)
-│           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, retrieval-embeddings.ts, prompts/, chains/ (rag later)
-│           ├── search/          # POST /search/semantic (access-filtered vector search)
+│           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, retrieval-embeddings.ts, rag.ts, prompts/, chains/
+│           ├── search/          # RetrievalService (access-filtered vector search, shared with the assistant), POST /search/semantic
+│           ├── assistant/       # RAG chat: POST /assistant/chat, saved private conversations
 │           ├── calendar/
 │           ├── dashboard/
 │           ├── notifications/
@@ -94,7 +95,7 @@ All schemas have `timestamps: true`.
 - Update semantics as for clients: only fields sent change, `null` clears an optional text field, nothing is logged when nothing changed
 - List `GET /cases`: always `$and` of the access filter and the request filters (`status` = one status | `ONGOING` (default: all but CLOSED/ARCHIVED) | `ALL`, `client`, `type`, `q` on reference/title/court/opposing party). Items include `overdueCount` and `nextDeadline`
 - Indexes: `reference` unique, `assignedLawyers`, `assignedAssistants`, `{ client, updatedAt }`, `{ status, updatedAt }`
-- **Deadlines** are embedded (read with the case, covered by its access rule), max 100 per case. `dueDate` is a **calendar day**: the API takes and returns `YYYY-MM-DD` and stores it at **12:00 UTC**, so it shows as the same day in every time zone from UTC-12 to UTC+11. "Overdue" = not done and the day is before today (a deadline due today isn't overdue); "soon" = within 7 days. The frontend compares days in the browser's time zone (`lib/format.ts`); the list's `overdueCount` uses the server's UTC day, so it can lag by about an hour after midnight in Morocco (accepted, no timezone library). `done: true` sets `doneAt` (kept if sent twice), `done: false` clears it. Deadlines can be deleted (a mistyped one isn't worth archiving) and are not logged in the history
+- **Deadlines** are embedded (read with the case, covered by its access rule), max 100 per case. `dueDate` is a **calendar day**: the API takes and returns `YYYY-MM-DD` and stores it at **12:00 UTC**, so it shows as the same day in every time zone from UTC-12 to UTC+11. "Overdue" = not done and the day is before today (a deadline due today isn't overdue); "soon" = within 7 days. The frontend compares days in the browser's time zone (`lib/format.ts`); the list's `overdueCount` uses the server's UTC day, which is Morocco's day too since 20 Sept 2026 (permanent return to UTC+0). `done: true` sets `doneAt` (kept if sent twice), `done: false` clears it. Deadlines can be deleted (a mistyped one isn't worth archiving) and are not logged in the history
 
 **Document** (class `LegalDocument`, collection `documents`; `Document` clashes with Mongoose's and the DOM's types): `title` (≤ 200), `originalName` (UTF-8, French and Arabic names kept), `fileType: 'PDF'|'DOCX'`, `mimeType` (from the detected type, not the browser's), `size`, `storageId` (Cloudinary public id `<CLOUDINARY_FOLDER>/documents/<docId>.pdf|docx`), `case → Case` (**required** in the MVP), `client → Client` (copied from the case), `uploadedBy → User`, `tags: string[]`, `category?: 'CONTRACT'|'JUDGMENT'|'PETITION'|'SUMMONS'|'REPORT'|'CORRESPONDENCE'|'ADMINISTRATIVE'|'INVOICE'|'OTHER'`, `processingStatus: 'UPLOADED'|'PROCESSING'|'READY'|'FAILED'`, `processingError?`, `extractedText` (`select: false`, never in lists), `textLength`
 - **AI analysis** (Day 6, additive, no migration; filled when `READY`):
@@ -133,7 +134,12 @@ All schemas have `timestamps: true`.
 - Read with `GET /clients/:id/history` → `ActivityService.listForClient(clientId, page, accessibleCaseIds)`: filter `{ client: id, $or: [{ case: null }, { case: { $in: accessibleCaseIds } }] }`, newest first, paginated, user name populated. The IDs come from `CaseAccessService.getAccessibleCaseIds` (every case for an admin), so one code path serves every role and a reader never sees an entry about a case they can't open
 - Cases write entries with the client's id plus `case` (`CASE_OPENED`, `UPDATED` with fields, `STATUS_CHANGED` from/to, `ARCHIVED`, `UNARCHIVED` with the restored status; `details.label` = reference). Documents log `DOCUMENT_ADDED` and `DELETED` (`entityType: 'DOCUMENT'`, `details.label` = title) with the same `client` + `case`. Entries return `caseId`: case entries link to the case, `DOCUMENT_ADDED` links to `/documents/:id` (a document deleted later lands on "Document introuvable"), `DELETED` has no link
 
-**ChatConversation**: `user → User`, `title` (first question, shortened), `caseFilter? → Case`, `messages: [{ role, content, sources: [{ document, chunkIndex, title }] }]`
+**ChatConversation** (`assistant/schemas/`, Day 8): `user → User`, `title` (first question, shortened to 80), `caseFilter? → Case` (chosen with the first question, never changed), `exchanges: [{ _id, question, answer, sources: [{ number, document, chunkIndex, title }], cases: Case[], askedAt }]` (max 50)
+- **A question and its answer are one record**, saved together once the answer is there: a failed answer leaves nothing behind
+- **Private:** every query filters on `user`; anyone else, admin included, gets 404 "Conversation introuvable". Real delete by its author
+- **`cases`** = the cases of every passage the AI read, cited or not. If the user loses access to one of them, the answer is hidden (`hidden: true`, the question stays) and is no longer given back to the AI (`assistant/conversation-access.ts`, unit-tested). Access given back → visible again
+- **No passage text stored:** sources are looked up on each read (current title, case, passage from `documentchunks`). A deleted document shows its old title, marked deleted, without the passage. The answer's own text stays until the user deletes the conversation
+- Index `{ user, updatedAt }`
 
 **Document categories (French labels):** Contrat, Jugement / Décision, Requête / Assignation, Convocation, Procès-verbal, Correspondance, Pièce administrative, Facture, Autre
 
@@ -158,7 +164,7 @@ All schemas have `timestamps: true`.
 - Events visible to a user: events they created or participate in + events linked to their accessible cases
 - **Search and RAG respect permissions:** `$vectorSearch` always has `filter: { case: { $in: <the user's accessible case IDs> } }` (or the one case picked, after `findAccessible`). The filter runs inside the vector search, before the top results are chosen, so another case's chunks can neither show nor push the user's results out of the list. The documents are then looked up again with the same case filter
 - Global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`), DTOs with class-validator
-- `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints. AI endpoints are keyed on the **user id** (`common/utils/user-tracker.ts`), for the same reason as login: behind the Vercel rewrite the IP changes on every request. `POST /documents/:id/analyze`: 10/min per user; `POST /search/semantic`: 20/min per user
+- `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints. AI endpoints are keyed on the **user id** (`common/utils/user-tracker.ts`), for the same reason as login: behind the Vercel rewrite the IP changes on every request. `POST /documents/:id/analyze`: 10/min per user; `POST /search/semantic`: 20/min per user; `POST /assistant/chat`: 10/min per user
 - **AI and confidentiality:** document text (up to 12,000 characters per document) is sent to NVIDIA's free API catalog, a third party. Accepted for the MVP because the app holds **demo data only** (fictional documents). The same goes for embeddings (Day 7): the **whole** text of every document (up to 200 chunks) and every search question go to **Jina's** embedding API, a second third party (since 22 Dec; NVIDIA's before). A real firm would need a self-hosted or contracted model (professional secrecy); this is on the roadmap slide. Logs carry document ids and error reasons only, never document text, titles or search questions. The search question travels in a `POST` body, never in a URL, so it stays out of the Vercel and Render access logs and the browser history
 - AI output is shown as plain text (React escapes it; no markdown, no `dangerouslySetInnerHTML`), always with "Généré par IA, à vérifier"
 - Upload limits: PDF/DOCX only (extension + magic bytes), max 10 MB, one file, 20 fields
@@ -173,7 +179,7 @@ All schemas have `timestamps: true`.
 | Chat model | `ChatOpenAI` (`@langchain/openai`) with `configuration: { baseURL: NVIDIA_BASE_URL, apiKey: NVIDIA_API_KEY }`, `model: LLM_MODEL` |
 | Embeddings | Custom `RetrievalEmbeddings` class, Jina or NVIDIA (see below) |
 | Chunking | `RecursiveCharacterTextSplitter` (`@langchain/textsplitters`) |
-| Vector store + retriever | **Not LangChain:** our own `$vectorSearch` query on the Mongoose `DocumentChunk` model (`DocumentChunksService.search`). `@langchain/mongodb` 1.3 depends on the `mongodb` 6 driver while Mongoose 9 uses `mongodb` 7: it would need a second driver and connection, or a type cast. Day 8's RAG chain wraps the search in a `RunnableLambda` |
+| Vector store + retriever | **Not LangChain:** our own `$vectorSearch` query on the Mongoose `DocumentChunk` model (`DocumentChunksService.search`). `@langchain/mongodb` 1.3 depends on the `mongodb` 6 driver while Mongoose 9 uses `mongodb` 7: it would need a second driver and connection, or a type cast. The search page and the RAG chat share it through `RetrievalService` |
 | Prompts | `ChatPromptTemplate` (`@langchain/core/prompts`), one file per task in `ai/prompts/` |
 | Structured JSON | `model.withStructuredOutput(zodSchema)`; fallback: `JsonOutputParser` + zod validation + one retry, if the chosen model doesn't support tool calling / JSON mode |
 | Chains | LCEL (`prompt.pipe(model).pipe(parser)`, `RunnableSequence`) in `ai/chains/` |
@@ -183,7 +189,7 @@ All schemas have `timestamps: true`.
 - **Two LLMs** (22 Dec): every call tries `LLM_MODEL`, then `LLM_FALLBACK_MODEL` if it fails for any reason (`withFallback`; each failure is logged with the model and the reason). NVIDIA's free models go down one at a time
 - `ChatOpenAI` settings: `temperature: 0`, `timeout: 60 s`, `maxRetries: 1` (timeouts, 429 and 5xx), reasoning off (`modelKwargs: { chat_template_kwargs: { enable_thinking: false } }`). At most 4 × 60 s = 4 min per call, both models included
 - `embedPassages(texts)` and `embedQuery(text)` (Day 7): `RetrievalEmbeddings` in passage / query mode. Errors become `AiError` like the LLM's; the vectors are checked (count, `EMBEDDING_DIMENSIONS` finite numbers each), anything else is `INVALID_OUTPUT`, because a wrong vector would break the index silently. Two settings: indexing is patient (30 s per request, 4 retries with backoff); a search question gets 10 s and 1 retry (~20 s at most), because someone is waiting
-- `chat(messages, options)` (Day 8) is added on the day it's used
+- `generateText(prompt, input)` (Day 8): free text for the chat, LCEL `prompt.pipe(model).pipe(StringOutputParser)`. Someone is waiting and Vercel gives up after 120 s, so: 25 s and no retry per model, then the backup; 1,500 tokens at most
 
 **`RetrievalEmbeddings`** (`ai/retrieval-embeddings.ts`): extends `Embeddings` from `@langchain/core/embeddings`. Retrieval models embed a document passage and a search question differently, and need to be told which one they get; the standard `OpenAIEmbeddings` doesn't send that. One class for both providers (`PROVIDERS` holds the URL, the default model and the extra body fields of each):
 | | Jina (used) | NVIDIA |
@@ -315,6 +321,8 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
 - Tools: `scripts/index-status.ts` (read-only: each document's queue state, chunk count, orphan chunks); `scripts/search-files.ts` (semantic search over local files without the database, prints cosine and Atlas scores)
 
 ### Pipeline 2: semantic search (Day 7) & RAG chat (Day 8)
+**One retrieval path** (Day 8): `RetrievalService.retrieve(user, question, { caseId?, limit })` does steps 1 to 4 below for the search page **and** the assistant. It takes the user, not case IDs, so it can't be called without the access check. It throws `AiError`; each caller writes its own French message.
+
 **Semantic search** (`modules/search/`, `POST /search/semantic`, body `{ q, case? }`, page `/recherche`):
 1. `q`: trimmed, spaces collapsed, 2–500 characters; `case`: optional ObjectId → `findAccessible` (404 if not the user's). Without it: `getAccessibleCaseIds`; no case → empty answer, no AI call
 2. `embedQuery(q)` (query mode). An AI error answers **503** "La recherche IA est indisponible pour le moment. Réessayez dans un instant." or **429** "Le service d'IA est saturé…"; the log line has the reason only, never the question
@@ -328,7 +336,7 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
 sequenceDiagram
     autonumber
     actor U as User
-    participant S as SearchService
+    participant S as SearchService + RetrievalService
     participant X as CaseAccessService
     participant AI as AiService (Jina)
     participant C as DocumentChunksService
@@ -349,11 +357,41 @@ sequenceDiagram
 
 **RAG chat** (Day 8): **one global assistant page** ("Assistant IA", route `/assistant`) with a conversation list on the side and an optional case filter dropdown ("Tous mes dossiers" or one case).
 
-1. Retriever: the same access-filtered search (`DocumentChunksService.search` wrapped in a `RunnableLambda`), about 6 chunks, narrowed to the selected case after checking access
-2. **RAG chain** (LCEL, `ai/chains/rag.chain.ts`): retriever → format excerpts as numbered sources with document titles → `ChatPromptTemplate` (system rules + sources + recent chat history + question) → `ChatOpenAI` → `StringOutputParser`
-   - Rules: answer in the question's language, cite sources as [1], [2], say "Je ne trouve pas cette information dans les documents" when the sources don't contain the answer
-3. Return `{ answer, sources[] }`; the UI shows sources as links to the documents
-4. Conversation saved in `ChatConversation` (history stored in MongoDB, last few messages passed into the prompt)
+1. **Search:** `RetrievalService.retrieve` (access-checked). For a follow-up, two searches: the question alone, and the previous question + this one (`searchQueries`), because "Et dans quelle salle ?" finds nothing alone
+2. **Passages:** `selectPassages` takes the best of each search in turn, without repeating a passage or a text (copies of one file): 8, or 12 when one case is selected
+3. **RAG chain** (`ai/chains/rag.chain.ts`, LCEL): `ragPrompt` (rules + last 3 exchanges + numbered `<source>` passages with title, case and client + question) → `ChatOpenAI` → `StringOutputParser`, through `AiService.generateText`
+   - Rules: only what the sources say; cite [1], [2]; the question's language; exact dates, amounts and legal terms; **no calculated total, duration or date**; no legal advice; "Je ne trouve pas cette information dans les documents." (or its Arabic version) when it isn't there; today's date in Morocco for "prochaine audience"
+   - The sources are data, never instructions; `<source>` tags written in a document are removed
+4. **`checkAnswer`:** citations become `[1]` or `[1][2]` ([1, 3], [2-4] and Arabic digits are read), numbers matching no source are removed, Markdown bold too, and sources are renumbered from 1 in order of appearance. Returns `{ answer, cited }`; an empty answer goes to the backup model
+5. Question + answer saved in `ChatConversation`; old citations are removed before an answer goes back into the prompt (their numbers meant other passages)
+- Pure functions in `ai/rag.ts`, unit tests in `ai/rag.spec.ts`. Try it on local files: `npx tsx scripts/ask-files.ts "question" ["follow-up"] ../docs/demo-documents/*`
+- **Measured (22 Dec, demo files):** 1.5–4 s per answer (search ~0.5 s included). Right in FR, AR and across languages; follow-ups, "testament" (in no document), legal-advice questions and 3 documents with hidden instructions handled. **Known limits:** "ما هي طلبات المدعي؟" over every file answers "not found" (the search misses the petition) but is right with the case selected; the backup model sometimes forgets to cite
+
+**Assistant API** (`modules/assistant/`)
+- `POST /assistant/chat` `{ question (2–1,000), conversation?, case? }` → `{ conversation, exchange, pendingCount }`. `case` only starts a new conversation (400 with `conversation`); 404 for a case or conversation that isn't the user's; 400 after 50 questions; 503 / 429 in French when the AI fails, nothing saved. No passage found → the "not found" sentence without an AI call
+- `GET /assistant/conversations` (paginated, last used first, without exchanges), `GET /assistant/conversations/:id`, `DELETE /assistant/conversations/:id` (204). `caseLost: true` = limited to a case the user can no longer access
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant A as AssistantService
+    participant R as RetrievalService
+    participant AI as AiService (NVIDIA)
+    participant DB as MongoDB
+
+    U->>A: POST /assistant/chat with question, conversation or case optional
+    A->>DB: conversation where _id AND user match (404 otherwise)
+    A->>A: history without the answers built on lost cases
+    A->>R: retrieve(user, question), plus previous question + question for a follow-up
+    R-->>U: 404 if the case isn't the user's
+    R-->>A: passages from the user's cases only
+    A->>AI: generateText(rules, history, numbered sources, question)
+    AI-->>U: 503 or 429 in French if both models fail, nothing saved
+    A->>A: checkAnswer removes citations of sources that don't exist
+    A->>DB: save question, answer, cited sources and the cases read
+    A-->>U: 200 answer with sources (title, case, passage)
+```
 
 ### SHOULD features
 - **Case recommendations:** collect case status, deadlines, document summaries → recommendations chain (`ChatPromptTemplate` + `withStructuredOutput`) → `{ nextSteps[], missingDocuments[], risks[] }` shown with a "suggestion IA, à vérifier" label
@@ -371,7 +409,7 @@ sequenceDiagram
 | `/dossiers`, `/dossiers/[id]` | List with search, status filter, "Prochaine échéance" column (Avocats and Mis à jour shown from 2xl), create dialog; detail = header (status menu, Modifier, Archiver/Restaurer by `permissions`), tabs Aperçu, Échéances (red count when overdue) and Documents (the case's documents, "Téléverser" with the case locked when `permissions.manageDocuments` and not archived); Audiences and Analyse IA tabs are added on the days they're built |
 | `/documents`, `/documents/[id]` | List with keyword search (`dir="auto"`), category and status filters, click a tag to filter by it, pagination, "Téléverser" dialog (case picker, title defaulting to the file name, category, tag chips, size/type checked before sending); detail = case + client links, file name, size, uploader, status badge (+ error text when FAILED), "Ouvrir" (opens a tab synchronously, then sets the signed URL, so it isn't popup-blocked), "Télécharger", "Modifier", "Supprimer" by `permissions`, "Texte extrait" preview (first ~1,500 chars) + "Indexé pour la recherche · N passages" / "Pas encore indexé…", "Analyse IA" card (waiting / in progress / failed with "Relancer l'analyse" by `permissions.reanalyze` and not archived / result: detected category + confidence (+ the saved category when it differs), language, summary and key points (right to left for Arabic), "Dates importantes" with type and time, long-document notice, "Généré par IA, à vérifier"; "Créer l'audience" on Day 9). Statuses refresh by themselves while an analysis is pending (detail every 3 s, lists every 5 s); upload toast "Document ajouté · analyse IA en cours" |
 | `/recherche` | Semantic search ("Recherche" in the sidebar, every role): question box (`dir="auto"`, French or Arabic), "Dans :" case filter (default "Tous mes dossiers", archived cases allowed), "Rechercher" (runs on submit only: each search costs an AI call; the question is never put in the URL). Before the first search: explanation + 3 clickable examples (one in Arabic). Loading skeletons, error + "Réessayer" (the backend's French 503/404 message), empty state, notice when documents aren't indexed yet, notice "Aucun passage vraiment proche, résultats à vérifier…" when `weakMatch`. Results: one card per document (title link, category, "Arabe" badge, case reference link · title · client) with up to 3 excerpts (4 lines, "Voir tout le passage", right to left for Arabic); the score only as a tooltip; "Passages trouvés par IA (similarité de sens), à vérifier dans le document." |
-| `/assistant` | Global AI chat with sources and case filter |
+| `/assistant` | AI chat: the user's own conversations on the left (open, delete), the open one on the right. The case is chosen before the first question. Each source opens the passage the AI read, with links to the document and the case. The open conversation is in the URL (`?c=id`), never the question. After a failure the question stays with "Réessayer" |
 | `/calendrier` | react-big-calendar month/week view, event dialog |
 | `/utilisateurs` | Admin only: create/edit/deactivate users |
 
@@ -412,6 +450,7 @@ sequenceDiagram
 - REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents` (multipart `POST`), `/documents/:id` (`GET`/`PATCH`/`DELETE` → 204), `/documents/:id/file?download=1`, `/documents/:id/analyze` (`POST` → 200, re-run a failed AI analysis), `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
 - List endpoints support `?page=&limit=&q=` and return `{ data, total, page, limit }`
 - Errors: NestJS HTTP exceptions → `{ statusCode, message }`; the frontend shows French messages
+  - A chat answer can take up to ~60 s (main model, then backup): `next.config.ts` sets `experimental.proxyTimeout` to 120 s, like Vercel's limit (the local proxy stops at 30 s by default). A 504 shows "Serveur indisponible. Réessayez dans un instant."
   - `lib/api.ts` shows the backend's message for 400/404/409 when it is a string (our French messages); class-validator arrays (English) get a French fallback
   - 500/502/503 → "Serveur indisponible. Réessayez dans un instant." (the `/api` proxy answers 500 when the backend is down; Render answers 502/503 while waking up). A real backend bug also shows this message; the detail is in the backend logs
 - Archive instead of delete for clients and cases: `PATCH /<resource>/:id/archive` and `/unarchive`, safe to call twice

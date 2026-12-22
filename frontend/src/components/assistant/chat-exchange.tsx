@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import { EyeOff, FileText, Sparkles } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { ChatSource, Exchange } from "@/lib/types";
+
+/** The start of the backend's "not found" sentences (backend/src/modules/ai/rag.ts, notFoundAnswer). */
+const NOT_FOUND = ["Je ne trouve pas cette information", "لا أجد هذه المعلومة"];
+
+/** A question and its answer. The answer is plain text: React escapes it, only [1] becomes a button. */
+export function ChatExchange({ exchange }: { exchange: Exchange }) {
+  return (
+    <article className="flex flex-col gap-3">
+      <QuestionBubble text={exchange.question} />
+      {exchange.answer === null ? (
+        <p className="flex items-start gap-2 rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
+          <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          Réponse masquée : elle utilise un dossier auquel vous n&apos;avez plus accès.
+        </p>
+      ) : (
+        <Answer answer={exchange.answer} sources={exchange.sources} />
+      )}
+    </article>
+  );
+}
+
+export function QuestionBubble({ text }: { text: string }) {
+  return (
+    <p
+      dir="auto"
+      className="ml-auto max-w-[85%] rounded-lg bg-secondary px-4 py-2.5 text-sm break-words whitespace-pre-line"
+    >
+      {text}
+    </p>
+  );
+}
+
+function Answer({ answer, sources }: { answer: string; sources: ChatSource[] }) {
+  const notFound = NOT_FOUND.some((sentence) => answer.startsWith(sentence));
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-primary/20 bg-accent/40 px-4 py-3">
+      <p dir="auto" className="text-sm leading-relaxed break-words whitespace-pre-line">
+        {answer.split(/(\[\d{1,2}\])/).map((part, index) => {
+          const source = sources.find((item) => part === `[${item.number}]`);
+          return source ? <SourceButton key={index} source={source} variant="inline" /> : part;
+        })}
+      </p>
+
+      {sources.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sources">
+          {sources.map((source) => (
+            <SourceButton key={source.number} source={source} variant="chip" />
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {notFound
+            ? "Précisez la question, ou commencez une nouvelle conversation limitée au bon dossier."
+            : "L'IA n'a cité aucune source : vérifiez cette réponse dans les documents."}
+        </p>
+      )}
+
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+        Généré par IA, à vérifier
+      </p>
+    </div>
+  );
+}
+
+/** [1] in the text, or the source's name under it: both open the passage the AI read. */
+function SourceButton({ source, variant }: { source: ChatSource; variant: "inline" | "chip" }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        {variant === "inline" ? (
+          <button
+            type="button"
+            dir="ltr"
+            aria-label={`Source ${source.number} : ${source.title}`}
+            className="mx-0.5 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded bg-primary/10 px-1 align-baseline text-xs font-medium text-primary hover:bg-primary/20"
+          >
+            {source.number}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="inline-flex max-w-full items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs hover:bg-muted"
+          >
+            <span className="font-medium text-primary">{source.number}</span>
+            <span className="truncate" dir="auto">
+              {source.title}
+            </span>
+            {source.case && <span className="shrink-0 text-muted-foreground">· {source.case.reference}</span>}
+          </button>
+        )}
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={16} className="w-96 max-w-[90vw] gap-2 p-3">
+        {source.deleted ? (
+          <>
+            <p className="font-medium" dir="auto">
+              {source.title}
+            </p>
+            <p className="text-muted-foreground">Ce document a été supprimé.</p>
+          </>
+        ) : (
+          <>
+            <Link
+              href={`/documents/${source.documentId}`}
+              className="flex items-start gap-1.5 font-medium hover:underline"
+            >
+              <FileText className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span dir="auto">{source.title}</span>
+            </Link>
+            {source.case && (
+              <Link href={`/dossiers/${source.case.id}`} className="text-xs text-muted-foreground hover:underline">
+                Dossier {source.case.reference}
+              </Link>
+            )}
+            {source.excerpt ? (
+              <p
+                dir="auto"
+                className="max-h-60 overflow-y-auto rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-line"
+              >
+                {source.excerpt}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Passage indisponible : ouvrez le document.</p>
+            )}
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}

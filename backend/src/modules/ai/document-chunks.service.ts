@@ -125,6 +125,24 @@ export class DocumentChunksService implements OnApplicationBootstrap {
     await this.chunkModel.deleteMany({ document: documentId, chunkIndex: { $gte: chunks.length } });
   }
 
+  /**
+   * The text of given passages, by "documentId#chunkIndex" (the sources of the assistant's old
+   * answers). No access check here: the caller must have checked the documents.
+   */
+  async findTexts(
+    passages: { document: Types.ObjectId; chunkIndex: number }[],
+  ): Promise<Map<string, string>> {
+    if (passages.length === 0) return new Map();
+    const found = await this.chunkModel
+      .find({
+        document: { $in: passages.map((passage) => passage.document) },
+        chunkIndex: { $in: passages.map((passage) => passage.chunkIndex) },
+      })
+      .select('document chunkIndex text')
+      .lean();
+    return new Map(found.map((chunk) => [`${chunk.document.toString()}#${chunk.chunkIndex}`, chunk.text]));
+  }
+
   /** The documents that have chunks (some may not exist any more). */
   documentIds(): Promise<Types.ObjectId[]> {
     return this.chunkModel.distinct('document');
