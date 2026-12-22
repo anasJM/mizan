@@ -7,7 +7,8 @@
 | Backend | NestJS + TypeScript (REST API) |
 | Database | MongoDB Atlas free cluster + Mongoose (`@nestjs/mongoose`) |
 | Vector store | MongoDB Atlas Vector Search (same cluster, `documentchunks` collection, queried with `$vectorSearch` through Mongoose) |
-| LLM + embeddings | NVIDIA API catalog (build.nvidia.com), OpenAI-compatible |
+| LLM | NVIDIA API catalog (build.nvidia.com), OpenAI-compatible |
+| Embeddings | Jina AI (`jina-embeddings-v3`, free key); NVIDIA is one env variable away (`EMBEDDING_PROVIDER`) |
 | AI framework | LangChain.js (`@langchain/core`, `@langchain/openai`, `@langchain/textsplitters`) |
 | File storage | Cloudinary (uploaded PDFs/DOCX stored as `raw` resources) |
 | Hosting | Vercel (frontend), Render free web service (backend), MongoDB Atlas (DB) |
@@ -22,7 +23,8 @@ Browser (Next.js on Vercel)
    ▼
 NestJS API (Render)
    ├── Auth / Users / Clients / Cases / Documents / Calendar / Notifications / Activity
-   ├── AI module (LangChain.js) ──► NVIDIA API (chat completions + embeddings)
+   ├── AI module (LangChain.js) ──► NVIDIA API (chat completions)
+   │                            └─► Jina API (embeddings)
    ├── Cloudinary (file storage)
    └── MongoDB Atlas (data + vector search index)
 ```
@@ -46,7 +48,7 @@ mizan/
 │           ├── cases/
 │           ├── documents/       # upload, text extraction, keyword search, signed links
 │           ├── storage/         # StorageService: Cloudinary (private raw files)
-│           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, nvidia-embeddings.ts, prompts/, chains/ (rag later)
+│           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, retrieval-embeddings.ts, prompts/, chains/ (rag later)
 │           ├── search/          # POST /search/semantic (access-filtered vector search)
 │           ├── calendar/
 │           ├── dashboard/
@@ -103,7 +105,7 @@ All schemas have `timestamps: true`.
   - `extractedDates: [{ date: 'YYYY-MM-DD', time?: 'HH:mm', label, suggestedEventType: 'HEARING'|'MEETING'|'DEADLINE'|'REMINDER' }]` (calendar days as text, no time zone)
   - `analysisTruncated`, `analyzedAt`
 - **Worker bookkeeping:** `processingStartedAt`, `processingRunId`, `processingAttempts` (see "Pipeline 1")
-- **Search index** (Day 7, separate fields from the analysis, so the two never overwrite each other): `indexedAt` (set when every chunk is stored: the document is searchable), `chunkCount`, `indexTruncated`, and the indexing queue's `indexRunId`, `indexStartedAt`, `indexRetryAt`, `indexAttempts` (see "Pipeline 2: indexing")
+- **Search index** (Day 7, separate fields from the analysis, so the two never overwrite each other): `indexedAt` (set when every chunk is stored), `indexModel` (the model that made the vectors: the document is searchable only when it is the current one), `chunkCount`, `indexTruncated`, and the indexing queue's `indexRunId`, `indexStartedAt`, `indexRetryAt`, `indexAttempts` (see "Pipeline 2: indexing")
 - **No `storageUrl`:** files are private on Cloudinary (`resource_type: 'raw'`, `type: 'private'`), so a stored URL would never open. `GET /documents/:id/file` checks access, then returns a link signed with `private_download_url` that expires after 5 minutes (`?download=1` makes it an attachment). A plain Cloudinary URL answers 401. Downloads are named `file.pdf` / `file.docx` (Cloudinary's signed links can't set the name; accepted)
 - **Text extracted at upload** (`documents/text-extraction.ts`): `pdf-parse` v2 for PDF, `mammoth` for DOCX, whitespace collapsed, capped at 500k chars. A file that can't be read (corrupt, password-protected, a zip renamed `.docx`) → 400, nothing stored. A readable file with no text (a scan) → stored as `FAILED` "Aucun texte lisible (PDF scanné ?) : l'OCR n'est pas pris en charge". Otherwise `UPLOADED`, ready for the Day 6 pipeline
 - **Known limitation (decided 20 Dec):** Arabic PDFs made by a browser or Word extract as reversed presentation forms (NFKC + reversing each line only partly fixes it), so their AI analysis is poor. No heuristic: Arabic DOCX extracts cleanly, the Arabic demo files are DOCX, and README/slides say "PDF arabe : utilisez DOCX (OCR sur la roadmap)"
@@ -111,7 +113,7 @@ All schemas have `timestamps: true`.
 - **Tags:** trimmed, spaces collapsed, lowercased (`fr`), deduplicated (`dto/tags.ts`); max 10 × 40 chars. The tag filter is an exact match
 - **No text index.** Keyword search `?q=` (≤ 100 chars, ≤ 5 words) is a case-insensitive regex: every word must appear in `title`, `tags` or `extractedText`, as a substring, through `looseWordPattern` (`common/utils/mongo.ts`): `echeance` finds "Échéance", `اكتوبر` finds "أكتوبر" (alef/hamza, ya/alef maqsura, ha/ta marbuta folded). `$text` only matches whole words, so `جلسة` would never find `الجلسة` (Arabic attaches the article). Scanning `extractedText` is fine at firm scale; Atlas Search is the path if it grows. If a text index is ever added, set `language_override` to a field other than `language` (MongoDB would read `ar` as a text-search language and reject it)
 - List `GET /documents`: `$and` of `{ case: { $in: getAccessibleCaseIds(user) } }` and the filters (`case`, `category`, `status`, `tag`, `q`), newest first; items carry case reference/title/status, client name and uploader
-- Indexes: `{ case, createdAt }`, `{ createdAt }`, `{ tags }`, `{ processingStatus, createdAt }` (the AI worker), `{ indexedAt, createdAt }` (the indexing queue)
+- Indexes: `{ case, createdAt }`, `{ createdAt }`, `{ tags }`, `{ processingStatus, createdAt }` (the AI worker), `{ indexModel, createdAt }` (the indexing queue)
 - `category` is chosen by the user or left empty ("À déterminer (par l'IA)"); the AI fills it only when it is still empty when the analysis ends, so the user's choice always wins. Editing (`PATCH`: title, category with `null` to clear, tags) is not logged in the history. Archived case = its documents are read-only (upload/edit/delete → 400) but can still be opened and downloaded
 - **Delete** is a real delete (unlike clients and cases): the record first, then the Cloudinary file (best effort, logged on failure: a leftover file is only wasted space, a record without its file is a broken page), then its search chunks (best effort, logged: a leftover chunk never shows, see below), then a `DELETED` entry in the client history
 
@@ -157,7 +159,7 @@ All schemas have `timestamps: true`.
 - **Search and RAG respect permissions:** `$vectorSearch` always has `filter: { case: { $in: <the user's accessible case IDs> } }` (or the one case picked, after `findAccessible`). The filter runs inside the vector search, before the top results are chosen, so another case's chunks can neither show nor push the user's results out of the list. The documents are then looked up again with the same case filter
 - Global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`), DTOs with class-validator
 - `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints. AI endpoints are keyed on the **user id** (`common/utils/user-tracker.ts`), for the same reason as login: behind the Vercel rewrite the IP changes on every request. `POST /documents/:id/analyze`: 10/min per user; `POST /search/semantic`: 20/min per user
-- **AI and confidentiality:** document text (up to 12,000 characters per document) is sent to NVIDIA's free API catalog, a third party. Accepted for the MVP because the app holds **demo data only** (fictional documents). The same goes for embeddings (Day 7): the **whole** text of every document (up to 200 chunks) and every search question go to NVIDIA's embedding API. A real firm would need a self-hosted or contracted model (professional secrecy); this is on the roadmap slide. Logs carry document ids and error reasons only, never document text, titles or search questions. The search question travels in a `POST` body, never in a URL, so it stays out of the Vercel and Render access logs and the browser history
+- **AI and confidentiality:** document text (up to 12,000 characters per document) is sent to NVIDIA's free API catalog, a third party. Accepted for the MVP because the app holds **demo data only** (fictional documents). The same goes for embeddings (Day 7): the **whole** text of every document (up to 200 chunks) and every search question go to **Jina's** embedding API, a second third party (since 22 Dec; NVIDIA's before). A real firm would need a self-hosted or contracted model (professional secrecy); this is on the roadmap slide. Logs carry document ids and error reasons only, never document text, titles or search questions. The search question travels in a `POST` body, never in a URL, so it stays out of the Vercel and Render access logs and the browser history
 - AI output is shown as plain text (React escapes it; no markdown, no `dangerouslySetInnerHTML`), always with "Généré par IA, à vérifier"
 - Upload limits: PDF/DOCX only (extension + magic bytes), max 10 MB, one file, 20 fields
 - Uploaded files are private on Cloudinary; only 5-minute signed links leave the backend, after the access check
@@ -169,7 +171,7 @@ All schemas have `timestamps: true`.
 | Need | LangChain piece |
 |---|---|
 | Chat model | `ChatOpenAI` (`@langchain/openai`) with `configuration: { baseURL: NVIDIA_BASE_URL, apiKey: NVIDIA_API_KEY }`, `model: LLM_MODEL` |
-| Embeddings | Custom `NvidiaEmbeddings` class (see below) |
+| Embeddings | Custom `RetrievalEmbeddings` class, Jina or NVIDIA (see below) |
 | Chunking | `RecursiveCharacterTextSplitter` (`@langchain/textsplitters`) |
 | Vector store + retriever | **Not LangChain:** our own `$vectorSearch` query on the Mongoose `DocumentChunk` model (`DocumentChunksService.search`). `@langchain/mongodb` 1.3 depends on the `mongodb` 6 driver while Mongoose 9 uses `mongodb` 7: it would need a second driver and connection, or a type cast. Day 8's RAG chain wraps the search in a `RunnableLambda` |
 | Prompts | `ChatPromptTemplate` (`@langchain/core/prompts`), one file per task in `ai/prompts/` |
@@ -179,33 +181,38 @@ All schemas have `timestamps: true`.
 `AiService` (`ai/ai.service.ts`) exposes:
 - `generateJson<T>(prompt, zodSchema, input, name)` (Day 6): LCEL `prompt.pipe(model.withStructuredOutput(schema, { method: 'functionCalling' }))`, validated with zod. Errors become an `AiError` with a reason: `RATE_LIMIT` (429), `TIMEOUT`, `INVALID_OUTPUT` (no valid tool call), `UNAVAILABLE` (anything else, with the HTTP status, e.g. `UNAVAILABLE (401)` for a wrong key). The message never contains the prompt or the output
 - `ChatOpenAI` settings: `temperature: 0`, `timeout: 150 s`, `maxRetries: 1` (timeouts, 429 and 5xx), so one document takes at most ~5 min
-- `embedPassages(texts)` and `embedQuery(text)` (Day 7): `NvidiaEmbeddings` in passage / query mode. Errors become `AiError` like the LLM's; the vectors are checked (count, `EMBEDDING_DIMENSIONS` finite numbers each), anything else is `INVALID_OUTPUT`, because a wrong vector would break the index silently. Two settings: indexing is patient (30 s per request, 4 retries with backoff); a search question gets 10 s and 1 retry (~20 s at most), because someone is waiting
+- `embedPassages(texts)` and `embedQuery(text)` (Day 7): `RetrievalEmbeddings` in passage / query mode. Errors become `AiError` like the LLM's; the vectors are checked (count, `EMBEDDING_DIMENSIONS` finite numbers each), anything else is `INVALID_OUTPUT`, because a wrong vector would break the index silently. Two settings: indexing is patient (30 s per request, 4 retries with backoff); a search question gets 10 s and 1 retry (~20 s at most), because someone is waiting
 - `chat(messages, options)` (Day 8) is added on the day it's used
 
-**`NvidiaEmbeddings`** (`ai/nvidia-embeddings.ts`, ~20 lines): extends `Embeddings` from `@langchain/core/embeddings`. NVIDIA retrieval models need `input_type`, which the standard `OpenAIEmbeddings` may not send, so:
-- `embedDocuments(texts)` → calls NVIDIA `/embeddings` with `input_type: 'passage'` (indexing)
-- `embedQuery(text)` → calls it with `input_type: 'query'` (searching)
-- Sends texts in batches of 32 and handles 429 errors (LangChain's `AsyncCaller`: 429, 5xx and timeouts are retried, other 4xx are not); each request has a timeout (`AbortSignal.timeout`), so a hung call can't block the worker
+**`RetrievalEmbeddings`** (`ai/retrieval-embeddings.ts`): extends `Embeddings` from `@langchain/core/embeddings`. Retrieval models embed a document passage and a search question differently, and need to be told which one they get; the standard `OpenAIEmbeddings` doesn't send that. One class for both providers (`PROVIDERS` holds the URL, the default model and the extra body fields of each):
+| | Jina (used) | NVIDIA |
+|---|---|---|
+| `embedDocuments` (indexing) | `task: 'retrieval.passage'` | `input_type: 'passage'` |
+| `embedQuery` (searching) | `task: 'retrieval.query'` | `input_type: 'query'` |
+
+- Batches of 32 texts; 429, 5xx and timeouts are retried by LangChain's `AsyncCaller`, other 4xx are not; each request has a timeout (`AbortSignal.timeout`), so a hung call can't block the worker
+- **Switching provider or model:** `AiService.embeddingId` (e.g. `jina-embeddings-v3@1024`) is stored on every indexed document (`indexModel`). Vectors of two models can't be compared, so documents with another value are hidden from the search and indexed again by the worker. Only env vars change; the vector index stays, as long as the dimensions do
 
 **Docs:** LangChain.js changes quickly and many tutorials are outdated. Follow the current official LangChain.js docs for import paths.
 
-**Config (env):** `NVIDIA_API_KEY` (required from Day 6), `NVIDIA_BASE_URL` (default `https://integrate.api.nvidia.com/v1`), `LLM_MODEL` (default `qwen/qwen4-35b-a3b`), `EMBEDDING_MODEL` (default `nvidia/nemotron-3.5-embed-1b`), `EMBEDDING_DIMENSIONS` (default `1024`, 256–4096; must match the vector index). Defaults like `LLM_MODEL`, so Render needed no new variable on Day 7
+**Config (env):** `NVIDIA_API_KEY` (required from Day 6), `NVIDIA_BASE_URL` (default `https://integrate.api.nvidia.com/v1`), `LLM_MODEL` (default `qwen/qwen4-35b-a3b`), `EMBEDDING_PROVIDER` (`nvidia` by default, `jina` in use), `JINA_API_KEY` (required with `jina`), `EMBEDDING_MODEL` (default: the provider's, `jina-embeddings-v3` or `nvidia/nemotron-3.5-embed-1b`), `EMBEDDING_DIMENSIONS` (default `1024`, 256–4096; must match the vector index). The backend refuses to start when the Jina key is missing or the model isn't the provider's
 - Free endpoints have usage limits: never re-process a document that is already `READY`, keep test runs small, and handle 429 errors with a clear message.
 
-**Chosen models (Day 1 spike, 17 Dec 2026, `backend/scripts/ai-spike.ts`):**
+**Chosen models (Day 1 spike, 17 Dec 2026, `backend/scripts/ai-spike.ts`; embeddings changed on 22 Dec):**
 | Env var | Value | Why |
 |---|---|---|
 | `LLM_MODEL` | `qwen/qwen4-35b-a3b` | Correct language, category and dates on FR + AR convocations; structured output ~4 s per document |
-| `EMBEDDING_MODEL` | `nvidia/nemotron-3.5-embed-1b` | 4/4 correct retrievals on FR/AR samples, incl. cross-language (FR question → AR passage); < 1 s per batch |
-| `EMBEDDING_DIMENSIONS` | `1024` | The model supports a `dimensions` parameter; 1024 scored the same as its default 2048 at half the storage (Atlas free tier = 500 MB) |
+| `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` | `jina` / `jina-embeddings-v3` | Works across FR and AR both ways, 1024 dimensions like the index, ~1 s per short document, 10 million free tokens. Replaced `nvidia/nemotron-3.5-embed-1b` (4/4 retrievals in the spike), down since 21 Dec |
+| `EMBEDDING_DIMENSIONS` | `1024` | Both providers support a `dimensions` parameter; in the spike 1024 scored the same as NVIDIA's default 2048 at half the storage (Atlas free tier = 500 MB) |
 
 - **Structured output:** `withStructuredOutput(zodSchema, { method: 'functionCalling' })` works with the chosen LLM. The `JsonOutputParser` fallback also works but isn't needed.
 - **Backup LLM:** `nvidia/nemotron-3.5-lightning-30b-a3b`. It was equally accurate, with faster French chat (~6 s vs ~11 s) and slightly cleaner Arabic chat, but structured output took ~10 s per document. Switch if Qwen's RAG answers in Arabic are weak.
-- `NvidiaEmbeddings` sends `dimensions` to the API, so the vector index must use the same value. Changing it means re-embedding every document.
+- `RetrievalEmbeddings` sends `dimensions` to the API, so the vector index must use the same value. Changing it means recreating the index; the worker then re-embeds every document.
 - **Latency (20 Dec, Day 6):** the free endpoint was much slower than in the spike: 15–165 s per short demo document (~5–8 tokens/s, queueing). Qwen reasons before answering (about half of the output tokens); turning reasoning off (`chat_template_kwargs: { enable_thinking: false }`) didn't make a single test call faster, and the backup model was no faster that day (one timeout). If it stays slow, test reasoning off on the 8 demo files before switching it on.
 - **Prompt check (20 Dec):** with the Day 6 prompt, Qwen classified all 8 demo documents correctly (confidence 0.93–0.97) and found both hearings with their times. Before the rule "reprends les termes juridiques exacts", it turned "الجلسة العلنية" into a wrong word; after it, the Arabic summary was correct.
 - Not available to this API key (404): `google/gemma-3-12b-it`, `nvidia/llama-3.2-nv-embedqa-1b-v1`, `nvidia/nv-embedqa-mistral-7b-v2`. `nvidia/nemotron-3.5-embed-8b` worked but was no better, ~9× slower, and has 4096 dims.
-- **Embedding outage (21 Dec, Day 7):** from ~17:20, `nemotron-3.5-embed-1b` and `-8b` answered `400 "DEGRADED function cannot be invoked"` or hung for 60 s; the 5 other embedding models listed (`embed-qa-4`, `llama-3.2-nemoretriever-1b-vlm-embed-v1`, `llama-3.2-nv-embedqa-1b-v1`, `nv-embedqa-mistral-7b-v2`, `snowflake/arctic-embed-l`) answer 404 for this key, so **there is no NVIDIA fallback for embeddings**. Fallback rule: if it is still down at the start of Day 8, switch embeddings to another provider while nothing is embedded yet (new key, embeddings class, FR/AR cross-language check with `scripts/search-files.ts`, vector index recreated if the dimensions change, confidentiality note updated)
+- **Embedding outage (21 Dec, Day 7):** from ~17:20, `nemotron-3.5-embed-1b` and `-8b` answered `400 "DEGRADED function cannot be invoked"` or hung for 60 s; the 5 other embedding models listed (`embed-qa-4`, `llama-3.2-nemoretriever-1b-vlm-embed-v1`, `llama-3.2-nv-embedqa-1b-v1`, `nv-embedqa-mistral-7b-v2`, `snowflake/arctic-embed-l`) answer 404 for this key, so **there is no NVIDIA fallback for embeddings**. Still down on 22 Dec, so embeddings moved to **Jina** (the LLM stays on NVIDIA)
+- **Jina, measured on 22 Dec** (Atlas scale, 0.5 = unrelated): hearing question in French → French convocation 0.742, Arabic one 0.736; rent → lease 0.740; "licenciement abusif" → Arabic petition 0.723. **Weak on some Arabic wordings:** "ما هي طلبات المدعي؟" ranks the convocations first and the Arabic petition (which never says "المدعي") last; "الفصل التعسفي" ranks the petition 3rd (0.548), while "الطرد التعسفي" finds it first (0.655). To retest with the RAG chat (Day 8)
 
 **Prompts** live in `modules/ai/prompts/*.ts` as `ChatPromptTemplate`s (one file per task), written in French. Chat answers use the language of the question; document analyses use the language of the document. No literal braces in templates (`{x}` is a variable).
 
@@ -285,13 +292,13 @@ sequenceDiagram
 
 ### Pipeline 2: indexing (Day 7)
 A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the analysis. **Analysis first:** the worker drains `UPLOADED` documents, then indexes one document, then looks for new uploads again.
-- **Waiting for the index:** a document with text (`textLength > 0`) whose analysis is over (`READY`, or `FAILED`: still searchable when the LLM is down) and `indexedAt` empty. Documents from before Day 7 match too, so they were indexed on the first start (no backfill script)
+- **Waiting for the index:** a document with text (`textLength > 0`) whose analysis is over (`READY`, or `FAILED`: still searchable when the LLM is down) and `indexModel` different from the current model, or missing. Documents from before Day 7 match too, so they were indexed on the first start (no backfill script), and so does every document after a switch of model
 - **Claim:** `findOneAndUpdate` sets `indexRunId` + `indexStartedAt`, `$inc indexAttempts`; skipped while `indexRetryAt` is in the future, while a claim is younger than 10 minutes, or after 3 counted attempts
 - **Run** (`ai/document-chunks.ts`, `DocumentChunksService`):
   1. `splitIntoChunks`: `RecursiveCharacterTextSplitter`, 1,000 characters, 150 overlap; separators: paragraphs, lines, French and Arabic sentence ends (`. ? ! ؟ ; ؛ , ،`), words. The splitter puts a sentence's full stop at the start of the next piece, so leading punctuation is stripped (cleaner excerpts); pieces with no letter or digit are dropped; at most 200 chunks (`MAX_CHUNKS`). Unit tests: `ai/document-chunks.spec.ts`
   2. `embedPassages` in batches of 32
   3. upsert every chunk on `(document, chunkIndex)`, then delete chunks past the new count
-  4. `indexedAt`, `chunkCount`, `indexTruncated`, conditional on the run id
+  4. `indexedAt`, `indexModel`, `chunkCount`, `indexTruncated`, and `indexAttempts` back to 0, conditional on the run id
   5. nothing matched: if the document was deleted meanwhile, its chunks are removed (`DocumentsService.remove` may have deleted them before they were written)
 - **Failures** (decided after a real NVIDIA outage on 21 Dec, where the embedding API answered **400 "DEGRADED function cannot be invoked"** for hours, which LangChain doesn't retry):
   - an AI service error (`UNAVAILABLE`, `RATE_LIMIT`, `TIMEOUT`): `indexRetryAt` = now + 10 min and the attempt is **not** counted, so an outage never marks documents as failed for good
@@ -299,6 +306,7 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
   - after any failure, indexing pauses until the next 60-s tick: an outage costs about one call a minute, not one per document
 - **Shutdown:** `beforeApplicationShutdown` drops the current indexing claim (attempt not counted), like the analysis
 - **Delete:** `DELETE /documents/:id` removes the chunks after the file
+- **Leftover chunks:** at startup the worker removes the chunks of documents that no longer exist (the process died while writing the chunks of a document deleted at that moment). They never show in a search, but a deleted document's text must not stay in the database
 - `GET /documents/:id` returns `searchIndex: { indexedAt, chunkCount, truncated } | null`; the document page says "Indexé pour la recherche · N passages" or "Pas encore indexé…"
 - Tools: `scripts/index-status.ts` (read-only: each document's queue state, chunk count, orphan chunks); `scripts/search-files.ts` (semantic search over local files without the database, prints cosine and Atlas scores)
 
@@ -306,11 +314,11 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
 **Semantic search** (`modules/search/`, `POST /search/semantic`, body `{ q, case? }`, page `/recherche`):
 1. `q`: trimmed, spaces collapsed, 2–500 characters; `case`: optional ObjectId → `findAccessible` (404 if not the user's). Without it: `getAccessibleCaseIds`; no case → empty answer, no AI call
 2. `embedQuery(q)` (query mode). An AI error answers **503** "La recherche IA est indisponible pour le moment. Réessayez dans un instant." or **429** "Le service d'IA est saturé…"; the log line has the reason only, never the question
-3. `$vectorSearch` on `chunk_vector_index`: 30 chunks, `numCandidates` 300, `filter: { case: { $in } }`, score = `vectorSearchScore`. **Atlas reports `(1 + cosine) / 2`** for a cosine index (0.5 = unrelated), so any minimum score is on that scale
-4. the documents are looked up again with the same case filter (titles current, deleted documents dropped), with case and client
-5. `groupSearchResults` (`search/search-results.ts`, unit-tested): by document, best first, at most 10 documents × 3 excerpts
-6. answer `{ results: [{ document, case, client, score, excerpts: [{ chunkIndex, text, score }] }], pendingCount }`; `pendingCount` = searched documents with text not indexed yet (the page says they can't appear yet)
-- **No minimum score yet:** to be chosen from measured scores on the demo files (unrelated questions should show the empty state)
+3. `$vectorSearch` on `chunk_vector_index`: 30 chunks, `numCandidates` 300, `filter: { case: { $in } }`, score = `vectorSearchScore`. **Atlas reports `(1 + cosine) / 2`** for a cosine index (0.5 = unrelated)
+4. the documents are looked up again with the same case filter and the current `indexModel` (titles current; deleted documents and vectors of another model dropped), with case and client
+5. `groupSearchResults` (`search/search-results.ts`, unit-tested): by document, best first, at most 10 documents × 3 excerpts; documents scoring more than 0.10 below the best one are left out (`MAX_SCORE_GAP`)
+6. answer `{ results: [{ document, case, client, score, excerpts: [{ chunkIndex, text, score }] }], weakMatch, pendingCount }`; `weakMatch` = the best score is under 0.60 (`WEAK_SCORE`): the page warns, nothing is hidden; `pendingCount` = searched documents with text not indexed yet (the page says they can't appear yet)
+- **No minimum score, on purpose:** measured on the demo files, right answers score 0.55–0.77 and subjects found in no document up to 0.62 ("testament" 0.616, while the right answer to "audience" is 0.590). Any fixed limit would hide good results. Known limit: some unrelated words get no warning
 
 ```mermaid
 sequenceDiagram
@@ -318,7 +326,7 @@ sequenceDiagram
     actor U as User
     participant S as SearchService
     participant X as CaseAccessService
-    participant AI as AiService (NVIDIA)
+    participant AI as AiService (Jina)
     participant C as DocumentChunksService
     participant DB as MongoDB Atlas
 
@@ -326,13 +334,13 @@ sequenceDiagram
     S->>X: findAccessible(case) or getAccessibleCaseIds
     X-->>U: 404 if the case isn't the user's
     S->>AI: embedQuery(q), query mode
-    AI-->>U: 503 or 429 in French if NVIDIA fails
+    AI-->>U: 503 or 429 in French if the embedding API fails
     S->>C: search(vector, caseIds, 30)
     C->>DB: $vectorSearch with filter case in caseIds
     DB-->>S: 30 chunks with scores
     S->>DB: documents of those chunks, case in caseIds, with case and client
-    S->>S: group by document, 10 x 3 excerpts
-    S-->>U: 200 results and pendingCount
+    S->>S: group by document, 10 x 3 excerpts, drop far results
+    S-->>U: 200 results, weakMatch, pendingCount
 ```
 
 **RAG chat** (Day 8): **one global assistant page** ("Assistant IA", route `/assistant`) with a conversation list on the side and an optional case filter dropdown ("Tous mes dossiers" or one case).
@@ -358,7 +366,7 @@ sequenceDiagram
 | `/clients`, `/clients/[id]` | List with search, status and type filters, create dialog; detail = info, edit, archive/restore (warns about ongoing cases), "Dossiers" card (accessible cases, ongoing first, next deadline, "Nouveau dossier" with the client preset for admins and lawyers), activity timeline (case entries link to the case) |
 | `/dossiers`, `/dossiers/[id]` | List with search, status filter, "Prochaine échéance" column (Avocats and Mis à jour shown from 2xl), create dialog; detail = header (status menu, Modifier, Archiver/Restaurer by `permissions`), tabs Aperçu, Échéances (red count when overdue) and Documents (the case's documents, "Téléverser" with the case locked when `permissions.manageDocuments` and not archived); Audiences and Analyse IA tabs are added on the days they're built |
 | `/documents`, `/documents/[id]` | List with keyword search (`dir="auto"`), category and status filters, click a tag to filter by it, pagination, "Téléverser" dialog (case picker, title defaulting to the file name, category, tag chips, size/type checked before sending); detail = case + client links, file name, size, uploader, status badge (+ error text when FAILED), "Ouvrir" (opens a tab synchronously, then sets the signed URL, so it isn't popup-blocked), "Télécharger", "Modifier", "Supprimer" by `permissions`, "Texte extrait" preview (first ~1,500 chars) + "Indexé pour la recherche · N passages" / "Pas encore indexé…", "Analyse IA" card (waiting / in progress / failed with "Relancer l'analyse" by `permissions.reanalyze` and not archived / result: detected category + confidence (+ the saved category when it differs), language, summary and key points (right to left for Arabic), "Dates importantes" with type and time, long-document notice, "Généré par IA, à vérifier"; "Créer l'audience" on Day 9). Statuses refresh by themselves while an analysis is pending (detail every 3 s, lists every 5 s); upload toast "Document ajouté · analyse IA en cours" |
-| `/recherche` | Semantic search ("Recherche" in the sidebar, every role): question box (`dir="auto"`, French or Arabic), "Dans :" case filter (default "Tous mes dossiers", archived cases allowed), "Rechercher" (runs on submit only: each search costs an AI call; the question is never put in the URL). Before the first search: explanation + 3 clickable examples (one in Arabic). Loading skeletons, error + "Réessayer" (the backend's French 503/404 message), empty state, notice when documents aren't indexed yet. Results: one card per document (title link, category, "Arabe" badge, case reference link · title · client) with up to 3 excerpts (4 lines, "Voir tout le passage", right to left for Arabic); the score only as a tooltip; "Passages trouvés par IA (similarité de sens), à vérifier dans le document." |
+| `/recherche` | Semantic search ("Recherche" in the sidebar, every role): question box (`dir="auto"`, French or Arabic), "Dans :" case filter (default "Tous mes dossiers", archived cases allowed), "Rechercher" (runs on submit only: each search costs an AI call; the question is never put in the URL). Before the first search: explanation + 3 clickable examples (one in Arabic). Loading skeletons, error + "Réessayer" (the backend's French 503/404 message), empty state, notice when documents aren't indexed yet, notice "Aucun passage vraiment proche, résultats à vérifier…" when `weakMatch`. Results: one card per document (title link, category, "Arabe" badge, case reference link · title · client) with up to 3 excerpts (4 lines, "Voir tout le passage", right to left for Arabic); the score only as a tooltip; "Passages trouvés par IA (similarité de sens), à vérifier dans le document." |
 | `/assistant` | Global AI chat with sources and case filter |
 | `/calendrier` | react-big-calendar month/week view, event dialog |
 | `/utilisateurs` | Admin only: create/edit/deactivate users |
@@ -538,7 +546,7 @@ sequenceDiagram
 
 ## Deployment notes
 - **Vercel:** root directory `frontend`, env `BACKEND_URL`
-- **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`, `NVIDIA_API_KEY` from Day 6). The free service sleeps when idle, so open the app a few minutes before the demo. An instance that wakes up picks up documents left `UPLOADED` (and, after 10 minutes, any stuck in `PROCESSING`).
+- **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`, `NVIDIA_API_KEY` from Day 6; `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY` from Day 7). The free service sleeps when idle, so open the app a few minutes before the demo. An instance that wakes up picks up documents left `UPLOADED` (and, after 10 minutes, any stuck in `PROCESSING`).
 - **Atlas:** free cluster (500 MB limit), network access allowed for Render. **Vector index:** from `backend/`, `npx tsx scripts/create-vector-index.ts` creates the `documentchunks` collection and `chunk_vector_index`, then waits until it is queryable (~20 s); safe to run twice, refuses an existing index with other dimensions. Run it once per database: `mizan-dev` with the local `.env`, `mizan` with the prod `MONGODB_URI` set in the shell for that command only. Creating it through the driver works on the free tier. Two databases on the same cluster: **`mizan`** (production, Render's `MONGODB_URI` ends in `/mizan`) and **`mizan-dev`** (local `.env`). A database appears in Atlas once something is written to it.
 - **Seed production:** run `npm run seed` locally with the prod `MONGODB_URI` and `SEED_ADMIN_*` set in the shell (they override `.env`); never put prod values in `.env`.
 - **Cloudinary:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` are required (the backend won't start without them); `CLOUDINARY_FOLDER` = `mizan` on Render, `mizan-dev` locally (default), so test files never mix with production. Files are uploaded as private `raw` resources and only reached through signed links. The environment uses **dynamic folders**: the path in a public id doesn't place a file in a Media Library folder, so uploads also set `asset_folder` to the same path (`mizan/documents`); files uploaded before that fix (19 Dec) sit at the Media Library root, find them by searching their id
