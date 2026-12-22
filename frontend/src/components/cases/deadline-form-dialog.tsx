@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { AiDateNotice } from "@/components/documents/ai-date-notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,17 +28,22 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+/** A deadline found by the AI in a document, to check before adding it. */
+export type DeadlineDraft = { title: string; dueDate: string; documentTitle: string };
+
 type DeadlineFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  kase: Case;
+  kase: Pick<Case, "id" | "reference">;
   /** The deadline to edit; add mode when null. */
   deadline: Deadline | null;
-  onSaved: (kase: Case) => void;
+  /** Add mode: what the form starts with. Keep the same object while open: a new one refills it. */
+  draft?: DeadlineDraft;
+  onSaved?: (kase: Case) => void;
 };
 
 /** Add a deadline to a case, or change its title and day. */
-export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, onSaved }: DeadlineFormDialogProps) {
+export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, draft, onSaved }: DeadlineFormDialogProps) {
   const editing = deadline !== null;
   const {
     register,
@@ -48,8 +54,10 @@ export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, onSaved
 
   // Fill the form each time the dialog opens.
   useEffect(() => {
-    if (open) reset({ title: deadline?.title ?? "", dueDate: deadline?.dueDate ?? "" });
-  }, [open, deadline, reset]);
+    if (!open) return;
+    const start = deadline ?? draft;
+    reset({ title: start?.title ?? "", dueDate: start?.dueDate ?? "" });
+  }, [open, deadline, draft, reset]);
 
   async function onSubmit(values: FormValues) {
     try {
@@ -58,7 +66,7 @@ export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, onSaved
         : await api<Case>(`/cases/${kase.id}/deadlines`, { method: "POST", body: values });
       toast.success(editing ? "Échéance mise à jour" : "Échéance ajoutée");
       onOpenChange(false);
-      onSaved(saved);
+      onSaved?.(saved);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Une erreur est survenue.");
     }
@@ -74,6 +82,7 @@ export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, onSaved
 
         <form id="deadline-form" onSubmit={handleSubmit(onSubmit)} noValidate>
           <FieldGroup>
+            {!editing && draft && <AiDateNotice documentTitle={draft.documentTitle} />}
             <Field data-invalid={!!errors.title}>
               <FieldLabel htmlFor="deadline-title">Intitulé *</FieldLabel>
               <Input

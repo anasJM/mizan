@@ -118,6 +118,8 @@ export type Case = CaseListItem & {
     manageDeadlines: boolean;
     /** Upload documents to the case and edit them. */
     manageDocuments: boolean;
+    /** Add, edit and delete the case's hearings, meetings and reminders. */
+    manageEvents: boolean;
   };
 };
 
@@ -133,6 +135,8 @@ export type CalendarEvent = {
   end?: string;
   location?: string;
   case: EventCase | null;
+  /** The document its date came from; null without one, or when it was deleted since. */
+  sourceDocument: { id: string; title: string } | null;
   participants: Assignee[];
   reminderMinutesBefore?: number;
   createdBy: { id: string; name: string } | null;

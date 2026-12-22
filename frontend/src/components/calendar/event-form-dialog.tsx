@@ -8,7 +8,9 @@ import { z } from "zod";
 import { Loader2, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
+import type { EventDraft } from "@/components/calendar/event-draft";
 import { AssigneeChecklist, type AssigneeOption } from "@/components/cases/assignee-checklist";
+import { AiDateNotice } from "@/components/documents/ai-date-notice";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,9 +33,6 @@ import type { AssignableUser, CalendarEvent, Case, EventType } from "@/lib/types
 const NO_REMINDER = "none";
 /** At the time, 1 hour, 1 day, 2 days and 7 days before. */
 const REMINDERS = [0, 60, 1440, 2880, 10_080];
-
-/** Day and times of a new event, in the firm's time. */
-export type EventDraft = { day: string; startTime: string; endTime: string };
 
 // Same rules as the backend DTOs (backend/src/modules/calendar/dto/).
 const TIME = /^\d{2}:\d{2}$/;
@@ -61,9 +60,9 @@ type EventFormDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The event to edit; create mode when null. */
   event: CalendarEvent | null;
-  /** Create mode: the day and times to start from. */
+  /** Create mode: what the form starts with. Keep the same object while open: a new one refills it. */
   draft: EventDraft;
-  onSaved: (saved: CalendarEvent) => void;
+  onSaved?: (saved: CalendarEvent) => void;
 };
 
 /** `allowed`: who can see the picked case, so who can be invited; null without a case. */
@@ -92,18 +91,19 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
     if (!open) return;
     // Resetting the picked case with the form is intended.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setKase(event?.case ?? null);
+    setKase(event ? event.case : (draft.case ?? null));
+    const reminder = event ? event.reminderMinutesBefore : draft.reminderMinutesBefore;
     const startDay = event ? firmDay(event.start) : draft.day;
     reset({
-      type: event?.type ?? "HEARING",
-      title: event?.title ?? "",
+      type: event?.type ?? draft.type ?? "HEARING",
+      title: event?.title ?? draft.title ?? "",
       day: startDay,
       startTime: event ? firmTime(event.start) : draft.startTime,
       endTime: event ? (event.end ? firmTime(event.end) : "") : draft.endTime,
       extraDays: event?.end ? differenceInCalendarDays(parseISO(firmDay(event.end)), parseISO(startDay)) : 0,
       location: event?.location ?? "",
       participants: event?.participants.map((person) => person.id) ?? [],
-      reminder: event?.reminderMinutesBefore === undefined ? NO_REMINDER : String(event.reminderMinutesBefore),
+      reminder: reminder === undefined ? NO_REMINDER : String(reminder),
     });
   }, [open, event, draft, reset]);
 
@@ -162,11 +162,12 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
               ...(values.location && { location: values.location }),
               ...(reminder !== null && { reminderMinutesBefore: reminder }),
               ...(kase && { case: kase.id }),
+              ...(draft.sourceDocument && { sourceDocument: draft.sourceDocument.id }),
             },
           });
       toast.success(event ? "Événement mis à jour" : "Événement ajouté");
       onOpenChange(false);
-      onSaved(saved);
+      onSaved?.(saved);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Une erreur est survenue.");
     }
@@ -186,6 +187,9 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
 
         <form id="event-form" onSubmit={handleSubmit(onSubmit)} noValidate>
           <FieldGroup>
+            {!event && draft.sourceDocument && (
+              <AiDateNotice documentTitle={draft.sourceDocument.title} timeMissing={!draft.startTime} />
+            )}
             <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
               <Field>
                 <FieldLabel htmlFor="event-type">Type *</FieldLabel>
@@ -246,7 +250,7 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
 
             <Field>
               <FieldLabel htmlFor="event-case">Dossier</FieldLabel>
-              {event ? (
+              {event || draft.case ? (
                 <p id="event-case" className="rounded-lg border bg-muted px-3 py-2 text-sm" dir="auto">
                   {kase ? `${kase.reference} · ${kase.title}` : "Sans dossier"}
                 </p>

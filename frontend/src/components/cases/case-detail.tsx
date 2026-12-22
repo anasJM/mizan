@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
 import { CaseDeadlines } from "@/components/cases/case-deadlines";
+import { CaseEvents } from "@/components/cases/case-events";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseStatusSelect } from "@/components/cases/case-status-select";
@@ -20,7 +21,7 @@ import { deadlineState, formatDate } from "@/lib/format";
 import { CASE_TYPE_LABELS } from "@/lib/labels";
 import type { Assignee, Case } from "@/lib/types";
 
-const TABS = ["overview", "documents", "deadlines"];
+const TABS = ["overview", "documents", "deadlines", "events"];
 
 type DetailState =
   | { kind: "loading" }
@@ -29,8 +30,8 @@ type DetailState =
   | { kind: "ready"; kase: Case };
 
 /**
- * /dossiers/[id]: tabs "Aperçu" (details, team), "Documents" and "Échéances"; edit, status and
- * archive for those allowed. Hearings and AI analysis get their tabs on the days they're built.
+ * /dossiers/[id]: tabs "Aperçu" (details, team), "Documents", "Échéances" and "Agenda" (hearings,
+ * meetings, reminders); edit, status and archive for those allowed.
  */
 export function CaseDetail() {
   const { id } = useParams<{ id: string }>();
@@ -199,6 +200,7 @@ export function CaseDetail() {
               </span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="events">Agenda</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
@@ -250,6 +252,10 @@ export function CaseDetail() {
 
         <TabsContent value="deadlines" className="mt-4">
           <CaseDeadlines kase={kase} onChanged={onChanged} />
+        </TabsContent>
+
+        <TabsContent value="events" className="mt-4">
+          <CaseEvents kase={kase} />
         </TabsContent>
       </Tabs>
 

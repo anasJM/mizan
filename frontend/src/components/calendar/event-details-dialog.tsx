@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Bell, Clock, FolderOpen, Loader2, MapPin, Pencil, Trash2, Users } from "lucide-react";
+import { Bell, Clock, FileText, FolderOpen, Loader2, MapPin, Pencil, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import type { CalendarItem } from "@/components/calendar/calendar-items";
 import {
@@ -101,6 +101,16 @@ export function EventDetailsDialog({ item, onClose, onEdit, onDeleted }: EventDe
                 {kase.status === "ARCHIVED" && (
                   <p className="text-xs text-muted-foreground">Dossier archivé : lecture seule</p>
                 )}
+              </Row>
+            )}
+            {event?.sourceDocument && (
+              <Row icon={<FileText />}>
+                <p className="break-words">
+                  Créé depuis :{" "}
+                  <Link href={`/documents/${event.sourceDocument.id}`} className="hover:underline">
+                    <bdi>{event.sourceDocument.title}</bdi>
+                  </Link>
+                </p>
               </Row>
             )}
             {event && event.participants.length > 0 && (

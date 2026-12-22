@@ -3,18 +3,19 @@
 import { useState } from "react";
 import { Clock, Loader2, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { DocumentDates } from "@/components/documents/document-dates";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
-import { formatDateTime, formatDay } from "@/lib/format";
-import { DOCUMENT_CATEGORY_LABELS, EVENT_TYPE_LABELS, LANGUAGE_LABELS } from "@/lib/labels";
+import { formatDateTime } from "@/lib/format";
+import { DOCUMENT_CATEGORY_LABELS, LANGUAGE_LABELS } from "@/lib/labels";
 import type { DocumentAnalysis, DocumentView } from "@/lib/types";
 
 type Props = {
   document: DocumentView;
-  /** The document's case is archived: no "Relancer l'analyse". */
+  /** The document's case is archived: no "Relancer l'analyse", no event from a date. */
   archived: boolean;
   /** Polling gave up (the analysis takes unusually long): offer to check again. */
   stalled: boolean;
@@ -103,7 +104,7 @@ function AnalysisBody({ document, archived, stalled, onRefresh, onUpdated }: Pro
   if (!document.analysis) {
     return <p className="text-muted-foreground">Aucune analyse disponible pour ce document.</p>;
   }
-  return <AnalysisResult analysis={document.analysis} userCategory={document.category} />;
+  return <AnalysisResult document={document} analysis={document.analysis} archived={archived} />;
 }
 
 function ReanalyzeButton({
@@ -140,12 +141,15 @@ function ReanalyzeButton({
 }
 
 function AnalysisResult({
+  document,
   analysis,
-  userCategory,
+  archived,
 }: {
+  document: DocumentView;
   analysis: DocumentAnalysis;
-  userCategory: DocumentView["category"];
+  archived: boolean;
 }) {
+  const userCategory = document.category;
   // Arabic analyses read right to left (bullets included); French ones left to right.
   const textDir = analysis.language === "ar" ? "rtl" : "auto";
   const confidence = Math.round(analysis.categoryConfidence * 100);
@@ -184,31 +188,7 @@ function AnalysisResult({
         </section>
       )}
 
-      <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs text-muted-foreground">Dates importantes</h3>
-        {analysis.extractedDates.length === 0 ? (
-          <p className="text-muted-foreground">Aucune date importante détectée.</p>
-        ) : (
-          <ul className="flex flex-col gap-2.5">
-            {analysis.extractedDates.map((item, index) => (
-              <li key={`${item.date}-${index}`} className="flex flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <Badge variant={item.suggestedEventType === "HEARING" ? "default" : "outline"}>
-                    {EVENT_TYPE_LABELS[item.suggestedEventType]}
-                  </Badge>
-                  <span className="font-medium">
-                    {formatDay(item.date)}
-                    {item.time && ` à ${item.time}`}
-                  </span>
-                </span>
-                <span className="text-muted-foreground" dir="auto">
-                  {item.label}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <DocumentDates document={document} dates={analysis.extractedDates} archived={archived} />
 
       {analysis.truncated && (
         <p className="rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">

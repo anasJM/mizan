@@ -32,7 +32,8 @@ import "react-big-calendar/lib/css/react-big-calendar.css";
 import "@/components/calendar/calendar.css";
 import { itemClass, itemTime, toCalendarItems, type CalendarItem } from "@/components/calendar/calendar-items";
 import { EventDetailsDialog } from "@/components/calendar/event-details-dialog";
-import { EventFormDialog, type EventDraft } from "@/components/calendar/event-form-dialog";
+import { newDraft, toDraft, type EventDraft } from "@/components/calendar/event-draft";
+import { EventFormDialog } from "@/components/calendar/event-form-dialog";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { firmInstant, gridNow, toGridDate } from "@/lib/firm-time";
@@ -307,21 +308,4 @@ function periodLabel(mode: CalendarMode, date: Date): string {
   const last = endOfWeek(date, WEEK);
   const firstFormat = first.getFullYear() === last.getFullYear() ? "d MMM" : "d MMM yyyy";
   return `${format(first, firstFormat, { locale: fr })} – ${format(last, "d MMM yyyy", { locale: fr })}`;
-}
-
-/** Form values for a period of the grid; an end past midnight stops at 23:59. */
-function toDraft(start: Date, end: Date): EventDraft {
-  const day = format(start, "yyyy-MM-dd");
-  return {
-    day,
-    startTime: format(start, "HH:mm"),
-    endTime: format(end, "yyyy-MM-dd") === day ? format(end, "HH:mm") : "23:59",
-  };
-}
-
-/** "Nouvel événement": today, at the next full hour, for one hour. */
-function newDraft(): EventDraft {
-  const now = gridNow();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.min(now.getHours() + 1, 23));
-  return toDraft(start, addHours(start, 1));
 }
