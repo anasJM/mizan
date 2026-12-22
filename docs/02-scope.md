@@ -45,16 +45,16 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 **Core**
 - [x] Auth: secure login, JWT in httpOnly cookie, roles Admin / Lawyer / Assistant, role guards + case-access checks (case access: Day 4), admin creates and manages users
 - [x] Clients: create, edit, archive; **client history = automatic activity timeline** (created, updated, archived, case opened, document added, status changed…) shown on the client page together with the client's cases
-- [ ] Cases: create, assign lawyers and assistants, status tracking, deadlines (add / complete / overdue highlight)
+- [x] Cases: create, assign lawyers and assistants, status tracking, deadlines (add / complete / overdue highlight)
 - [x] Documents: upload PDF/DOCX **to a case** (every document belongs to a case in the MVP), organize by category + tags, keyword search
-- [ ] Calendar: hearings, meetings, reminders; **month/week view** (react-big-calendar) + create/edit dialog
+- [x] Calendar: hearings, meetings, reminders; **month/week view** (react-big-calendar) + create/edit dialog
 - [ ] Dashboard (tableau de bord):
   - everyone: upcoming hearings & meetings, overdue / upcoming deadlines, recent documents with AI processing status
   - admin only: stats (cases by status, documents processed, active clients)
 
 **AI (chosen features)**
-- [ ] **Summarize + classify on upload**: one pipeline extracts text, detects language, assigns a category, writes a summary + key points, and extracts important dates
-- [ ] **Semantic search + RAG chat**: one **global assistant page** ("Assistant IA") that answers questions over all documents the user can access, citing its sources; optional case filter dropdown. A semantic search page shows matching excerpts.
+- [x] **Summarize + classify on upload**: one pipeline extracts text, detects language, assigns a category, writes a summary + key points, and extracts important dates
+- [x] **Semantic search + RAG chat**: one **global assistant page** ("Assistant IA") that answers questions over all documents the user can access, citing its sources; optional case filter dropdown. A semantic search page shows matching excerpts.
 
 **Delivery**
 - [ ] Deployed and working (Vercel + Render + MongoDB Atlas + Cloudinary)
