@@ -6,6 +6,7 @@ import type {
   ClientType,
   DocumentCategory,
   DocumentLanguage,
+  EventType,
   ProcessingStatus,
   Role,
   SuggestedEventType,
@@ -62,6 +63,23 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
 export const DOCUMENT_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> = {
   DOCUMENT_ADDED: "Document ajouté",
   DELETED: "Document supprimé",
+};
+
+/** Titles of history entries about a hearing, meeting or reminder of a case. */
+export const EVENT_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> = {
+  CREATED: "Événement ajouté au calendrier",
+  UPDATED: "Événement modifié",
+  DELETED: "Événement supprimé",
+};
+
+export const EVENT_FIELD_LABELS: Record<string, string> = {
+  title: "Titre",
+  type: "Type",
+  start: "Début",
+  end: "Fin",
+  location: "Lieu",
+  participants: "Participants",
+  reminderMinutesBefore: "Rappel",
 };
 
 /** Titles of history entries about a case (the client's labels above are for the client itself). */
@@ -153,3 +171,25 @@ export const EVENT_TYPE_LABELS: Record<SuggestedEventType, string> = {
   DEADLINE: "Échéance",
   REMINDER: "Date utile",
 };
+
+export const EVENT_TYPES: EventType[] = ["HEARING", "MEETING", "REMINDER"];
+
+/** What the calendar shows; DEADLINE is a case's deadline, not an event type. */
+export const CALENDAR_TYPE_LABELS: Record<EventType | "DEADLINE", string> = {
+  HEARING: "Audience",
+  MEETING: "Rendez-vous",
+  REMINDER: "Rappel",
+  DEADLINE: "Échéance",
+};
+
+/** 1440 → "1 jour avant" */
+export function reminderLabel(minutes: number): string {
+  if (minutes === 0) return "À l'heure de l'événement";
+  const [count, unit] =
+    minutes % 1440 === 0
+      ? [minutes / 1440, "jour"]
+      : minutes % 60 === 0
+        ? [minutes / 60, "heure"]
+        : [minutes, "minute"];
+  return `${count} ${unit}${count > 1 ? "s" : ""} avant`;
+}

@@ -26,6 +26,8 @@ import {
   CASE_STATUS_LABELS,
   CLIENT_FIELD_LABELS,
   DOCUMENT_ACTIVITY_LABELS,
+  EVENT_ACTIVITY_LABELS,
+  EVENT_FIELD_LABELS,
 } from "@/lib/labels";
 import type { ActivityAction, ActivityEntry, CaseStatus, Paginated } from "@/lib/types";
 
@@ -55,11 +57,13 @@ function labelHref(entry: ActivityEntry): string | undefined {
 /** Title, changed fields and status change of an entry, in French, by what it is about. */
 function describe(entry: ActivityEntry): { title: string; fields: string[]; change?: string } {
   const isCase = entry.entityType === "CASE";
+  const isEvent = entry.entityType === "EVENT";
   const title =
     (isCase && CASE_ACTIVITY_LABELS[entry.action]) ||
     (entry.entityType === "DOCUMENT" && DOCUMENT_ACTIVITY_LABELS[entry.action]) ||
+    (isEvent && EVENT_ACTIVITY_LABELS[entry.action]) ||
     ACTIVITY_ACTION_LABELS[entry.action];
-  const fieldLabels = isCase ? CASE_FIELD_LABELS : CLIENT_FIELD_LABELS;
+  const fieldLabels = isCase ? CASE_FIELD_LABELS : isEvent ? EVENT_FIELD_LABELS : CLIENT_FIELD_LABELS;
   const fields = entry.details?.fields?.map((field) => fieldLabels[field] ?? field) ?? [];
   const { from, to } = entry.details ?? {};
   let change: string | undefined;

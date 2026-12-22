@@ -11,7 +11,7 @@ import { CaseAccessService } from '../access/case-access.service.js';
 import type { AuthUser } from '../users/users.types.js';
 import { CasePolicy } from './cases.policy.js';
 import { CASE_ARCHIVED, CHANGED_MEANWHILE, CasesService } from './cases.service.js';
-import type { CaseView } from './cases.types.js';
+import type { CaseDeadlineItem, CaseView } from './cases.types.js';
 import { dateToDay, dayToDate } from './deadline-dates.js';
 import { MAX_DEADLINES } from './dto/case-rules.js';
 import type { CreateDeadlineDto } from './dto/create-deadline.dto.js';
@@ -34,6 +34,39 @@ export class CaseDeadlinesService {
     private readonly casesService: CasesService,
     private readonly authorization: AuthorizationService,
   ) {}
+
+  /**
+   * Deadlines of the user's cases from `from` (included) to `to` (excluded), by day. A deadline
+   * counts at 12:00 UTC of its day, so it falls in the right day whatever the caller's time zone.
+   */
+  async listBetween(actor: AuthUser, from: Date, to: Date): Promise<CaseDeadlineItem[]> {
+    const cases = await this.caseModel
+      .find({
+        $and: [
+          this.caseAccess.caseFilter(actor),
+          { deadlines: { $elemMatch: { dueDate: { $gte: from, $lt: to } } } },
+        ],
+      })
+      .select('reference title status deadlines');
+    return cases
+      .flatMap((kase) =>
+        kase.deadlines
+          .filter(({ dueDate }) => dueDate >= from && dueDate < to)
+          .map((deadline) => ({
+            id: deadline._id.toString(),
+            title: deadline.title,
+            dueDate: dateToDay(deadline.dueDate),
+            done: deadline.done,
+            case: {
+              id: kase._id.toString(),
+              reference: kase.reference,
+              title: kase.title,
+              status: kase.status,
+            },
+          })),
+      )
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
+  }
 
   async add(actor: AuthUser, caseId: string, dto: CreateDeadlineDto): Promise<CaseView> {
     const current = await this.writableCase(actor, caseId);

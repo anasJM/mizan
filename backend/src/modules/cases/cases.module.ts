@@ -25,6 +25,6 @@ import { Counter, CounterSchema } from './schemas/counter.schema.js';
   ],
   controllers: [CasesController, CaseDeadlinesController],
   providers: [CasesService, CaseDeadlinesService, CasePolicy],
-  exports: [CasesService],
+  exports: [CasesService, CaseDeadlinesService], // CaseDeadlinesService: read by the calendar
 })
 export class CasesModule {}

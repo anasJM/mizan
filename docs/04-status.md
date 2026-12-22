@@ -104,7 +104,8 @@
 
 ## In progress
 - **Day 8**, in three PRs: `fix/llm-model`, then `feat/rag-chat` (shared retrieval → RAG chain → `/assistant` API → page), then `feat/calendar` (events API → `/calendrier`)
-- `feat/rag-chat` (22 Dec): shared retrieval done (`RetrievalService`, same results as before on 50 searches); RAG chain done (`scripts/ask-files.ts` to try it); `/assistant` API done (37 end-to-end checks on `mizan-dev` with temporary users: roles, privacy, lost access, deleted document, limits, AI failures); `/assistant` page done (26 browser checks, run twice on `mizan-dev`: questions, sources, Arabic, late answers, backend down, backup model, lost access, delete). Next: browser check by Anas, then the PR
+- `feat/rag-chat` (PR #14, merged and deployed 22 Dec, production checked by Anas): shared retrieval (`RetrievalService`), RAG chain (`scripts/ask-files.ts` to try it), `/assistant` API (37 end-to-end checks), `/assistant` page (26 browser checks)
+- `feat/calendar` (22 Dec): events API done (66 end-to-end checks on `mizan-dev`: roles, visibility, times, period, archived case, history). `/calendrier` page done (39 browser checks: create, edit, delete, week view, roles, Arabic, backend down, a computer in New York time). Next: browser check by Anas, then the PR
 - `fix/llm-model` (PR #13, merged and deployed 22 Dec, production upload checked by Anas): Nemotron Super + automatic backup, reasoning off, stricter date rules in the analysis prompt. Checked with `scripts/analyze-file.ts`: 8/8 demo files with the main model and with the backup, unknown main model → backup, Qwen as main → backup after 2 min, both down or wrong key → clear error.
 
 ## Next
@@ -115,7 +116,7 @@
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
 - [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (over all files the search misses the petition)
-- [ ] Calendar: Morocco is on UTC+0 all year since 20 Sept 2026; a computer without that update is 1 h off, so test 9:30 hearings. Update the old UTC+1 comments in `cases/deadline-dates.ts`
+- [ ] Day 9: when notifications work, remove "les notifications ne sont pas encore actives" from the event form (`event-form-dialog.tsx`)
 - [ ] Day 9 ("Créer l'audience"): the same hearing appears in several documents (convocation, letter, invoice), so don't create duplicate events; offer it for future dates only (the AI also labels some past sessions `HEARING`)
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
@@ -220,6 +221,11 @@
 | 22 Dec 2026 | Calendar: an event linked to a case is visible only to people with access to that case (participants outside the case don't see it) | seeing the event would reveal the case |
 | 22 Dec 2026 | No `DEADLINE` event type: deadlines stay in the case and are shown read-only in the calendar | one source of truth, nothing stored twice |
 | 22 Dec 2026 | Assistant conversations are private to their author, even from the admin | a chat is personal work; answers can quote any of the user's cases |
+| 22 Dec 2026 | An event's case is fixed at creation; events have no `client` field | moving an event would change who can see it; the client is the case's |
+| 22 Dec 2026 | Participants of a case event must have access to the case | they would be invited to something they can't see |
+| 22 Dec 2026 | The calendar shows and reads times on Morocco's clock as a fixed UTC+0, not the browser's time zone | a computer abroad, or without the Sept 2026 time zone update, would show a 9:30 hearing at another hour |
+| 22 Dec 2026 | Event times need an offset, otherwise 400 | the server must never guess a time zone for a hearing |
+| 22 Dec 2026 | `GET /users/assignable` (names and roles of active colleagues) open to assistants | they plan meetings and pick participants too |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model

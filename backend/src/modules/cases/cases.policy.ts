@@ -29,6 +29,11 @@ export class CasePolicy {
     return isAdminOrAssigned(user, assignment);
   }
 
+  /** Add, edit and delete the case's hearings, meetings and reminders: assistants too. */
+  manageEvents(user: AuthUser, assignment: CaseAssignment): boolean {
+    return isAdminOrAssigned(user, assignment);
+  }
+
   /** Upload documents to the case and edit their title, category and tags: assistants too. */
   manageDocuments(user: AuthUser, assignment: CaseAssignment): boolean {
     return isAdminOrAssigned(user, assignment);

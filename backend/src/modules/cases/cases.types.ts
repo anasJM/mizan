@@ -52,6 +52,11 @@ export type DeadlineView = {
   doneAt?: Date;
 };
 
+/** A deadline outside its case page (calendar), with the case it belongs to. */
+export type CaseDeadlineItem = Omit<DeadlineView, 'doneAt'> & {
+  case: { id: string; reference: string; title: string; status: CaseStatus };
+};
+
 /** A case in a list. */
 export type CaseListItem = {
   id: string;

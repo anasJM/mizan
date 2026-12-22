@@ -8,8 +8,11 @@ export class UserPolicy {
     return user?.role === 'ADMIN';
   }
 
-  /** See the names of active users to assign them to a case: whoever can create cases. */
+  /**
+   * See the names and roles of active colleagues, to pick a case's assignees or an event's
+   * participants. Everyone in the firm: assistants plan meetings too.
+   */
   listAssignable(user: AuthUser | null): boolean {
-    return user?.role === 'ADMIN' || user?.role === 'LAWYER';
+    return user !== null;
   }
 }
