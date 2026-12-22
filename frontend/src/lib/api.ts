@@ -36,6 +36,8 @@ const FALLBACK_MESSAGES: Record<number, string> = {
   500: SERVER_UNAVAILABLE,
   502: SERVER_UNAVAILABLE,
   503: SERVER_UNAVAILABLE,
+  // Vercel's /api rewrite gave up waiting (120 s).
+  504: SERVER_UNAVAILABLE,
 };
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {

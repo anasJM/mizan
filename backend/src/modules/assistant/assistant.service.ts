@@ -180,10 +180,10 @@ export class AssistantService {
         })),
         history,
       );
-      const sources = cited.map((number) => {
-        const { documentId, chunkIndex, found } = passages[number - 1];
+      const sources = cited.map((promptNumber, index) => {
+        const { documentId, chunkIndex, found } = passages[promptNumber - 1];
         return {
-          number,
+          number: index + 1,
           document: new Types.ObjectId(documentId),
           chunkIndex,
           title: found.document.title,

@@ -4,6 +4,7 @@ import {
   FileText,
   FolderOpen,
   LayoutDashboard,
+  Sparkles,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -17,13 +18,14 @@ export type NavItem = {
   roles?: Role[];
 };
 
-// Each day adds its page here (dossiers, documents, calendrier, assistant…).
+// Each feature adds its page here.
 export const NAV_ITEMS: NavItem[] = [
   { href: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/clients", label: "Clients", icon: Contact },
   { href: "/dossiers", label: "Dossiers", icon: FolderOpen },
   { href: "/documents", label: "Documents", icon: FileText },
   { href: "/recherche", label: "Recherche", icon: FileSearch },
+  { href: "/assistant", label: "Assistant IA", icon: Sparkles },
   { href: "/utilisateurs", label: "Utilisateurs", icon: Users, roles: ["ADMIN"] },
 ];
 

@@ -104,7 +104,7 @@
 
 ## In progress
 - **Day 8**, in three PRs: `fix/llm-model`, then `feat/rag-chat` (shared retrieval → RAG chain → `/assistant` API → page), then `feat/calendar` (events API → `/calendrier`)
-- `feat/rag-chat` (22 Dec): shared retrieval done (`RetrievalService`, same results as before on 50 searches); RAG chain done (`scripts/ask-files.ts` to try it); `/assistant` API done (37 end-to-end checks on `mizan-dev` with temporary users: roles, privacy, lost access, deleted document, limits, AI failures). Next: the page
+- `feat/rag-chat` (22 Dec): shared retrieval done (`RetrievalService`, same results as before on 50 searches); RAG chain done (`scripts/ask-files.ts` to try it); `/assistant` API done (37 end-to-end checks on `mizan-dev` with temporary users: roles, privacy, lost access, deleted document, limits, AI failures); `/assistant` page done (26 browser checks, run twice on `mizan-dev`: questions, sources, Arabic, late answers, backend down, backup model, lost access, delete). Next: browser check by Anas, then the PR
 - `fix/llm-model` (PR #13, merged and deployed 22 Dec, production upload checked by Anas): Nemotron Super + automatic backup, reasoning off, stricter date rules in the analysis prompt. Checked with `scripts/analyze-file.ts`: 8/8 demo files with the main model and with the backup, unknown main model → backup, Qwen as main → backup after 2 min, both down or wrong key → clear error.
 
 ## Next

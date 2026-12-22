@@ -108,30 +108,33 @@ const CITATION = new RegExp(
 
 export type CheckedAnswer = {
   answer: string;
-  /** Numbers of the sources really cited, from 1, in ascending order. */
+  /** The cited sources, by their number in the prompt: [1] in the answer is `cited[0]`. */
   cited: number[];
 };
 
 /**
  * Cleans the model's answer: every citation becomes [1] or [1][2], numbers that match no source are
- * removed, leftover reasoning and Markdown bold too (the page shows plain text).
+ * removed, leftover reasoning and Markdown bold too (the page shows plain text). Sources are
+ * renumbered from 1 in order of appearance: an answer whose only source is "[7]" looks wrong.
  */
 export function checkAnswer(raw: string, sourceCount: number): CheckedAnswer {
-  const cited = new Set<number>();
+  const cited: number[] = [];
   const answer = raw
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/\*\*/g, '')
     .replace(CITATION, (match: string, inside: string) => {
       const numbers = citedNumbers(inside).filter((number) => number >= 1 && number <= sourceCount);
       if (numbers.length === 0) return '';
-      numbers.forEach((number) => cited.add(number));
+      numbers.forEach((number) => {
+        if (!cited.includes(number)) cited.push(number);
+      });
       const spaces = /^[ \t]*/.exec(match)?.[0] ?? '';
-      return spaces + numbers.map((number) => `[${number}]`).join('');
+      return spaces + numbers.map((number) => `[${cited.indexOf(number) + 1}]`).join('');
     })
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .slice(0, MAX_ANSWER_CHARS);
-  return { answer, cited: [...cited].sort((a, b) => a - b) };
+  return { answer, cited };
 }
 
 /** "1, 3" → [1, 3]; "2-4" → [2, 3, 4]; Arabic digits are read too. */

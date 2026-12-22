@@ -12,6 +12,11 @@ function getBackendUrl(): string {
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // The local /api proxy gives up after 30 s by default; an assistant answer can take longer when
+    // the backup model is needed. Same limit as Vercel's rewrite.
+    proxyTimeout: 120_000,
+  },
   turbopack: {
     rules: {
       "*.css": {

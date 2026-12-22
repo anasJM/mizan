@@ -65,10 +65,10 @@ for (const question of questions) {
     const { answer, cited } = await answerFromSources(ai, question, sources, history);
     console.log(answer);
     console.log(cited.length > 0 ? 'Sources :' : 'Sources : aucune citée');
-    for (const number of cited) {
-      const { title, chunkIndex } = sources[number - 1];
-      console.log(`  [${number}] ${title}, passage ${chunkIndex + 1}`);
-    }
+    cited.forEach((promptNumber, index) => {
+      const { title, chunkIndex } = sources[promptNumber - 1];
+      console.log(`  [${index + 1}] ${title}, passage ${chunkIndex + 1}`);
+    });
     history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
   } catch (error) {
     console.log(`FAILED ${error instanceof Error ? error.message : String(error)}`);

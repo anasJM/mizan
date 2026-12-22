@@ -92,10 +92,10 @@ describe('prepareHistory', () => {
 });
 
 describe('checkAnswer', () => {
-  it('lists the cited sources once, in order', () => {
-    expect(checkAnswer('Salle 3 [2]. Le 21 janvier [1] à 9 h 30 [2].', 3)).toEqual({
-      answer: 'Salle 3 [2]. Le 21 janvier [1] à 9 h 30 [2].',
-      cited: [1, 2],
+  it('renumbers the cited sources from 1, in order of appearance', () => {
+    expect(checkAnswer('Salle 3 [7]. Le 21 janvier [2] à 9 h 30 [7][2].', 8)).toEqual({
+      answer: 'Salle 3 [1]. Le 21 janvier [2] à 9 h 30 [1][2].',
+      cited: [7, 2],
     });
   });
 
@@ -104,11 +104,12 @@ describe('checkAnswer', () => {
   });
 
   it('reads grouped, ranged, labelled and Arabic citations', () => {
-    expect(checkAnswer('A [1, 3] B [2-4] C [Source 5] D [Sources 1 et 2]', 5).answer).toBe(
-      'A [1][3] B [2][3][4] C [5] D [1][2]',
-    );
-    expect(checkAnswer('الجلسة يوم 28 يناير [٢] و [١، ٣] و [المصدر 1].', 3)).toEqual({
-      answer: 'الجلسة يوم 28 يناير [2] و [1][3] و [1].',
+    expect(checkAnswer('A [1, 2] B [2-4] C [Source 5] D [Sources 1 et 2]', 5)).toEqual({
+      answer: 'A [1][2] B [2][3][4] C [5] D [1][2]',
+      cited: [1, 2, 3, 4, 5],
+    });
+    expect(checkAnswer('الجلسة يوم 28 يناير [١] و [٢، ٣] و [المصدر 1].', 3)).toEqual({
+      answer: 'الجلسة يوم 28 يناير [1] و [2][3] و [1].',
       cited: [1, 2, 3],
     });
   });
@@ -119,7 +120,7 @@ describe('checkAnswer', () => {
   });
 
   it('removes leftover reasoning and bold marks', () => {
-    expect(checkAnswer('<think>Voyons [1]</think>\n**Oui** [2].', 2)).toEqual({ answer: 'Oui [2].', cited: [2] });
+    expect(checkAnswer('<think>Voyons [1]</think>\n**Oui** [2].', 2)).toEqual({ answer: 'Oui [1].', cited: [2] });
   });
 });
 
