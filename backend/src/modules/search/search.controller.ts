@@ -14,7 +14,7 @@ export class SearchController {
 
   /**
    * Every signed-in user: results come only from the cases they can access (the service filters).
-   * Each search costs one embedding call on the free NVIDIA quota: 20 per minute per user (keyed
+   * Each search costs one embedding call on the free quota: 20 per minute per user (keyed
    * on the user id, since the IP changes behind the Vercel rewrite). 200: a search creates nothing.
    */
   @Post('semantic')

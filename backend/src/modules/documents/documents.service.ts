@@ -11,6 +11,7 @@ import { Types, type Model, type PopulateOptions, type QueryFilter } from 'mongo
 import { looseWordPattern } from '../../common/utils/mongo.js';
 import { CaseAccessService } from '../access/case-access.service.js';
 import { DocumentAnalysisWorker } from '../ai/document-analysis.worker.js';
+import { AiService } from '../ai/ai.service.js';
 import { DocumentChunksService } from '../ai/document-chunks.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { CasePolicy } from '../cases/cases.policy.js';
@@ -93,6 +94,7 @@ export class DocumentsService {
     private readonly authorization: AuthorizationService,
     private readonly analysisWorker: DocumentAnalysisWorker,
     private readonly chunks: DocumentChunksService,
+    private readonly ai: AiService,
   ) {}
 
   /**
@@ -226,7 +228,8 @@ export class DocumentsService {
       textLength: found.textLength,
       textPreview: found.extractedText.slice(0, PREVIEW_LENGTH),
       analysis: toAnalysis(found),
-      searchIndex: found.indexedAt
+      // Indexed with another model = not searchable: it is waiting to be indexed again.
+      searchIndex: found.indexedAt && found.indexModel === this.ai.embeddingId
         ? {
             indexedAt: found.indexedAt,
             chunkCount: found.chunkCount ?? 0,

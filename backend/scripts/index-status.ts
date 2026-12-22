@@ -11,12 +11,15 @@ import { CHUNK_COLLECTION } from '../src/modules/ai/vector-index.js';
 
 process.loadEnvFile('.env');
 const env = validate(process.env);
+// Same value as AiService.embeddingId.
+const embeddingId = `${env.EMBEDDING_MODEL}@${env.EMBEDDING_DIMENSIONS}`;
 
 type Row = {
   _id: mongoose.Types.ObjectId;
   processingStatus: string;
   textLength?: number;
   indexedAt?: Date;
+  indexModel?: string;
   chunkCount?: number;
   indexAttempts?: number;
   indexRetryAt?: Date;
@@ -42,15 +45,17 @@ try {
   const chunksOf = new Map(perDocument.map((group) => [group._id.toString(), group.n]));
   const ids = new Set(rows.map((row) => row._id.toString()));
 
-  console.log(`Database: ${db.databaseName}`);
+  console.log(`Database: ${db.databaseName} · model: ${embeddingId}`);
   for (const row of rows) {
     const analysed = row.processingStatus === 'READY' || row.processingStatus === 'FAILED';
-    const state = row.indexedAt
+    const state = row.indexModel === embeddingId
       ? `indexed (${row.chunkCount ?? 0})`
       : !row.textLength
         ? 'no text'
         : analysed
-          ? 'waiting'
+          ? row.indexModel
+            ? 'other model'
+            : 'waiting'
           : 'analysis first';
     const retry = row.indexRetryAt && +row.indexRetryAt > now
       ? ` · retry in ${Math.ceil((+row.indexRetryAt - now) / 60_000)} min`

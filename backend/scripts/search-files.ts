@@ -1,7 +1,7 @@
 /**
  * Semantic search on local files, without the database: same text extraction, chunking and
  * embeddings as the app, ranked by cosine similarity (what the Atlas index uses).
- * Useful to check the embeddings and to choose a minimum score. Uses the NVIDIA quota: one
+ * Useful to check the embeddings and to choose a minimum score. Uses the free embedding quota: one
  * embedding call per 32 chunks, plus one for the question.
  *
  * Run from backend/:

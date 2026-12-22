@@ -26,7 +26,7 @@ const ERROR_MESSAGES: Record<AiErrorReason, string> = {
 };
 const STUCK_MESSAGE = 'L’analyse n’a pas pu aboutir. Relancez-la dans un instant.';
 
-/** After an AI service error (NVIDIA down, quota), a document waits this long before indexing again. */
+/** After an AI service error (provider down, quota), a document waits this long before indexing again. */
 const INDEX_RETRY_MS = 10 * 60_000;
 
 type IndexOutcome = 'indexed' | 'none' | 'paused';
@@ -36,8 +36,8 @@ type IndexOutcome = 'indexed' | 'none' | 'paused';
  * every analysed document with text into chunks and embed them for semantic search.
  *
  * Analysis comes first: after each indexed document the worker looks for new uploads again.
- * Indexing pauses until the next tick after any failure, so an NVIDIA outage costs about one call
- * a minute, not one per document.
+ * Indexing pauses until the next tick after any failure, so an outage of the embedding API costs
+ * about one call a minute, not one per document.
  *
  * The documents' `processingStatus` IS the queue: nothing is kept in memory, so a restart loses
  * nothing. One document at a time (free-tier rate limits). Each run claims a document with an
@@ -239,7 +239,8 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
           // Analysis over (FAILED ones too: searchable even when the LLM is down), with text.
           processingStatus: { $in: ['READY', 'FAILED'] },
           textLength: { $gt: 0 },
-          indexedAt: null,
+          // Never indexed, or indexed with another model (after a switch of provider).
+          indexModel: { $ne: this.ai.embeddingId },
           // `$not` forms also match documents from before Day 7, which have none of these fields.
           indexAttempts: { $not: { $gte: MAX_INDEX_ATTEMPTS } },
           indexRetryAt: { $not: { $gt: now } },
@@ -264,7 +265,13 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
       const vectors = await this.ai.embedPassages(chunks);
       await this.chunks.replace(id, doc.case, chunks, vectors);
       const saved = await this.documentModel.updateOne(owned, {
-        $set: { indexedAt: new Date(), chunkCount: chunks.length, indexTruncated: truncated },
+        $set: {
+          indexedAt: new Date(),
+          indexModel: this.ai.embeddingId,
+          chunkCount: chunks.length,
+          indexTruncated: truncated,
+          indexAttempts: 0, // only failures since the last success count
+        },
         $unset: { indexRunId: 1, indexStartedAt: 1, indexRetryAt: 1 },
       });
       const seconds = ((Date.now() - started) / 1000).toFixed(1);

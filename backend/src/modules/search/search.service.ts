@@ -66,11 +66,12 @@ export class SearchService {
 
     const [queryVector, pendingCount] = await Promise.all([
       this.embedQuery(dto.q),
-      // Documents with text still waiting for the index (being analysed, or NVIDIA was down).
+      // Documents with text still waiting for the index (being analysed, the embedding API was
+      // down, or indexed with another model).
       this.documentModel.countDocuments({
         case: { $in: caseIds },
         textLength: { $gt: 0 },
-        indexedAt: null,
+        indexModel: { $ne: this.ai.embeddingId },
         indexAttempts: { $not: { $gte: MAX_INDEX_ATTEMPTS } },
       }),
     ]);
@@ -79,9 +80,14 @@ export class SearchService {
     if (hits.length === 0) return { results: [], pendingCount };
 
     // Look the documents up again, with the same case filter: a chunk left behind by a deleted
-    // document never shows, and titles are always the current ones.
+    // document never shows, and titles are always the current ones. Documents still indexed with
+    // another model are left out: their scores mean nothing for this question's vector.
     const documents = await this.documentModel
-      .find({ _id: { $in: [...new Set(hits.map((hit) => hit.document.toString()))] }, case: { $in: caseIds } })
+      .find({
+        _id: { $in: [...new Set(hits.map((hit) => hit.document.toString()))] },
+        case: { $in: caseIds },
+        indexModel: this.ai.embeddingId,
+      })
       .select('title fileType category language case client')
       .populate<Pick<FoundDocument, 'case' | 'client'>>([
         { path: 'case', select: 'reference title status' },
