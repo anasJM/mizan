@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 22 Dec 2026 (Day 9 in progress: dashboard merged, 6 steps left)
-**Current day in plan:** Day 9, steps 1 and 2 of 8 done (dashboard). On schedule
+**Last updated:** 22 Dec 2026 (Day 9 in progress: steps 1 to 6 merged and deployed, 2 left)
+**Current day in plan:** Day 9, steps 1 to 6 of 8 done (dashboard, date → event, notifications). On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -119,54 +119,65 @@
 ## Current feature (in progress)
 **Goal (Day 9):** close the core loop. A date found by the AI becomes a hearing or a deadline, everyone is reminded in time, and it all shows on the dashboard. 8 steps, one branch and PR per feature, stop after each step for Anas's manual test and "go ahead with step N". Auto mode within a step.
 
-**Done**
-- Step 1, `GET /dashboard` (`869cf2b`): next 6 hearings/meetings from the start of today (no end date), deadlines overdue or due within 30 days in ongoing cases (8 shown, full `total` and `overdueCount`), 5 latest documents, `stats` for admins only (field absent for others). 14 API checks on `mizan-dev`
-- Step 2, dashboard page (`76e8774`): also `?tab=` on `/dossiers/:id` and `?date=` on `/calendrier`, so links open the right place. 16 browser checks on `mizan-dev`; build and lint in both apps, 64 unit tests
+**Done** (all merged into `main` and deployed)
+- Steps 1 and 2, dashboard (PR #17): `GET /dashboard`, `/tableau-de-bord`, `?tab=` on `/dossiers/:id`, `?date=` on `/calendrier`. 14 API and 16 browser checks
+- Steps 3 and 4, date → event (PR #18):
+  - `sourceDocument?` on `POST /events` (same case, never editable); a HEARING created from a document on a day that already has one in the case → 409, by hand stays possible
+  - `GET /cases/:id/events` (latest first, 200 max), `manageEvents` in the case permissions
+  - analysis card: "Créer l'audience", "Créer le rendez-vous", "Ajouter l'échéance" for dates from today on, or "Déjà au calendrier" / "Déjà dans les échéances"; pre-filled forms with the case locked
+  - "Agenda" tab on a case (`?tab=events`), "Créé depuis : [document]" in the event details
+  - 41 API and 31 browser checks (the browser ones with hand-written AI results)
+- Steps 5 and 6, notifications (PR #19):
+  - `NotificationScheduler`: every 60 s, sends what is due and missing (hearings and deadlines D-7 and D-1, each event's own reminder); started by `main.ts` only
+  - finished or failed analysis → the uploader; moved / deleted / done → notifications removed; renamed → title follows; lost case access → hidden
+  - `GET /notifications` (latest 20 + `unreadCount`), `PATCH /notifications/read` (`until`), `PATCH /notifications/:id/read`
+  - bell in the top bar, refreshed every 60 s, paused when the tab is hidden; "pas encore actives" removed from the event form
+  - 41 API checks (two backends at once, no duplicate) and 22 browser checks
+- 86 unit tests, build and lint in both apps
+- Production, checked with curl only: `/health` OK, `/cases/:id/events` and `/notifications` answer 401 without a cookie
 
 **Files created**
 - `backend/src/modules/dashboard/`: `dashboard.module.ts`, `.controller.ts`, `.service.ts`, `.policy.ts`, `.types.ts`
-- `frontend/src/components/dashboard/`: `dashboard-view.tsx`, `dashboard-stats.tsx`
+- `backend/src/modules/calendar/case-events.controller.ts`
+- `backend/src/modules/notifications/`: `notifications.module.ts`, `.controller.ts`, `.service.ts`, `.types.ts`, `notification-scheduler.ts`, `due-reminders.ts`, `due-reminders.spec.ts`, `dto/mark-all-read.dto.ts`, `schemas/notification.schema.ts`
+- `frontend/src/components/`: `dashboard/dashboard-view.tsx`, `dashboard/dashboard-stats.tsx`, `calendar/event-draft.ts`, `cases/case-events.tsx`, `documents/document-dates.tsx`, `documents/ai-date-notice.tsx`, `layout/notification-bell.tsx`
 
 **Files changed**
-- `backend/src/app.module.ts`
-- `backend/src/modules/calendar/`: `calendar.module.ts` (exports `EventsService`), `events.service.ts` (`upcoming`)
-- `backend/src/modules/cases/`: `case-deadlines.service.ts` (`pending`, `toItems`), `cases.service.ts` (`countByStatus`), `cases.types.ts` (`PendingDeadlines`)
-- `backend/src/modules/clients/clients.service.ts` (`countActive`), `backend/src/modules/documents/documents.service.ts` (`countByStatus`)
+- `backend/src/`: `app.module.ts`, `main.ts`
+- `backend/src/modules/ai/`: `ai.module.ts`, `document-analysis.worker.ts` (`notifyUploader`)
+- `backend/src/modules/calendar/`: `calendar.module.ts`, `events.service.ts`, `events.types.ts`, `dto/create-event.dto.ts`, `dto/update-event.dto.ts`, `schemas/calendar-event.schema.ts`
+- `backend/src/modules/cases/`: `cases.module.ts`, `case-deadlines.service.ts`, `cases.service.ts`, `cases.types.ts`
+- `backend/src/modules/clients/clients.service.ts`
+- `backend/src/modules/documents/`: `documents.module.ts`, `documents.service.ts`
 - `frontend/src/app/(dashboard)/`: `tableau-de-bord/page.tsx`, `calendrier/page.tsx`, `dossiers/[id]/page.tsx`
-- `frontend/src/components/`: `calendar/calendar-view.tsx` (`?date=`), `cases/case-detail.tsx` (`?tab=`), `cases/case-deadlines.tsx`
-- `frontend/src/lib/`: `format.ts` (`relativeDay`, `dueLabel`, `DEADLINE_STATE_STYLES`), `types.ts` (`Dashboard`, `DashboardStats`)
-- Deleted: `frontend/src/components/health-status.tsx` (the `/health` route stays)
+- `frontend/src/components/calendar/`: `calendar-view.tsx`, `event-details-dialog.tsx`, `event-form-dialog.tsx`
+- `frontend/src/components/cases/`: `case-detail.tsx`, `case-deadlines.tsx`, `deadline-form-dialog.tsx`
+- `frontend/src/components/`: `documents/document-analysis-card.tsx`, `layout/topbar.tsx`
+- `frontend/src/lib/`: `format.ts`, `types.ts`
+- Deleted: `frontend/src/components/health-status.tsx`
 - `docs/04-status.md`
 
 **What's left**
-1. **Step 3, API** (branch `feat/date-to-event`):
-   - `sourceDocument?` on events: needs `case`; `DocumentsService.findOne` (404), then same case or 400; never editable; `EventView.sourceDocument: { id, title } | null`
-   - with a `sourceDocument`, a HEARING on a day that already has one in the case → 409; adding it by hand stays possible
-   - `GET /cases/:id/events` (controller in `calendar/`, `findAccessible`, latest first, 200 max); `manageEvents` in `CasePermissions`
-2. **Step 4, UI** (same branch):
-   - analysis card, dates from today on: HEARING "Créer l'audience", MEETING "Créer le rendez-vous", DEADLINE "Ajouter l'échéance", REMINDER nothing; hidden without `permissions.edit` or on an archived case; "Déjà au calendrier" / "Déjà dans les échéances" when the case has the same type and day
-   - `EventFormDialog` gets `prefill` (case locked, 1-day reminder, empty required time when the document gives none). It must be memoized: the form refills itself when the object changes. `DeadlineFormDialog` gets `prefill` and needs only `{ id, reference }`
-   - "Audiences" tab on a case (add `events` to `TABS` in `case-detail.tsx`); "Créé depuis : [document]" in the event details
-3. **Step 5, notifications API** (branch `feat/notifications`, new `modules/notifications/`):
-   - fields `user`, `type`, `key`, `entityId`, `case?`, `details`, `readAt?`; unique `{ user, key }`, 60-day TTL; the frontend writes the French text
-   - hearings and deadlines: automatic D-7 and D-1; any event: its own reminder; case events go to the case's team + participants and creator with access, events without a case to creator + participants; active accounts only
-   - pure, unit-tested `due-reminders.ts` (only the latest milestone reached; archived cases skipped, closed ones too for deadlines)
-   - `NotificationScheduler`: every 60 s, creates what is due and missing; started by `main.ts` after `notificationModel.init()`
-   - finished or failed analysis → the uploader, from `DocumentAnalysisWorker`; `notify()` never throws
-   - moved / deleted / done → its notifications removed; every read filtered on `user` and accessible cases
-   - the module registers the Case and CalendarEvent models itself (no circular import)
-4. **Step 6, bell** in `topbar.tsx`: unread badge, latest 20, mark as read, 60-s refresh paused when hidden; remove "pas encore actives" from `event-form-dialog.tsx`
-5. **Step 7, case recommendations** (branch `feat/case-recommendations`, only if time allows): `POST /cases/:id/recommendations`, "Analyse IA" tab, not stored. `generateJson` can take 4 min and Vercel stops at 120 s: use the chat models' limits (25 s, no retry)
-6. **Step 8, close the day:** production check of each PR; `docs/03-architecture.md` (`/dashboard`, `?tab=` / `?date=`, `/cases/:id/events`, `/notifications/*`, new Notification fields, our timer instead of `@nestjs/schedule`); `docs/02-scope.md` (tick the dashboard and what follows, pre-filled form instead of "one click")
+1. **Step 7, case recommendations** (SHOULD, optional; branch `feat/case-recommendations`): `POST /cases/:id/recommendations` and an "Analyse IA" tab on the case (next steps, missing documents, risks), from the document summaries, deadlines and status. Not stored; labelled as suggestions, not legal advice, and "Généré par IA, à vérifier". `generateJson` can take 4 min and Vercel stops at 120 s: use the chat models' limits (25 s per model, no retry)
+2. **Step 8, close the day:**
+   - Anas's production check of PRs #17, #18 and #19
+   - `docs/03-architecture.md`: `/dashboard`, `?tab=` / `?date=`, `/cases/:id/events`, `/notifications/*`; "Agenda" tab (it still says "Audiences"); Notification fields (`user`, `type`, `key`, `entityId`, `case?`, `details`, `readAt?`, 60-day TTL); our 60-s timer instead of `@nestjs/schedule`; `reminderMinutesBefore` is no longer "only stored"
+   - `docs/02-scope.md`: tick the dashboard, workflow automation (pre-filled form instead of "one click") and notifications
 
-**Exact next step:** from an up-to-date `main`, `git switch -c feat/date-to-event`, then step 3 starting with `sourceDocument` in `backend/src/modules/calendar/schemas/calendar-event.schema.ts` and `dto/create-event.dto.ts`.
+**Exact next step:** ask Anas "step 7, or straight to step 8?" (asked on 22 Dec, not answered yet). For step 7: from an up-to-date `main`, `git switch -c feat/case-recommendations`, then show the plan before coding.
 
 **Open bugs and decisions**
-- No known bug in the dashboard. Anas's own click-through and the production check are still to confirm
-- **Local DNS fails again** (22 Dec): `querySrv ETIMEOUT` when the backend starts, on and off (the router's DNS). `1.1.1.1` answers in 0.4 s: set it in Windows
-- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 64 pass
-- Accepted: a future hearing of an archived case still shows on the dashboard, as in the calendar
-- No open decision: see 22 Dec in the decisions log
+- No known bug. Open decision: do step 7 or skip it (recommended: do it, a week is left)
+- Anas hasn't confirmed his own click-throughs of steps 1 to 6 yet. No date from a **real** analysis has been turned into an event so far: test it with `convocation-audience.pdf`, then `correspondance-client.docx` in the same case (it must say "Déjà au calendrier")
+- Accepted limits:
+  - two people creating the same hearing at the same instant can both succeed
+  - two different deadlines of one document on the same day: after adding the first, both say "Déjà dans les échéances" (add the second in the case)
+  - a hearing moved to another day: the document's old date is offered again while it is in the future
+  - reminders can be late when Render sleeps; a hearing added less than 7 days ahead notifies the whole team at once, its author included
+  - a future hearing of an archived case still shows on the dashboard, as in the calendar (but sends no reminder)
+- **Local DNS still fails on and off** (`querySrv` / `queryTxt ETIMEOUT` when the backend starts): set `1.1.1.1` in Windows
+- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 86 pass
+- False "Cannot find module '@/…'" errors in VS Code after switching branches: "TypeScript: Restart TS Server"
 
 ## Next
 - [ ] Anas: browser check of Day 6 (deployed or local):
@@ -176,9 +187,7 @@
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
 - [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (over all files the search misses the petition)
-- [ ] **Day 9:** steps 3 to 8, see "Current feature" above
-- [ ] Day 9: when notifications work, remove "les notifications ne sont pas encore actives" from the event form (`event-form-dialog.tsx`)
-- [ ] Day 9 ("Créer l'audience"): the same hearing appears in several documents (convocation, letter, invoice), so don't create duplicate events; offer it for future dates only (the AI also labels some past sessions `HEARING`)
+- [ ] **Day 9:** steps 7 and 8, see "Current feature" above
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
 
@@ -292,6 +301,10 @@
 | 22 Dec 2026 | Analysis notifications go to the uploader only; hearings and deadlines to the case's team | 8 uploads would be 8 notifications for everyone |
 | 22 Dec 2026 | Reminders: our own 60-s timer that creates what is due and missing, not `@nestjs/schedule` | catches up after Render slept; Nest crons would also start inside `npm run seed` |
 | 22 Dec 2026 | Dashboard hearings have no end date; deadlines only from ongoing cases | the demo hearings are a month away; nobody works on closed cases |
+| 22 Dec 2026 | The case's events tab is called "Agenda", not "Audiences" | it also lists meetings and reminders |
+| 22 Dec 2026 | A second hearing on the same day is refused only when it is created from a document (case + type + day, checked in the service, no unique index) | the convocation, the letter and the invoice announce the same hearing; two real hearings on one day stay possible by hand |
+| 22 Dec 2026 | A reminder stays due from its moment until the event; the event's start is part of its unique key | sent late rather than never when Render slept; a moved hearing is announced again |
+| 22 Dec 2026 | Notifications store facts, the frontend writes the French text when the bell opens | "demain" becomes "aujourd'hui" the next day |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model
