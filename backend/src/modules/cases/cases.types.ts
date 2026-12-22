@@ -92,6 +92,8 @@ export type CasePermissions = {
   changeStatus: boolean;
   manageDeadlines: boolean;
   manageDocuments: boolean;
+  /** Add, edit and delete hearings, meetings and reminders of the case. */
+  manageEvents: boolean;
 };
 
 /** A case as `GET /cases/:id` returns it. */

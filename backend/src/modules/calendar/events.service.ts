@@ -12,8 +12,9 @@ import { ActivityService } from '../activity/activity.service.js';
 import { CaseDeadlinesService } from '../cases/case-deadlines.service.js';
 import { CasePolicy } from '../cases/cases.policy.js';
 import { CASE_ARCHIVED } from '../cases/cases.service.js';
-import { todayDay } from '../cases/deadline-dates.js';
+import { dateToDay, todayDay } from '../cases/deadline-dates.js';
 import type { CaseAssignment, CaseStatus } from '../cases/cases.types.js';
+import { DocumentsService } from '../documents/documents.service.js';
 import { UsersService } from '../users/users.service.js';
 import type { AuthUser } from '../users/users.types.js';
 import type { CalendarQueryDto } from './dto/calendar-query.dto.js';
@@ -22,6 +23,7 @@ import type { UpdateEventDto } from './dto/update-event.dto.js';
 import { DAY_MS, eventTimesError } from './event-times.js';
 import { EventPolicy } from './events.policy.js';
 import {
+  MAX_CASE_EVENTS,
   MAX_EVENT_DAYS,
   MAX_RANGE_DAYS,
   type CalendarView,
@@ -34,6 +36,10 @@ const EVENT_NOT_FOUND = 'Événement introuvable';
 const BAD_RANGE = `La période doit durer entre 1 minute et ${MAX_RANGE_DAYS} jours`;
 const UNKNOWN_PARTICIPANT = 'Un participant est introuvable';
 const INACTIVE_PARTICIPANT = 'Un compte désactivé ne peut pas être ajouté aux participants';
+const SOURCE_WITHOUT_CASE = 'Un événement créé depuis un document doit être lié à un dossier';
+const SOURCE_OF_ANOTHER_CASE = 'Ce document appartient à un autre dossier';
+const HEARING_EXISTS =
+  'Ce dossier a déjà une audience ce jour-là. Pour en ajouter une autre, passez par le calendrier.';
 const CHANGED_MEANWHILE =
   'L’événement vient d’être modifié par quelqu’un d’autre. Rechargez la page.';
 
@@ -47,6 +53,7 @@ type PopulatedCase = Assignees & {
 };
 type PopulatedPaths = {
   case?: PopulatedCase | null;
+  sourceDocument?: { _id: Types.ObjectId; title: string } | null;
   participants: { _id: Types.ObjectId; name: string; isActive: boolean }[];
   createdBy: { _id: Types.ObjectId; name: string } | null;
 };
@@ -54,6 +61,7 @@ type PopulatedEvent = Omit<CalendarEventDocument, keyof PopulatedPaths> & Popula
 
 const POPULATE: PopulateOptions[] = [
   { path: 'case', select: 'reference title status client assignedLawyers assignedAssistants' },
+  { path: 'sourceDocument', select: 'title' },
   { path: 'participants', select: 'name isActive' },
   { path: 'createdBy', select: 'name' },
 ];
@@ -68,6 +76,7 @@ export class EventsService {
     @InjectModel(CalendarEvent.name) private readonly eventModel: Model<CalendarEvent>,
     private readonly caseAccess: CaseAccessService,
     private readonly deadlinesService: CaseDeadlinesService,
+    private readonly documentsService: DocumentsService,
     private readonly usersService: UsersService,
     private readonly activityService: ActivityService,
     private readonly authorization: AuthorizationService,
@@ -119,6 +128,17 @@ export class EventsService {
     return Promise.all(found.map((event) => this.toView(actor, event)));
   }
 
+  /** Every event of one case, latest first. 404 when the case isn't the user's. */
+  async listForCase(actor: AuthUser, caseId: string): Promise<EventView[]> {
+    const kase = await this.caseAccess.findAccessible(actor, caseId);
+    const found = await this.eventModel
+      .find({ case: kase._id })
+      .sort({ start: -1, _id: -1 })
+      .limit(MAX_CASE_EVENTS)
+      .populate<PopulatedPaths>(POPULATE);
+    return Promise.all(found.map((event) => this.toView(actor, event)));
+  }
+
   async findOne(actor: AuthUser, id: string): Promise<EventView> {
     return this.toView(actor, await this.findVisible(actor, id));
   }
@@ -135,6 +155,9 @@ export class EventsService {
     checkTimes(start, end ?? null);
     const participants = dto.participants ?? [];
     await this.checkNewParticipants(participants, kase);
+    if (dto.sourceDocument) {
+      await this.checkSource(actor, dto.sourceDocument, kase?._id ?? null, dto.type, start);
+    }
 
     const created = await this.eventModel.create({
       title: dto.title,
@@ -143,6 +166,7 @@ export class EventsService {
       end,
       location: dto.location,
       case: kase?._id,
+      sourceDocument: dto.sourceDocument,
       participants,
       reminderMinutesBefore: dto.reminderMinutesBefore,
       createdBy: actor.id,
@@ -288,6 +312,35 @@ export class EventsService {
     }
   }
 
+  /**
+   * An event created from a document's date: the document must be one of the case's (404 when the
+   * user can't see it). The convocation, the letter and the invoice often announce the same
+   * hearing, so a second one on that day is refused; adding it by hand stays possible.
+   */
+  private async checkSource(
+    actor: AuthUser,
+    documentId: string,
+    caseId: Types.ObjectId | null,
+    type: EventType,
+    start: Date,
+  ): Promise<void> {
+    if (!caseId) throw new BadRequestException(SOURCE_WITHOUT_CASE);
+    const source = await this.documentsService.findOne(actor, documentId);
+    if (source.case?.id !== caseId.toString()) {
+      throw new BadRequestException(SOURCE_OF_ANOTHER_CASE);
+    }
+    if (type !== 'HEARING') return;
+    // The UTC day, which is Morocco's day too (see deadline-dates.ts).
+    const day = new Date(`${dateToDay(start)}T00:00:00.000Z`);
+    const nextDay = new Date(day.getTime() + DAY_MS);
+    const existing = await this.eventModel.exists({
+      case: caseId,
+      type: 'HEARING',
+      start: { $gte: day, $lt: nextDay },
+    });
+    if (existing) throw new ConflictException(HEARING_EXISTS);
+  }
+
   /** On the client's timeline, for events of a case only: the others concern no client. */
   private async log(
     actor: AuthUser,
@@ -326,6 +379,9 @@ export class EventsService {
             title: kase.title,
             status: kase.status,
           }
+        : null,
+      sourceDocument: event.sourceDocument
+        ? { id: event.sourceDocument._id.toString(), title: event.sourceDocument.title }
         : null,
       participants: event.participants.map((user) => ({
         id: user._id.toString(),

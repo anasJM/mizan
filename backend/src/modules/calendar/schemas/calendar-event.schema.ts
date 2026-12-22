@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema, type HydratedDocument, type Types } from 'mongoose';
 import { Case } from '../../cases/schemas/case.schema.js';
+import { LegalDocument } from '../../documents/schemas/legal-document.schema.js';
 import { User } from '../../users/schemas/user.schema.js';
 import { EVENT_TYPES, type EventType } from '../events.types.js';
 
@@ -29,6 +30,10 @@ export class CalendarEvent {
   // Chosen at creation, never changed: moving an event would change who can see it.
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: Case.name })
   case?: Types.ObjectId;
+
+  // The document whose AI-found date became this event. Same case as the event, set at creation only.
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: LegalDocument.name })
+  sourceDocument?: Types.ObjectId;
 
   @Prop({ type: [{ type: MongooseSchema.Types.ObjectId, ref: User.name }], default: [] })
   participants: Types.ObjectId[];

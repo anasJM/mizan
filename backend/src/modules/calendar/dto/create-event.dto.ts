@@ -55,6 +55,11 @@ export class CreateEventDto {
   @IsMongoId()
   case?: string;
 
+  // The document the date comes from: needs `case`, and must belong to it.
+  @ValidateIf(sent)
+  @IsMongoId()
+  sourceDocument?: string;
+
   @ValidateIf(sent)
   @IsArray()
   @ArrayMaxSize(MAX_PARTICIPANTS)
