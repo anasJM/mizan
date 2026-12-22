@@ -51,7 +51,7 @@ mizan/
 │           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, retrieval-embeddings.ts, rag.ts, prompts/, chains/
 │           ├── search/          # RetrievalService (access-filtered vector search, shared with the assistant), POST /search/semantic
 │           ├── assistant/       # RAG chat: POST /assistant/chat, saved private conversations
-│           ├── calendar/
+│           ├── calendar/        # /events: hearings, meetings, reminders (+ case deadlines, read-only)
 │           ├── dashboard/
 │           ├── notifications/
 │           ├── access/          # CaseAccessService: which cases a user can see
@@ -124,7 +124,13 @@ All schemas have `timestamps: true`.
 - **Atlas Vector Search index** `chunk_vector_index` (`ai/vector-index.ts`): `embedding` (1024 dimensions, cosine), `case` and `document` as filter fields. Created by `scripts/create-vector-index.ts` (see "Deployment notes"). The backend logs a warning at startup when it is missing, has other dimensions or isn't queryable yet: `$vectorSearch` on a missing index returns **no results and no error**
 - Size: 1024 doubles ≈ 8 KB per chunk, so the 500 MB free cluster holds roughly 50,000 chunks; a document is cut at 200 chunks (`indexTruncated`)
 
-**Event**: `title`, `type: 'HEARING'|'MEETING'|'REMINDER'|'DEADLINE'`, `start`, `end?`, `location?`, `case? → Case`, `client? → Client`, `participants → User[]`, `reminderMinutesBefore?`, `sourceDocument? → Document` (when created by automation), `createdBy → User`
+**Event** (`calendar/schemas/`, class `CalendarEvent`, collection `events`, Day 8): `title`, `type: 'HEARING'|'MEETING'|'REMINDER'`, `start`, `end?`, `location?`, `case? → Case`, `participants → User[]` (max 20), `reminderMinutesBefore?` (0 to 43,200 = 30 days; only stored until the Day 9 notifications), `createdBy → User`. Day 9 adds `sourceDocument? → Document`
+- **No `DEADLINE` type:** deadlines stay in their case; `GET /events` returns them next to the events, read-only
+- **No `client`:** it's the case's client
+- **`case` never changes:** moving an event would change who can see it. A wrong case = delete and create again
+- **Times are instants with an offset** (`2027-01-21T09:30:00Z` or `+01:00`): without one the API answers 400 instead of guessing the time zone (`calendar/event-times.ts`, unit-tested). `end` after `start`, 31 days at most
+- **Participants** being added must be active and, on a case event, have access to the case (400 with the name otherwise)
+- Indexes: `{ case, start }`, `{ createdBy, start }`, `{ participants, start }`
 
 **Notification**: `user → User`, `type`, `message`, `link?`, `read`, `createdAt`
 
@@ -161,7 +167,10 @@ All schemas have `timestamps: true`.
 - **`CasePolicy`** (`cases/cases.policy.ts`): `create` = ADMIN or LAWYER (route check). Record abilities, checked in the services with `AuthorizationService.authorize()` **after** the 404 check, so the order is always 404 → 403: `edit` and `changeStatus` (incl. archive) = admin or an assigned lawyer; `manageDeadlines` and `manageDocuments` (upload, edit) = admin or anyone assigned (assistants too); `deleteDocuments` = admin or an assigned lawyer. `GET /cases/:id` returns `permissions: { edit, changeStatus, manageDeadlines, manageDocuments }` and `GET /documents/:id` returns `permissions: { edit, delete, reanalyze }` (`reanalyze` = `edit` and the analysis FAILED on a document with text), from `AuthorizationService.can()`, so the UI shows buttons without repeating the rules
   - `@nestjs/authorization` finds `@Policy()` classes app-wide, so `DocumentsService` calls `authorize(CasePolicy, …)` without importing `CasesModule`
   - A document of a case the user can't access answers **404 "Document introuvable"**, like a missing one; then 403; then 400 if the case is archived
-- Events visible to a user: events they created or participate in + events linked to their accessible cases
+- **Events** (`EventsService.visibleFilter`):
+  - with a case: visible to the people who can access the case, and nobody else, not even its creator or a participant who left the case. Everyone on the case edits and deletes (`CasePolicy.manageEvents`, assistants too); read-only when the case is archived
+  - without a case: the creator, the participants and admins see it; the creator and admins edit and delete (`EventPolicy.manage`)
+  - always 404 → 403 → 400 archived. Changes to case events appear on the client's timeline (`entityType: 'EVENT'`)
 - **Search and RAG respect permissions:** `$vectorSearch` always has `filter: { case: { $in: <the user's accessible case IDs> } }` (or the one case picked, after `findAccessible`). The filter runs inside the vector search, before the top results are chosen, so another case's chunks can neither show nor push the user's results out of the list. The documents are then looked up again with the same case filter
 - Global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`), DTOs with class-validator
 - `helmet`, CORS limited to the frontend URL, `@nestjs/throttler` on login and AI endpoints. AI endpoints are keyed on the **user id** (`common/utils/user-tracker.ts`), for the same reason as login: behind the Vercel rewrite the IP changes on every request. `POST /documents/:id/analyze`: 10/min per user; `POST /search/semantic`: 20/min per user; `POST /assistant/chat`: 10/min per user
@@ -447,7 +456,7 @@ sequenceDiagram
 - **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
 
 ## API conventions
-- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents` (multipart `POST`), `/documents/:id` (`GET`/`PATCH`/`DELETE` → 204), `/documents/:id/file?download=1`, `/documents/:id/analyze` (`POST` → 200, re-run a failed AI analysis), `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events`, `/dashboard`, `/notifications`
+- REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents` (multipart `POST`), `/documents/:id` (`GET`/`PATCH`/`DELETE` → 204), `/documents/:id/file?download=1`, `/documents/:id/analyze` (`POST` → 200, re-run a failed AI analysis), `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events?from=&to=` (events and case deadlines of a period, 100 days max, not paginated), `/events/:id` (`GET`/`PATCH`/`DELETE` → 204), `/dashboard`, `/notifications`
 - List endpoints support `?page=&limit=&q=` and return `{ data, total, page, limit }`
 - Errors: NestJS HTTP exceptions → `{ statusCode, message }`; the frontend shows French messages
   - A chat answer can take up to ~60 s (main model, then backup): `next.config.ts` sets `experimental.proxyTimeout` to 120 s, like Vercel's limit (the local proxy stops at 30 s by default). A 504 shows "Serveur indisponible. Réessayez dans un instant."

@@ -64,6 +64,23 @@ export const DOCUMENT_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> =
   DELETED: "Document supprimé",
 };
 
+/** Titles of history entries about a hearing, meeting or reminder of a case. */
+export const EVENT_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> = {
+  CREATED: "Événement ajouté au calendrier",
+  UPDATED: "Événement modifié",
+  DELETED: "Événement supprimé",
+};
+
+export const EVENT_FIELD_LABELS: Record<string, string> = {
+  title: "Titre",
+  type: "Type",
+  start: "Début",
+  end: "Fin",
+  location: "Lieu",
+  participants: "Participants",
+  reminderMinutesBefore: "Rappel",
+};
+
 /** Titles of history entries about a case (the client's labels above are for the client itself). */
 export const CASE_ACTIVITY_LABELS: Partial<Record<ActivityAction, string>> = {
   CASE_OPENED: "Dossier ouvert",

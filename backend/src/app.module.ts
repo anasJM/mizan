@@ -7,6 +7,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { validate, type Env } from './config/env.validation.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CalendarModule } from './modules/calendar/calendar.module.js';
 import { CasesModule } from './modules/cases/cases.module.js';
 import { ClientsModule } from './modules/clients/clients.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
@@ -40,6 +41,7 @@ import { UsersModule } from './modules/users/users.module.js';
     DocumentsModule,
     SearchModule,
     AssistantModule,
+    CalendarModule,
   ],
 })
 export class AppModule {}

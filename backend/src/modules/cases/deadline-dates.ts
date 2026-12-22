@@ -15,8 +15,8 @@ export function dateToDay(date: Date): string {
 }
 
 /**
- * Today in UTC. Morocco is on UTC+1 (UTC+0 during Ramadan), so for about an hour after
- * midnight the server's "today" is still yesterday: an overdue count can lag by that hour.
+ * Today in UTC, which is Morocco's day too: the country went back to UTC+0 for good on
+ * 20 September 2026 (before that it was on UTC+1, except during Ramadan).
  */
 export function todayDay(): string {
   return dateToDay(new Date());
