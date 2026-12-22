@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 22 Dec 2026 (Day 7 checked with Jina embeddings; PR #12 waits for the production setup, then the merge)
-**Current day in plan:** Day 7 (embeddings + semantic search), code and checks done; browser check, production setup and merge left. Day 8 next. On schedule
+**Last updated:** 22 Dec 2026 (Day 7 merged, deployed and checked in production)
+**Current day in plan:** Day 7 done. Day 8 next (RAG chat + calendar). On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -94,14 +94,17 @@
   - Deployed (20 Dec, 17:05): `NVIDIA_API_KEY` on Render; PR #10 merged with a merge commit; `/health` OK; `POST /documents/:id/analyze` answers 401 without a cookie on Render and through the Vercel rewrite (404 before the deploy), so the new code started with a valid env
   - **Not verified yet:** the UI in a browser (no automation tool here), and the SIGTERM shutdown hook (only testable on Render)
 
-## In progress
-- **Day 7** (branch `feat/semantic-search`, draft PR #12, **not merged yet: see "Next"**)
+- **Day 7** (PR #12, merged and deployed)
   - Built (21 Dec): vector index script (`mizan-dev` done), chunking + `DocumentChunk` + `AiService.embedPassages/embedQuery`, indexing queue in the worker (automatic backfill), chunks deleted with the document, `POST /search/semantic`, `/recherche` page, "Indexé pour la recherche" on the document page
   - Added (22 Dec): embeddings switched to **Jina** (`EMBEDDING_PROVIDER`, `RetrievalEmbeddings`), `indexModel` on documents (automatic re-indexing after a switch), results more than 0.10 below the best one left out, warning when the best score is under 0.60, leftover chunks removed at startup, `indexAttempts` reset after a success
   - Verified locally on `mizan-dev`, 21 Dec: index created through the driver in ~20 s and safe to run twice; embedding outage path; search API (401, 400 × 5, 404 × 2, 200 empty, French 503, 429 after 20/min); login redirect on `/recherche`
   - Verified locally on `mizan-dev`, 22 Dec, with real embeddings: 14 documents indexed in 16 s (29 chunks, 0 orphans); FR question → FR + AR convocations; one search per active lawyer and assistant (8), nothing outside their cases; document of another model hidden, then re-indexed; same document indexed twice → no duplicates; backend killed during indexing → recovered (10-min wait simulated); deleted during indexing → chunks removed; leftover chunks removed at startup; 7 env combinations; 27 unit tests, builds and lint in both apps
   - Browser check of `/recherche`, the document page and the upload dialog done by Anas (22 Dec)
-  - **Not verified yet:** production
+  - Deployed (22 Dec): vector index created on `mizan`, `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY` on Render; `POST /search/semantic` 401 without a cookie on Render and through the Vercel rewrite, `/recherche` redirects to login; Render indexing logs and a real production search confirmed by Anas
+
+## In progress
+- **Day 8**, in three PRs: `fix/llm-model`, then `feat/rag-chat` (shared retrieval → RAG chain → `/assistant` API → page), then `feat/calendar` (events API → `/calendrier`)
+- `fix/llm-model` (22 Dec): Nemotron Super + automatic backup, reasoning off, stricter date rules in the analysis prompt. Checked with `scripts/analyze-file.ts`: 8/8 demo files with the main model and with the backup, unknown main model → backup, Qwen as main → backup after 2 min, both down or wrong key → clear error. To do: Anas's test in the app, `LLM_MODEL` on Render, merge
 
 ## Next
 - [ ] Anas: browser check of Day 6 (deployed or local):
@@ -110,14 +113,8 @@
   - "Relancer l'analyse" after a failure (locally: start the backend with a wrong `NVIDIA_API_KEY`)
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
-- [ ] **Day 7, before merging:**
-  - [x] (22 Dec) Anas: browser check of `/recherche` (results, warning on "recette du tajine", case filter incl. archived, Arabic excerpts right to left), "Indexé pour la recherche" on a document page, archived cases still greyed out in the upload dialog
-  - [x] (22 Dec) Anas: create the vector index on production, from `backend/` in PowerShell: `$env:MONGODB_URI = Read-Host "URI prod"`, then `npx tsx scripts/create-vector-index.ts` (must print `Database: mizan`), then `Remove-Item Env:MONGODB_URI`
-  - [x] (22 Dec) Anas: on Render, add `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY`; remove `EMBEDDING_MODEL` if it is there
-  - merge, then on the deployed app: Render log "indexed, N chunks" for each document and no "Vector index … missing"; a search on `/recherche`
 - [ ] **Day 8 (RAG):** retest the weak Arabic questions ("ما هي طلبات المدعي؟", "الفصل التعسفي") with the chat; several copies of the same file fill the top results in `mizan-dev`, so test on a clean case
-- [ ] If NVIDIA stays slow: test Qwen with reasoning off on the 8 demo files before switching it on
-- [ ] Day 9 ("Créer l'audience"): the same hearing appears in several documents (convocation, letter, invoice), so don't create duplicate events
+- [ ] Day 9 ("Créer l'audience"): the same hearing appears in several documents (convocation, letter, invoice), so don't create duplicate events; offer it for future dates only (the AI also labels some past sessions `HEARING`)
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
 
@@ -211,13 +208,20 @@
 | 22 Dec 2026 | Each document stores the model that indexed it (`indexModel`); any other value = hidden from the search and queued again | vectors of two models can't be compared: a switch re-indexes by itself instead of giving wrong results |
 | 22 Dec 2026 | No minimum score: documents more than 0.10 below the best one are left out, and a best score under 0.60 shows a warning (replaces "No minimum score yet") | measured scores overlap ("testament", in no document, 0.616; the right answer to "audience" 0.590), so a fixed limit would hide good results |
 | 22 Dec 2026 | Chunks of documents that no longer exist are removed at each start of the worker | a crash at the wrong moment left a deleted document's text in the database (found by a test) |
+| 22 Dec 2026 | LLM switched to **`nvidia/nemotron-3.5-super-vl-120b-a12b`**, reasoning off, for the analysis and the chat (replaces "Keep Qwen") | Qwen stopped answering; Super got 8/8 demo files right in 6–15 s and answers chat questions in 2–4 s |
+| 22 Dec 2026 | Automatic backup model (`LLM_FALLBACK_MODEL`, Nemotron Lightning), our own loop instead of LangChain's `withFallbacks`; 60 s timeout per try (was 150 s) | free models go down one at a time; `withFallbacks` switches without a word, we log it; both models still fit under the worker's 10-min limit |
+| 22 Dec 2026 | Analysis prompt: no date computed from a contract's duration; `DEADLINE` only for something to do in time | the new models added a lease end date the document never states, and called signatures deadlines |
+| 22 Dec 2026 | Calendar: an event linked to a case is visible only to people with access to that case (participants outside the case don't see it) | seeing the event would reveal the case |
+| 22 Dec 2026 | No `DEADLINE` event type: deadlines stay in the case and are shown read-only in the calendar | one source of truth, nothing stored twice |
+| 22 Dec 2026 | Assistant conversations are private to their author, even from the admin | a chat is personal work; answers can quote any of the user's cases |
 
 ## Open questions / blockers
-- ~~NVIDIA embeddings down~~ (since 21 Dec ~17:20): switched to Jina on 22 Dec. The LLM is still on NVIDIA
+- ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model
+- ~~NVIDIA embeddings down~~ (since 21 Dec ~17:20): switched to Jina on 22 Dec. The LLM is still on NVIDIA (another model since 22 Dec)
 - **Jina free key:** 10 million tokens in total (the 8 demo files cost ~4,500) and about 100 requests a minute; a 429 is retried by the worker
 - Official submission date: not announced (working to 29 Dec 2026)
-- Qwen 4 used one odd Arabic word in a chat answer, and once in a Day 6 summary ("العلوية" for "العلنية"); the prompt rule "reprends les termes juridiques exacts" fixed the summary. Check Arabic RAG answers on Day 8, switch to the backup LLM if weak
-- **NVIDIA latency** (20 Dec): 15–165 s per short document (spike: ~4 s). Fine in the background, but for the live demo pre-upload the documents and upload only one live; see "Next" for the reasoning-off test
+- (Qwen, replaced on 22 Dec) Qwen 4 used one odd Arabic word in a chat answer, and once in a Day 6 summary ("العلوية" for "العلنية"); the prompt rule "reprends les termes juridiques exacts" fixed the summary. Check Arabic RAG answers on Day 8 with Nemotron Super
+- **NVIDIA latency:** 6–15 s per short document with Nemotron Super (22 Dec), but it changes from day to day (Qwen: 4 s, then 15–165 s, then nothing). For the live demo, pre-upload the documents and upload only one live
 - Day 1 took two calendar days; Days 2–6 were each finished the same day: on schedule
 - ~~Arabic PDFs: decision on Day 6~~: known limitation (20 Dec)
 - ~~Render env before merging Day 5~~: `CLOUDINARY_*` + `CLOUDINARY_FOLDER=mizan` set on Render (19 Dec)

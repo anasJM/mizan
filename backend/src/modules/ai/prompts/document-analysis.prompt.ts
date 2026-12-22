@@ -26,8 +26,8 @@ Tâches :
 4. De 3 à 5 points clés courts.
 5. Dates importantes pour le cabinet : audience, date limite pour produire des pièces ou répondre, signature, échéance de paiement, date d'un jugement.
    - Seulement les dates écrites en entier dans le texte (jour, mois et année), au format AAAA-MM-JJ, avec l'heure HH:mm si le texte la donne.
-   - Ne calcule jamais une date relative (« dans 15 jours ») et ne devine jamais une année absente.
-   - Type : HEARING (audience), MEETING (rendez-vous), DEADLINE (date limite, échéance), REMINDER (autre date utile).
+   - Ne calcule jamais une date (« dans 15 jours », fin d'un contrat « d'une durée de trois ans ») et ne devine jamais une année absente.
+   - Type : HEARING (audience devant un tribunal), MEETING (rendez-vous), DEADLINE (date limite à respecter : payer, répondre, produire des pièces), REMINDER (toute autre date : signature, dépôt, rédaction, fait passé).
    - Aucune date importante : liste vide.
 
 Rédige le résumé, les points clés et les libellés des dates dans la langue du document (en arabe pour un document arabe).

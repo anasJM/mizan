@@ -30,10 +30,18 @@ const envSchema = z
       .string()
       .regex(/^[a-z0-9-]+$/, 'lowercase letters, digits and dashes only')
       .default('mizan-dev'),
-    // AI (NVIDIA API catalog, OpenAI-compatible). Models chosen in the Day 1 spike.
+    // AI (NVIDIA API catalog, OpenAI-compatible). Models measured on 22 Dec 2026, see
+    // docs/03-architecture.md. The fallback answers when the main model fails.
     NVIDIA_API_KEY: z.string().min(1),
     NVIDIA_BASE_URL: z.url().default('https://integrate.api.nvidia.com/v1'),
-    LLM_MODEL: z.string().min(1).default('qwen/qwen4-35b-a3b'),
+    LLM_MODEL: z
+      .string()
+      .min(1)
+      .default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
+    LLM_FALLBACK_MODEL: z
+      .string()
+      .min(1)
+      .default('nvidia/nemotron-3.5-lightning-30b-a3b'),
     // Embeddings for semantic search (Day 7), from NVIDIA or Jina. After a change of provider, model
     // or dimensions the worker re-embeds every document by itself. The dimensions must also match
     // the Atlas Vector Search index (scripts/create-vector-index.ts reads the same value).

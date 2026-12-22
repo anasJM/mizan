@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ChatPromptTemplate } from '@langchain/core/prompts';
 import { ChatOpenAI } from '@langchain/openai';
@@ -24,12 +24,21 @@ export class AiError extends Error {
 }
 
 /**
+ * One try and one retry (timeouts, 429 and 5xx) per model. With the backup model that is
+ * 4 × 60 s = 4 min at most per call, well under the worker's 10-minute "stuck" limit.
+ */
+const LLM_TIMEOUT_MS = 60_000;
+const LLM_MAX_RETRIES = 1;
+
+/**
  * The only place that talks to the AI models, via LangChain: the LLM (NVIDIA API catalog) and the
  * embeddings (NVIDIA or Jina, see EMBEDDING_PROVIDER).
  */
 @Injectable()
 export class AiService {
-  private readonly model: ChatOpenAI;
+  private readonly logger = new Logger(AiService.name);
+  /** The main LLM, then the backup, tried in this order (see withFallback). */
+  private readonly models: ChatOpenAI[];
   private readonly embeddings: RetrievalEmbeddings;
   private readonly queryEmbeddings: RetrievalEmbeddings;
   private readonly dimensions: number;
@@ -42,17 +51,25 @@ export class AiService {
   readonly embeddingId: string;
 
   constructor(config: ConfigService<Env, true>) {
-    this.model = new ChatOpenAI({
-      model: config.get('LLM_MODEL', { infer: true }),
-      apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
-      configuration: { baseURL: config.get('NVIDIA_BASE_URL', { infer: true }) },
-      temperature: 0,
-      // The free endpoint can be very slow (15–165 s for one short document on 20 Dec 2026).
-      // One retry (timeouts, 429 and 5xx): at most ~5 min per document, under the worker's
-      // 10-minute "stuck" limit.
-      timeout: 150_000,
-      maxRetries: 1,
-    });
+    // A Set: the same model twice (backup = main) is tried once.
+    const modelNames = new Set([
+      config.get('LLM_MODEL', { infer: true }),
+      config.get('LLM_FALLBACK_MODEL', { infer: true }),
+    ]);
+    this.models = [...modelNames].map(
+      (model) =>
+        new ChatOpenAI({
+          model,
+          apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
+          configuration: { baseURL: config.get('NVIDIA_BASE_URL', { infer: true }) },
+          temperature: 0,
+          timeout: LLM_TIMEOUT_MS,
+          maxRetries: LLM_MAX_RETRIES,
+          // Reasoning off (sent as is to NVIDIA): these models otherwise "think" for thousands of
+          // characters first, which took up to 95 s, or used up the whole answer (22 Dec 2026).
+          modelKwargs: { chat_template_kwargs: { enable_thinking: false } },
+        }),
+    );
     this.dimensions = config.get('EMBEDDING_DIMENSIONS', { infer: true });
     const provider = config.get('EMBEDDING_PROVIDER', { infer: true });
     const model = config.get('EMBEDDING_MODEL', { infer: true });
@@ -127,14 +144,31 @@ export class AiService {
     input: Record<string, string>,
     name: string,
   ): Promise<T> {
-    const chain = prompt.pipe(
-      this.model.withStructuredOutput<T>(schema, { name, method: 'functionCalling' }),
+    return this.withFallback((model) =>
+      prompt
+        .pipe(model.withStructuredOutput<T>(schema, { name, method: 'functionCalling' }))
+        .invoke(input),
     );
-    try {
-      return await chain.invoke(input);
-    } catch (error) {
-      throw toAiError(error);
+  }
+
+  /**
+   * Runs `call` with the main LLM and, if it fails for any reason, with the backup: NVIDIA's free
+   * models go down one at a time (Qwen on 22 Dec 2026). Our own loop instead of LangChain's
+   * `withFallbacks`, which switches silently: the log must say that the main model is failing.
+   * Throws the last AiError when every model failed.
+   */
+  private async withFallback<T>(call: (model: ChatOpenAI) => Promise<T>): Promise<T> {
+    let failure = new AiError('UNAVAILABLE', 'no model');
+    for (const model of this.models) {
+      try {
+        return await call(model);
+      } catch (error) {
+        failure = toAiError(error);
+        // The reason only, never the prompt or the answer (see AiError).
+        this.logger.warn(`${model.model} failed: ${failure.message}`);
+      }
     }
+    throw failure;
   }
 }
 
