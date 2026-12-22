@@ -10,6 +10,7 @@ import { CasesModule } from './modules/cases/cases.module.js';
 import { ClientsModule } from './modules/clients/clients.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { SearchModule } from './modules/search/search.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -36,6 +37,7 @@ import { UsersModule } from './modules/users/users.module.js';
     ClientsModule,
     CasesModule,
     DocumentsModule,
+    SearchModule,
   ],
 })
 export class AppModule {}

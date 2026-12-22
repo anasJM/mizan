@@ -11,7 +11,7 @@ import { JsonOutputParser } from '@langchain/core/output_parsers';
 import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { ChatOpenAI } from '@langchain/openai';
 import { z } from 'zod';
-import { NvidiaEmbeddings } from '../src/modules/ai/nvidia-embeddings.js';
+import { RetrievalEmbeddings } from '../src/modules/ai/retrieval-embeddings.js';
 
 process.loadEnvFile('.env');
 
@@ -132,7 +132,8 @@ async function testChat(model: string) {
 // ---------------------------------------------------------------- 2. embeddings
 async function testEmbeddings(model: string) {
   const dims = arg('dims');
-  const emb = new NvidiaEmbeddings({
+  const emb = new RetrievalEmbeddings({
+    provider: 'nvidia',
     apiKey,
     model,
     baseUrl: baseURL,

@@ -37,7 +37,7 @@ Claude Code is used for **both planning and coding**. The `docs/` folder is the 
 ## Hard rules
 - Stay inside the scope in `docs/02-scope.md`. If something seems missing, propose it and wait.
 - **Access control:** every query for cases, documents, deadlines, events, search or AI results goes through `CaseAccessService.getAccessibleCaseIds(user)`. Admin sees all; lawyers and assistants only their assigned cases. Never trust a case ID from the request without checking it.
-- **AI:** all model calls go through `AiService` (`backend/src/modules/ai/`), built with LangChain.js. Use current APIs (LCEL, scoped `@langchain/*` packages); no deprecated patterns, no agents. Embeddings use the custom `NvidiaEmbeddings` class (`input_type` passage/query). No API keys in the frontend.
+- **AI:** all model calls go through `AiService` (`backend/src/modules/ai/`), built with LangChain.js. Use current APIs (LCEL, scoped `@langchain/*` packages); no deprecated patterns, no agents. Embeddings use the custom `RetrievalEmbeddings` class (Jina or NVIDIA, passage/query mode). No API keys in the frontend.
 - TypeScript strict, no `any`. NestJS: DTOs with class-validator for every input, business logic in services only.
 - Archive, don't delete, clients and cases.
 - UI text in **French**; code, file names, API paths and commits in English.

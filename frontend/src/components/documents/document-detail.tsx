@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Download, ExternalLink, Pencil, RefreshCw, SearchX } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, FileSearch, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { DeleteDocumentButton } from "@/components/documents/delete-document-button";
 import { DocumentAnalysisCard } from "@/components/documents/document-analysis-card";
@@ -307,6 +307,14 @@ export function DocumentDetail() {
                     {document.textLength > document.textPreview.length && " …"}
                   </p>
                 </details>
+              )}
+              {document.textLength > 0 && (
+                <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <FileSearch className="size-3.5 shrink-0" aria-hidden="true" />
+                  {document.searchIndex
+                    ? `Indexé pour la recherche · ${document.searchIndex.chunkCount} passage${document.searchIndex.chunkCount > 1 ? "s" : ""}${document.searchIndex.truncated ? " (début du texte seulement : document très long)" : ""}`
+                    : "Pas encore indexé pour la recherche (après l'analyse IA)"}
+                </p>
               )}
             </CardContent>
           </Card>

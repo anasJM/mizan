@@ -4,6 +4,7 @@ import type { ChatPromptTemplate } from '@langchain/core/prompts';
 import { ChatOpenAI } from '@langchain/openai';
 import type { z } from 'zod';
 import type { Env } from '../../config/env.validation.js';
+import { RetrievalEmbeddings } from './retrieval-embeddings.js';
 
 export type AiErrorReason = 'RATE_LIMIT' | 'TIMEOUT' | 'INVALID_OUTPUT' | 'UNAVAILABLE';
 
@@ -23,12 +24,22 @@ export class AiError extends Error {
 }
 
 /**
- * The only place that talks to the LLM (NVIDIA API catalog, OpenAI-compatible, via LangChain).
- * Day 7 adds the embeddings and the vector store here.
+ * The only place that talks to the AI models, via LangChain: the LLM (NVIDIA API catalog) and the
+ * embeddings (NVIDIA or Jina, see EMBEDDING_PROVIDER).
  */
 @Injectable()
 export class AiService {
   private readonly model: ChatOpenAI;
+  private readonly embeddings: RetrievalEmbeddings;
+  private readonly queryEmbeddings: RetrievalEmbeddings;
+  private readonly dimensions: number;
+
+  /**
+   * Which model makes the vectors, e.g. "jina-embeddings-v3@1024". Vectors of two models can't be
+   * compared, so each document stores the one it was indexed with (`indexModel`): another value
+   * means "not searchable, index again".
+   */
+  readonly embeddingId: string;
 
   constructor(config: ConfigService<Env, true>) {
     this.model = new ChatOpenAI({
@@ -42,6 +53,68 @@ export class AiService {
       timeout: 150_000,
       maxRetries: 1,
     });
+    this.dimensions = config.get('EMBEDDING_DIMENSIONS', { infer: true });
+    const provider = config.get('EMBEDDING_PROVIDER', { infer: true });
+    const model = config.get('EMBEDDING_MODEL', { infer: true });
+    this.embeddingId = `${model}@${this.dimensions}`;
+    const embeddingParams = {
+      provider,
+      model,
+      dimensions: this.dimensions,
+      ...(provider === 'jina'
+        ? { apiKey: config.get('JINA_API_KEY', { infer: true }) ?? '' } // env validation requires it
+        : {
+            apiKey: config.get('NVIDIA_API_KEY', { infer: true }),
+            baseUrl: config.get('NVIDIA_BASE_URL', { infer: true }),
+          }),
+    };
+    // Indexing runs in the background, so it can be patient: embeddings answered in < 1 s per
+    // batch in the Day 1 spike, 30 s leaves room for a slow day, with 4 retries (429, 5xx,
+    // timeouts) and backoff.
+    this.embeddings = new RetrievalEmbeddings({ ...embeddingParams, timeoutMs: 30_000, maxRetries: 4 });
+    // A search question: someone is waiting, so ~20 s at most (10 s, one retry) before the
+    // "recherche indisponible" message, instead of minutes when the API hangs.
+    this.queryEmbeddings = new RetrievalEmbeddings({ ...embeddingParams, timeoutMs: 10_000, maxRetries: 1 });
+  }
+
+  /**
+   * Embeddings of document chunks (passage mode), in the same order as `texts`.
+   * Throws AiError; INVALID_OUTPUT when the API returns the wrong number or size of vectors
+   * (which would break the vector index silently).
+   */
+  async embedPassages(texts: string[]): Promise<number[][]> {
+    if (texts.length === 0) return [];
+    let vectors: number[][];
+    try {
+      vectors = await this.embeddings.embedDocuments(texts);
+    } catch (error) {
+      throw toAiError(error);
+    }
+    if (vectors.length !== texts.length) {
+      throw new AiError('INVALID_OUTPUT', `${vectors.length} vectors for ${texts.length} texts`);
+    }
+    vectors.forEach((vector) => this.checkVector(vector));
+    return vectors;
+  }
+
+  /** Embedding of a search question (query mode). Throws AiError. */
+  async embedQuery(text: string): Promise<number[]> {
+    let vector: number[] | undefined;
+    try {
+      vector = await this.queryEmbeddings.embedQuery(text);
+    } catch (error) {
+      throw toAiError(error);
+    }
+    if (!vector) throw new AiError('INVALID_OUTPUT', 'no vector');
+    this.checkVector(vector);
+    return vector;
+  }
+
+  /** The index expects EMBEDDING_DIMENSIONS finite numbers per vector. */
+  private checkVector(vector: number[]): void {
+    if (vector.length !== this.dimensions || !vector.every(Number.isFinite)) {
+      throw new AiError('INVALID_OUTPUT', `vector of ${vector.length} dimensions`);
+    }
   }
 
   /**

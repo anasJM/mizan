@@ -143,6 +143,43 @@ export class LegalDocument {
   @Prop({ required: true, default: 0 })
   processingAttempts: number;
 
+  // --- Semantic search index (Day 7): the text's chunks + embeddings in `documentchunks`.
+  // Every document with text gets them once its analysis is over (READY or FAILED); separate
+  // fields from the analysis, so the two never overwrite each other.
+
+  // Set when every chunk is written.
+  @Prop()
+  indexedAt?: Date;
+
+  // The model that made the vectors (AiService.embeddingId, e.g. "jina-embeddings-v3@1024"), set
+  // with indexedAt. The document is searchable only when it is the current model; any other value
+  // (or none) puts it in the indexing queue.
+  @Prop()
+  indexModel?: string;
+
+  @Prop()
+  chunkCount?: number;
+
+  // More than MAX_CHUNKS chunks: the end of the text isn't searchable.
+  @Prop()
+  indexTruncated?: boolean;
+
+  // Claim of the current indexing run (same pattern as processingRunId / processingStartedAt).
+  @Prop()
+  indexRunId?: string;
+
+  @Prop()
+  indexStartedAt?: Date;
+
+  // Not tried again before this time (after an AI service error: provider down, quota).
+  @Prop()
+  indexRetryAt?: Date;
+
+  // Runs that crashed or got unusable vectors since the last success; API errors don't count.
+  // 3 → not tried again.
+  @Prop({ required: true, default: 0 })
+  indexAttempts: number;
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -156,3 +193,5 @@ LegalDocumentSchema.index({ createdAt: -1 });
 LegalDocumentSchema.index({ tags: 1 });
 // The AI worker: the oldest UPLOADED document, and stuck PROCESSING ones.
 LegalDocumentSchema.index({ processingStatus: 1, createdAt: 1 });
+// The indexing queue: the oldest documents not indexed with the current model.
+LegalDocumentSchema.index({ indexModel: 1, createdAt: 1 });
