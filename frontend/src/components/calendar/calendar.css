@@ -1,0 +1,131 @@
+/* react-big-calendar in the Mizan style. Loaded after the library's own stylesheet. */
+
+.mizan-calendar {
+  --cal-line: var(--border);
+  font-size: 0.8125rem;
+}
+.mizan-calendar .rbc-month-view,
+.mizan-calendar .rbc-time-view {
+  border: 1px solid var(--cal-line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+.mizan-calendar :is(.rbc-month-row + .rbc-month-row, .rbc-timeslot-group, .rbc-header, .rbc-time-content, .rbc-time-header-content, .rbc-header + .rbc-header, .rbc-day-bg + .rbc-day-bg, .rbc-time-content > * + * > *) {
+  border-color: var(--cal-line);
+}
+.mizan-calendar .rbc-day-slot .rbc-time-slot {
+  border-top-color: var(--muted);
+}
+.mizan-calendar .rbc-header {
+  padding: 0.5rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-transform: capitalize;
+}
+.mizan-calendar .rbc-time-header .rbc-header {
+  min-height: 2.25rem;
+}
+.mizan-calendar .rbc-date-cell {
+  padding: 0.25rem 0.5rem 0.125rem;
+  font-size: 0.75rem;
+}
+.mizan-calendar .rbc-off-range {
+  color: var(--muted-foreground);
+}
+.mizan-calendar .rbc-off-range-bg {
+  background: var(--background);
+}
+.mizan-calendar .rbc-today {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.mizan-calendar :is(.rbc-date-cell.rbc-now, .rbc-header.rbc-today) {
+  color: var(--primary);
+  font-weight: 600;
+}
+.mizan-calendar .rbc-time-gutter .rbc-timeslot-group {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+.mizan-calendar .rbc-current-time-indicator {
+  height: 2px;
+  background: var(--primary);
+}
+.mizan-calendar .rbc-slot-selection {
+  background: color-mix(in srgb, var(--primary) 70%, transparent);
+}
+.mizan-calendar .rbc-show-more {
+  padding: 0 0.375rem;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.rbc-overlay {
+  --cal-line: var(--border);
+  max-width: 18rem;
+  font-size: 0.8125rem;
+  border-color: var(--cal-line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.rbc-overlay .rbc-overlay-header {
+  border-color: var(--cal-line);
+  text-transform: capitalize;
+}
+
+/* The popup of a busy day is drawn outside .mizan-calendar, hence the double selector. */
+/* Events. Hearings stand out; the type is also written in the tooltip and the details. */
+:is(.mizan-calendar, .rbc-overlay) :is(.rbc-event, .rbc-day-slot .rbc-background-event, .rbc-event.rbc-selected) {
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) * 0.6);
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event:focus-visible,
+:is(.mizan-calendar, .rbc-overlay) .rbc-event:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event :focus-visible {
+  outline: none;
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event:hover {
+  filter: brightness(0.96);
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event-label {
+  font-size: 0.6875rem;
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-hearing {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-meeting {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  color: var(--accent-foreground);
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-reminder {
+  background: var(--secondary);
+  border-color: var(--border);
+  color: var(--secondary-foreground);
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-deadline {
+  background: var(--card);
+  border-color: var(--border);
+  border-left: 3px solid var(--muted-foreground);
+  color: var(--foreground);
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-deadline-overdue {
+  border-left-color: var(--destructive);
+  color: var(--destructive);
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-deadline-soon {
+  border-left-color: var(--warning);
+}
+:is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-deadline-done {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}

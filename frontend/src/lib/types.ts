@@ -121,7 +121,32 @@ export type Case = CaseListItem & {
   };
 };
 
-/** An active user who can be assigned to a case (GET /users/assignable). */
+export type EventType = "HEARING" | "MEETING" | "REMINDER";
+type EventCase = { id: string; reference: string; title: string; status: CaseStatus };
+
+/** A hearing, meeting or reminder. `start` and `end` are instants: show them with lib/firm-time. */
+export type CalendarEvent = {
+  id: string;
+  title: string;
+  type: EventType;
+  start: string;
+  end?: string;
+  location?: string;
+  case: EventCase | null;
+  participants: Assignee[];
+  reminderMinutesBefore?: number;
+  createdBy: { id: string; name: string } | null;
+  /** Edit and delete; false when the case is archived. */
+  permissions: { manage: boolean };
+};
+
+/** A case deadline in the calendar: read-only there. */
+export type CalendarDeadline = Omit<Deadline, "doneAt"> & { case: EventCase };
+
+/** GET /events?from=&to= */
+export type CalendarData = { events: CalendarEvent[]; deadlines: CalendarDeadline[] };
+
+/** An active colleague: case assignees, event participants (GET /users/assignable). */
 export type AssignableUser = { id: string; name: string; role: Role };
 
 export type DocumentFileType = "PDF" | "DOCX";

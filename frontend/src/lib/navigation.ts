@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   Contact,
   FileSearch,
   FileText,
@@ -24,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/clients", label: "Clients", icon: Contact },
   { href: "/dossiers", label: "Dossiers", icon: FolderOpen },
   { href: "/documents", label: "Documents", icon: FileText },
+  { href: "/calendrier", label: "Calendrier", icon: CalendarDays },
   { href: "/recherche", label: "Recherche", icon: FileSearch },
   { href: "/assistant", label: "Assistant IA", icon: Sparkles },
   { href: "/utilisateurs", label: "Utilisateurs", icon: Users, roles: ["ADMIN"] },

@@ -6,6 +6,7 @@ import type {
   ClientType,
   DocumentCategory,
   DocumentLanguage,
+  EventType,
   ProcessingStatus,
   Role,
   SuggestedEventType,
@@ -170,3 +171,25 @@ export const EVENT_TYPE_LABELS: Record<SuggestedEventType, string> = {
   DEADLINE: "Échéance",
   REMINDER: "Date utile",
 };
+
+export const EVENT_TYPES: EventType[] = ["HEARING", "MEETING", "REMINDER"];
+
+/** What the calendar shows; DEADLINE is a case's deadline, not an event type. */
+export const CALENDAR_TYPE_LABELS: Record<EventType | "DEADLINE", string> = {
+  HEARING: "Audience",
+  MEETING: "Rendez-vous",
+  REMINDER: "Rappel",
+  DEADLINE: "Échéance",
+};
+
+/** 1440 → "1 jour avant" */
+export function reminderLabel(minutes: number): string {
+  if (minutes === 0) return "À l'heure de l'événement";
+  const [count, unit] =
+    minutes % 1440 === 0
+      ? [minutes / 1440, "jour"]
+      : minutes % 60 === 0
+        ? [minutes / 60, "heure"]
+        : [minutes, "minute"];
+  return `${count} ${unit}${count > 1 ? "s" : ""} avant`;
+}
