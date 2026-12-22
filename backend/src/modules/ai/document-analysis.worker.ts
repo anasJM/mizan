@@ -75,7 +75,30 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     this.started = true;
     this.timer = setInterval(() => void this.tick(), TICK_MS);
     this.logger.log('AI worker started');
+    void this.removeOrphanChunks();
     void this.tick();
+  }
+
+  /**
+   * Once at startup: chunks whose document no longer exists. Left when the process died while
+   * writing the chunks of a document deleted at that moment. They never show in a search, but a
+   * deleted document's text must not stay in the database.
+   */
+  private async removeOrphanChunks(): Promise<void> {
+    try {
+      // Chunks first, documents second: a document always exists before its chunks, so one
+      // uploaded and indexed in between can't look like an orphan.
+      const withChunks = await this.chunks.documentIds();
+      const existing = await this.documentModel.find({ _id: { $in: withChunks } }).select('_id').lean();
+      const known = new Set(existing.map((doc) => doc._id.toString()));
+      for (const id of withChunks) {
+        if (known.has(id.toString())) continue;
+        const removed = await this.chunks.removeForDocument(id);
+        this.logger.warn(`Document ${id.toString()} no longer exists: ${removed} leftover chunks removed`);
+      }
+    } catch (error) {
+      this.logger.error('Cleanup of leftover chunks failed', error instanceof Error ? error.stack : undefined);
+    }
   }
 
   /** New work (an upload, "Relancer l'analyse"): start now instead of at the next tick. */

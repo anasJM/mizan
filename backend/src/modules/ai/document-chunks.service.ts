@@ -125,6 +125,11 @@ export class DocumentChunksService implements OnApplicationBootstrap {
     await this.chunkModel.deleteMany({ document: documentId, chunkIndex: { $gte: chunks.length } });
   }
 
+  /** The documents that have chunks (some may not exist any more). */
+  documentIds(): Promise<Types.ObjectId[]> {
+    return this.chunkModel.distinct('document');
+  }
+
   /** Every chunk of a document. Returns how many were removed. */
   async removeForDocument(documentId: Types.ObjectId | string): Promise<number> {
     const { deletedCount } = await this.chunkModel.deleteMany({ document: documentId });
