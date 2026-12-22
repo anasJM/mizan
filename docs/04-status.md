@@ -104,7 +104,8 @@
 
 ## In progress
 - **Day 8**, in three PRs: `fix/llm-model`, then `feat/rag-chat` (shared retrieval → RAG chain → `/assistant` API → page), then `feat/calendar` (events API → `/calendrier`)
-- `fix/llm-model` (22 Dec): Nemotron Super + automatic backup, reasoning off, stricter date rules in the analysis prompt. Checked with `scripts/analyze-file.ts`: 8/8 demo files with the main model and with the backup, unknown main model → backup, Qwen as main → backup after 2 min, both down or wrong key → clear error. To do: Anas's test in the app, `LLM_MODEL` on Render, merge
+- `feat/rag-chat` (22 Dec): shared retrieval done (`RetrievalService`, same results as before on 50 searches); RAG chain done (`scripts/ask-files.ts` to try it). Next: `/assistant` API, then the page
+- `fix/llm-model` (PR #13, merged and deployed 22 Dec, production upload checked by Anas): Nemotron Super + automatic backup, reasoning off, stricter date rules in the analysis prompt. Checked with `scripts/analyze-file.ts`: 8/8 demo files with the main model and with the backup, unknown main model → backup, Qwen as main → backup after 2 min, both down or wrong key → clear error.
 
 ## Next
 - [ ] Anas: browser check of Day 6 (deployed or local):
@@ -113,7 +114,8 @@
   - "Relancer l'analyse" after a failure (locally: start the backend with a wrong `NVIDIA_API_KEY`)
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
-- [ ] **Day 8 (RAG):** retest the weak Arabic questions ("ما هي طلبات المدعي؟", "الفصل التعسفي") with the chat; several copies of the same file fill the top results in `mizan-dev`, so test on a clean case
+- [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (over all files the search misses the petition)
+- [ ] Calendar: Morocco is on UTC+0 all year since 20 Sept 2026; a computer without that update is 1 h off, so test 9:30 hearings. Update the old UTC+1 comments in `cases/deadline-dates.ts`
 - [ ] Day 9 ("Créer l'audience"): the same hearing appears in several documents (convocation, letter, invoice), so don't create duplicate events; offer it for future dates only (the AI also labels some past sessions `HEARING`)
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
@@ -211,6 +213,8 @@
 | 22 Dec 2026 | LLM switched to **`nvidia/nemotron-3.5-super-vl-120b-a12b`**, reasoning off, for the analysis and the chat (replaces "Keep Qwen") | Qwen stopped answering; Super got 8/8 demo files right in 6–15 s and answers chat questions in 2–4 s |
 | 22 Dec 2026 | Automatic backup model (`LLM_FALLBACK_MODEL`, Nemotron Lightning), our own loop instead of LangChain's `withFallbacks`; 60 s timeout per try (was 150 s) | free models go down one at a time; `withFallbacks` switches without a word, we log it; both models still fit under the worker's 10-min limit |
 | 22 Dec 2026 | Analysis prompt: no date computed from a contract's duration; `DEADLINE` only for something to do in time | the new models added a lease end date the document never states, and called signatures deadlines |
+| 22 Dec 2026 | Chat: one complete JSON answer, no streaming; 25 s per model, no retry | answers take 2–4 s; citations can be checked before anything is shown |
+| 22 Dec 2026 | Chat: the AI never calculates a total, duration or date the documents don't write | the backup model added a wrong total nobody asked for (89,850 for 90,350 DH) |
 | 22 Dec 2026 | Calendar: an event linked to a case is visible only to people with access to that case (participants outside the case don't see it) | seeing the event would reveal the case |
 | 22 Dec 2026 | No `DEADLINE` event type: deadlines stay in the case and are shown read-only in the calendar | one source of truth, nothing stored twice |
 | 22 Dec 2026 | Assistant conversations are private to their author, even from the admin | a chat is personal work; answers can quote any of the user's cases |

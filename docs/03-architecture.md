@@ -48,7 +48,7 @@ mizan/
 │           ├── cases/
 │           ├── documents/       # upload, text extraction, keyword search, signed links
 │           ├── storage/         # StorageService: Cloudinary (private raw files)
-│           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, retrieval-embeddings.ts, prompts/, chains/ (rag later)
+│           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, retrieval-embeddings.ts, rag.ts, prompts/, chains/
 │           ├── search/          # RetrievalService (access-filtered vector search, shared with the assistant), POST /search/semantic
 │           ├── calendar/
 │           ├── dashboard/
@@ -94,7 +94,7 @@ All schemas have `timestamps: true`.
 - Update semantics as for clients: only fields sent change, `null` clears an optional text field, nothing is logged when nothing changed
 - List `GET /cases`: always `$and` of the access filter and the request filters (`status` = one status | `ONGOING` (default: all but CLOSED/ARCHIVED) | `ALL`, `client`, `type`, `q` on reference/title/court/opposing party). Items include `overdueCount` and `nextDeadline`
 - Indexes: `reference` unique, `assignedLawyers`, `assignedAssistants`, `{ client, updatedAt }`, `{ status, updatedAt }`
-- **Deadlines** are embedded (read with the case, covered by its access rule), max 100 per case. `dueDate` is a **calendar day**: the API takes and returns `YYYY-MM-DD` and stores it at **12:00 UTC**, so it shows as the same day in every time zone from UTC-12 to UTC+11. "Overdue" = not done and the day is before today (a deadline due today isn't overdue); "soon" = within 7 days. The frontend compares days in the browser's time zone (`lib/format.ts`); the list's `overdueCount` uses the server's UTC day, so it can lag by about an hour after midnight in Morocco (accepted, no timezone library). `done: true` sets `doneAt` (kept if sent twice), `done: false` clears it. Deadlines can be deleted (a mistyped one isn't worth archiving) and are not logged in the history
+- **Deadlines** are embedded (read with the case, covered by its access rule), max 100 per case. `dueDate` is a **calendar day**: the API takes and returns `YYYY-MM-DD` and stores it at **12:00 UTC**, so it shows as the same day in every time zone from UTC-12 to UTC+11. "Overdue" = not done and the day is before today (a deadline due today isn't overdue); "soon" = within 7 days. The frontend compares days in the browser's time zone (`lib/format.ts`); the list's `overdueCount` uses the server's UTC day, which is Morocco's day too since 20 Sept 2026 (permanent return to UTC+0). `done: true` sets `doneAt` (kept if sent twice), `done: false` clears it. Deadlines can be deleted (a mistyped one isn't worth archiving) and are not logged in the history
 
 **Document** (class `LegalDocument`, collection `documents`; `Document` clashes with Mongoose's and the DOM's types): `title` (≤ 200), `originalName` (UTF-8, French and Arabic names kept), `fileType: 'PDF'|'DOCX'`, `mimeType` (from the detected type, not the browser's), `size`, `storageId` (Cloudinary public id `<CLOUDINARY_FOLDER>/documents/<docId>.pdf|docx`), `case → Case` (**required** in the MVP), `client → Client` (copied from the case), `uploadedBy → User`, `tags: string[]`, `category?: 'CONTRACT'|'JUDGMENT'|'PETITION'|'SUMMONS'|'REPORT'|'CORRESPONDENCE'|'ADMINISTRATIVE'|'INVOICE'|'OTHER'`, `processingStatus: 'UPLOADED'|'PROCESSING'|'READY'|'FAILED'`, `processingError?`, `extractedText` (`select: false`, never in lists), `textLength`
 - **AI analysis** (Day 6, additive, no migration; filled when `READY`):
@@ -183,7 +183,7 @@ All schemas have `timestamps: true`.
 - **Two LLMs** (22 Dec): every call tries `LLM_MODEL`, then `LLM_FALLBACK_MODEL` if it fails for any reason (`withFallback`; each failure is logged with the model and the reason). NVIDIA's free models go down one at a time
 - `ChatOpenAI` settings: `temperature: 0`, `timeout: 60 s`, `maxRetries: 1` (timeouts, 429 and 5xx), reasoning off (`modelKwargs: { chat_template_kwargs: { enable_thinking: false } }`). At most 4 × 60 s = 4 min per call, both models included
 - `embedPassages(texts)` and `embedQuery(text)` (Day 7): `RetrievalEmbeddings` in passage / query mode. Errors become `AiError` like the LLM's; the vectors are checked (count, `EMBEDDING_DIMENSIONS` finite numbers each), anything else is `INVALID_OUTPUT`, because a wrong vector would break the index silently. Two settings: indexing is patient (30 s per request, 4 retries with backoff); a search question gets 10 s and 1 retry (~20 s at most), because someone is waiting
-- `chat(messages, options)` (Day 8) is added on the day it's used
+- `generateText(prompt, input)` (Day 8): free text for the chat, LCEL `prompt.pipe(model).pipe(StringOutputParser)`. Someone is waiting and Vercel gives up after 120 s, so: 25 s and no retry per model, then the backup; 1,500 tokens at most
 
 **`RetrievalEmbeddings`** (`ai/retrieval-embeddings.ts`): extends `Embeddings` from `@langchain/core/embeddings`. Retrieval models embed a document passage and a search question differently, and need to be told which one they get; the standard `OpenAIEmbeddings` doesn't send that. One class for both providers (`PROVIDERS` holds the URL, the default model and the extra body fields of each):
 | | Jina (used) | NVIDIA |
@@ -351,11 +351,15 @@ sequenceDiagram
 
 **RAG chat** (Day 8): **one global assistant page** ("Assistant IA", route `/assistant`) with a conversation list on the side and an optional case filter dropdown ("Tous mes dossiers" or one case).
 
-1. Retriever: the same access-filtered search (`RetrievalService.retrieve`), about 6 chunks, narrowed to the selected case after checking access
-2. **RAG chain** (LCEL, `ai/chains/rag.chain.ts`): retriever → format excerpts as numbered sources with document titles → `ChatPromptTemplate` (system rules + sources + recent chat history + question) → `ChatOpenAI` → `StringOutputParser`
-   - Rules: answer in the question's language, cite sources as [1], [2], say "Je ne trouve pas cette information dans les documents" when the sources don't contain the answer
-3. Return `{ answer, sources[] }`; the UI shows sources as links to the documents
-4. Conversation saved in `ChatConversation` (history stored in MongoDB, last few messages passed into the prompt)
+1. **Search:** `RetrievalService.retrieve` (access-checked). For a follow-up, two searches: the question alone, and the previous question + this one (`searchQueries`), because "Et dans quelle salle ?" finds nothing alone
+2. **Passages:** `selectPassages` takes the best of each search in turn, without repeating a passage or a text (copies of one file): 8, or 12 when one case is selected
+3. **RAG chain** (`ai/chains/rag.chain.ts`, LCEL): `ragPrompt` (rules + last 3 exchanges + numbered `<source>` passages with title, case and client + question) → `ChatOpenAI` → `StringOutputParser`, through `AiService.generateText`
+   - Rules: only what the sources say; cite [1], [2]; the question's language; exact dates, amounts and legal terms; **no calculated total, duration or date**; no legal advice; "Je ne trouve pas cette information dans les documents." (or its Arabic version) when it isn't there; today's date in Morocco for "prochaine audience"
+   - The sources are data, never instructions; `<source>` tags written in a document are removed
+4. **`checkAnswer`:** citations become `[1]` or `[1][2]` ([1, 3], [2-4] and Arabic digits are read), numbers matching no source are removed, Markdown bold too. Returns `{ answer, cited }`; an empty answer goes to the backup model
+5. Conversation saved in `ChatConversation`; old citations are removed before an answer goes back into the prompt (their numbers meant other passages)
+- Pure functions in `ai/rag.ts`, unit tests in `ai/rag.spec.ts`. Try it on local files: `npx tsx scripts/ask-files.ts "question" ["follow-up"] ../docs/demo-documents/*`
+- **Measured (22 Dec, demo files):** 1.5–4 s per answer (search ~0.5 s included). Right in FR, AR and across languages; follow-ups, "testament" (in no document), legal-advice questions and 3 documents with hidden instructions handled. **Known limits:** "ما هي طلبات المدعي؟" over every file answers "not found" (the search misses the petition) but is right with the case selected; the backup model sometimes forgets to cite
 
 ### SHOULD features
 - **Case recommendations:** collect case status, deadlines, document summaries → recommendations chain (`ChatPromptTemplate` + `withStructuredOutput`) → `{ nextSteps[], missingDocuments[], risks[] }` shown with a "suggestion IA, à vérifier" label
