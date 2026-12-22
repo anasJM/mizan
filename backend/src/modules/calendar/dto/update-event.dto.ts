@@ -29,7 +29,7 @@ const sent = (_dto: UpdateEventDto, value: unknown): boolean => value !== undefi
 
 /**
  * Only the fields sent change; `null` clears `end`, `location` and `reminderMinutesBefore`.
- * No `case`: it can't change (the ValidationPipe refuses unknown fields).
+ * No `case` or `sourceDocument`: they can't change (the ValidationPipe refuses unknown fields).
  */
 export class UpdateEventDto {
   @ValidateIf(sent)

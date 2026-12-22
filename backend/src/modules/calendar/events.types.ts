@@ -15,6 +15,9 @@ export const MAX_EVENT_DAYS = 31;
 /** The widest `?from=&to=`: enough for a month view (6 weeks) and a dashboard. */
 export const MAX_RANGE_DAYS = 100;
 
+/** The most events `GET /cases/:id/events` returns. */
+export const MAX_CASE_EVENTS = 200;
+
 /** An event as the API returns it. `start` and `end` are instants (ISO, UTC). */
 export type EventView = {
   id: string;
@@ -24,6 +27,8 @@ export type EventView = {
   end?: Date;
   location?: string;
   case: { id: string; reference: string; title: string; status: CaseStatus } | null;
+  /** The document the date came from; null without one, or when it was deleted since. */
+  sourceDocument: { id: string; title: string } | null;
   participants: { id: string; name: string; isActive: boolean }[];
   reminderMinutesBefore?: number;
   createdBy: { id: string; name: string } | null;
