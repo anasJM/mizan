@@ -207,7 +207,7 @@ function SearchBody({
     );
   }
 
-  const { results, pendingCount } = state.response;
+  const { results, weakMatch, pendingCount } = state.response;
   return (
     <div className="flex flex-col gap-4">
       {pendingCount > 0 && (
@@ -216,6 +216,13 @@ function SearchBody({
           {pendingCount === 1
             ? "1 document n'est pas encore indexé : il n'apparaît pas encore dans les résultats."
             : `${pendingCount} documents ne sont pas encore indexés : ils n'apparaissent pas encore dans les résultats.`}
+        </p>
+      )}
+
+      {weakMatch && (
+        <p className="flex items-start gap-2 rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          Aucun passage vraiment proche, résultats à vérifier. Une question plus précise peut aider.
         </p>
       )}
 

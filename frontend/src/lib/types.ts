@@ -231,6 +231,8 @@ export type SemanticSearchHit = {
 /** POST /search/semantic. */
 export type SemanticSearchResponse = {
   results: SemanticSearchHit[];
+  /** Even the best result is a weak match: shown with a warning. */
+  weakMatch: boolean;
   /** Searched documents not indexed yet: they can't appear in the results. */
   pendingCount: number;
 };

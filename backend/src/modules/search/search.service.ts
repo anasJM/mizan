@@ -22,6 +22,8 @@ import {
   CHUNKS_PER_SEARCH,
   MAX_EXCERPTS_PER_DOCUMENT,
   MAX_RESULT_DOCUMENTS,
+  MAX_SCORE_GAP,
+  WEAK_SCORE,
   type SemanticSearchHit,
   type SemanticSearchResponse,
 } from './search.types.js';
@@ -62,7 +64,7 @@ export class SearchService {
     const caseIds = dto.case
       ? [(await this.caseAccess.findAccessible(actor, dto.case))._id]
       : (await this.caseAccess.getAccessibleCaseIds(actor)).map((id) => new Types.ObjectId(id));
-    if (caseIds.length === 0) return { results: [], pendingCount: 0 };
+    if (caseIds.length === 0) return { results: [], weakMatch: false, pendingCount: 0 };
 
     const [queryVector, pendingCount] = await Promise.all([
       this.embedQuery(dto.q),
@@ -77,7 +79,7 @@ export class SearchService {
     ]);
 
     const hits = await this.chunks.search(queryVector, caseIds, CHUNKS_PER_SEARCH);
-    if (hits.length === 0) return { results: [], pendingCount };
+    if (hits.length === 0) return { results: [], weakMatch: false, pendingCount };
 
     // Look the documents up again, with the same case filter: a chunk left behind by a deleted
     // document never shows, and titles are always the current ones. Documents still indexed with
@@ -106,6 +108,7 @@ export class SearchService {
       new Set(byId.keys()),
       MAX_RESULT_DOCUMENTS,
       MAX_EXCERPTS_PER_DOCUMENT,
+      MAX_SCORE_GAP,
     );
 
     const results: SemanticSearchHit[] = [];
@@ -135,7 +138,8 @@ export class SearchService {
         excerpts,
       });
     }
-    return { results, pendingCount };
+    const weakMatch = results.length > 0 && results[0].score < WEAK_SCORE;
+    return { results, weakMatch, pendingCount };
   }
 
   /** The question's embedding (query mode). AI errors become French 429 / 503 messages. */
