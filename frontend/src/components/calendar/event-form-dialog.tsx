@@ -84,7 +84,7 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
     reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
-  const [day, extraDays] = useWatch({ control, name: ["day", "extraDays"] });
+  const [type, day, extraDays] = useWatch({ control, name: ["type", "day", "extraDays"] });
 
   // Fill the form each time the dialog opens.
   useEffect(() => {
@@ -313,10 +313,11 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
                   )}
                 />
               </Field>
-              {/* Remove with the Day 9 notifications. */}
-              <FieldDescription className="sm:col-span-2">
-                Le rappel est enregistré, mais les notifications ne sont pas encore actives.
-              </FieldDescription>
+              {type === "HEARING" && (
+                <FieldDescription className="sm:col-span-2">
+                  Une audience est toujours rappelée 7 jours et 1 jour avant.
+                </FieldDescription>
+              )}
             </div>
 
             <Field data-invalid={!!errors.participants}>

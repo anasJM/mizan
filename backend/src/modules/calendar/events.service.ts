@@ -15,6 +15,7 @@ import { CASE_ARCHIVED } from '../cases/cases.service.js';
 import { dateToDay, todayDay } from '../cases/deadline-dates.js';
 import type { CaseAssignment, CaseStatus } from '../cases/cases.types.js';
 import { DocumentsService } from '../documents/documents.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { UsersService } from '../users/users.service.js';
 import type { AuthUser } from '../users/users.types.js';
 import type { CalendarQueryDto } from './dto/calendar-query.dto.js';
@@ -79,6 +80,7 @@ export class EventsService {
     private readonly documentsService: DocumentsService,
     private readonly usersService: UsersService,
     private readonly activityService: ActivityService,
+    private readonly notifications: NotificationsService,
     private readonly authorization: AuthorizationService,
   ) {}
 
@@ -239,6 +241,22 @@ export class EventsService {
     );
     if (matchedCount === 0) throw new ConflictException(CHANGED_MEANWHILE);
 
+    if ($set.start) {
+      await this.notifications.removeFor(id); // the new time is announced again
+    } else if ($set.title || $set.type) {
+      await this.notifications.updateDetails(id, {
+        title: $set.title ?? current.title,
+        eventType: $set.type ?? current.type,
+      });
+    }
+    if ($set.participants && !current.case) {
+      const { createdBy } = creatorOf(current);
+      await this.notifications.keepOnlyFor(id, [
+        ...(createdBy ? [createdBy] : []),
+        ...$set.participants,
+      ]);
+    }
+
     const updated = await this.findVisible(actor, id);
     await this.log(actor, updated, 'UPDATED', fields);
     return this.toView(actor, updated);
@@ -248,6 +266,7 @@ export class EventsService {
     const event = await this.findManageable(actor, id);
     const { deletedCount } = await this.eventModel.deleteOne({ _id: id });
     if (deletedCount === 0) throw new NotFoundException(EVENT_NOT_FOUND); // deleted meanwhile
+    await this.notifications.removeFor(id);
     await this.log(actor, event, 'DELETED');
   }
 

@@ -168,6 +168,30 @@ export type Dashboard = {
   stats?: DashboardStats;
 };
 
+export type NotificationType = "EVENT_REMINDER" | "DEADLINE_REMINDER" | "DOCUMENT_READY" | "DOCUMENT_FAILED";
+
+/** A line of the bell. Not "Notification": the browser already has a class of that name. */
+export type AppNotification = {
+  id: string;
+  type: NotificationType;
+  /** The event, deadline or document. */
+  entityId: string;
+  case: { id: string; reference: string } | null;
+  details: {
+    title: string;
+    /** EVENT_REMINDER only. */
+    eventType?: EventType;
+    start?: string;
+    /** DEADLINE_REMINDER only, "YYYY-MM-DD". */
+    dueDate?: string;
+  };
+  read: boolean;
+  createdAt: string;
+};
+
+/** GET /notifications: the 20 latest; `unreadCount` counts the older ones too. */
+export type NotificationList = { items: AppNotification[]; unreadCount: number };
+
 /** An active colleague: case assignees, event participants (GET /users/assignable). */
 export type AssignableUser = { id: string; name: string; role: Role };
 

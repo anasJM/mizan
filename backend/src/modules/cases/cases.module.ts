@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AccessModule } from '../access/access.module.js';
 import { ActivityModule } from '../activity/activity.module.js';
 import { ClientsModule } from '../clients/clients.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { CaseDeadlinesController } from './case-deadlines.controller.js';
 import { CaseDeadlinesService } from './case-deadlines.service.js';
@@ -21,6 +22,7 @@ import { Counter, CounterSchema } from './schemas/counter.schema.js';
     AccessModule, // CaseAccessService: which cases the user can see
     ActivityModule, // ActivityService: client timeline entries
     ClientsModule, // ClientsService: the case's client must exist and be active
+    NotificationsModule, // NotificationsService: a deadline done, moved or deleted drops its reminders
     UsersModule, // UsersService: assignees must exist, have the right role and be active
   ],
   controllers: [CasesController, CaseDeadlinesController],
