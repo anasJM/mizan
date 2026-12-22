@@ -146,6 +146,13 @@ function citedNumbers(inside: string): number[] {
   return [...numbers];
 }
 
+/** The prompt's "not found" sentence, for when there is no passage at all (so no AI call). */
+export function notFoundAnswer(question: string): string {
+  return /\p{Script=Arabic}/u.test(question)
+    ? 'لا أجد هذه المعلومة في الوثائق.'
+    : 'Je ne trouve pas cette information dans les documents.';
+}
+
 /** "mardi 22 décembre 2026", in Morocco: the model needs it for "la prochaine audience". */
 export function todayInMorocco(now = new Date()): string {
   return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'Africa/Casablanca' }).format(now);

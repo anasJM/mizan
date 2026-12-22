@@ -104,7 +104,7 @@
 
 ## In progress
 - **Day 8**, in three PRs: `fix/llm-model`, then `feat/rag-chat` (shared retrieval → RAG chain → `/assistant` API → page), then `feat/calendar` (events API → `/calendrier`)
-- `feat/rag-chat` (22 Dec): shared retrieval done (`RetrievalService`, same results as before on 50 searches); RAG chain done (`scripts/ask-files.ts` to try it). Next: `/assistant` API, then the page
+- `feat/rag-chat` (22 Dec): shared retrieval done (`RetrievalService`, same results as before on 50 searches); RAG chain done (`scripts/ask-files.ts` to try it); `/assistant` API done (37 end-to-end checks on `mizan-dev` with temporary users: roles, privacy, lost access, deleted document, limits, AI failures). Next: the page
 - `fix/llm-model` (PR #13, merged and deployed 22 Dec, production upload checked by Anas): Nemotron Super + automatic backup, reasoning off, stricter date rules in the analysis prompt. Checked with `scripts/analyze-file.ts`: 8/8 demo files with the main model and with the backup, unknown main model → backup, Qwen as main → backup after 2 min, both down or wrong key → clear error.
 
 ## Next
@@ -214,6 +214,8 @@
 | 22 Dec 2026 | Automatic backup model (`LLM_FALLBACK_MODEL`, Nemotron Lightning), our own loop instead of LangChain's `withFallbacks`; 60 s timeout per try (was 150 s) | free models go down one at a time; `withFallbacks` switches without a word, we log it; both models still fit under the worker's 10-min limit |
 | 22 Dec 2026 | Analysis prompt: no date computed from a contract's duration; `DEADLINE` only for something to do in time | the new models added a lease end date the document never states, and called signatures deadlines |
 | 22 Dec 2026 | Chat: one complete JSON answer, no streaming; 25 s per model, no retry | answers take 2–4 s; citations can be checked before anything is shown |
+| 22 Dec 2026 | An old answer is hidden when the user loses access to any case the AI read for it, cited or not | it may quote that case's documents, and the AI sometimes uses a passage without citing it |
+| 22 Dec 2026 | A conversation's case filter is fixed; another case = a new conversation | the history of one case never mixes with another's documents |
 | 22 Dec 2026 | Chat: the AI never calculates a total, duration or date the documents don't write | the backup model added a wrong total nobody asked for (89,850 for 90,350 DH) |
 | 22 Dec 2026 | Calendar: an event linked to a case is visible only to people with access to that case (participants outside the case don't see it) | seeing the event would reveal the case |
 | 22 Dec 2026 | No `DEADLINE` event type: deadlines stay in the case and are shown read-only in the calendar | one source of truth, nothing stored twice |

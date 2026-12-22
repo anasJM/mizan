@@ -1,10 +1,5 @@
-import {
-  HttpException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { toAiHttpException } from '../ai/ai-http-error.js';
 import { AiError } from '../ai/ai.service.js';
 import type { AuthUser } from '../users/users.types.js';
 import type { SemanticSearchDto } from './dto/semantic-search.dto.js';
@@ -20,7 +15,6 @@ import {
   type SemanticSearchResponse,
 } from './search.types.js';
 
-const AI_BUSY = 'Le service d’IA est saturé. Réessayez dans quelques minutes.';
 const AI_UNAVAILABLE = 'La recherche IA est indisponible pour le moment. Réessayez dans un instant.';
 
 /**
@@ -61,8 +55,7 @@ export class SearchService {
       if (!(error instanceof AiError)) throw error;
       // The reason only: never the question (it can name a client).
       this.logger.warn(`Semantic search: embedding failed, ${error.message}`);
-      if (error.reason === 'RATE_LIMIT') throw new HttpException(AI_BUSY, HttpStatus.TOO_MANY_REQUESTS);
-      throw new ServiceUnavailableException(AI_UNAVAILABLE);
+      throw toAiHttpException(error, AI_UNAVAILABLE);
     }
   }
 }

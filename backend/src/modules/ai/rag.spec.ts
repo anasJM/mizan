@@ -1,6 +1,7 @@
 import {
   checkAnswer,
   formatSources,
+  notFoundAnswer,
   prepareHistory,
   searchQueries,
   selectPassages,
@@ -119,6 +120,13 @@ describe('checkAnswer', () => {
 
   it('removes leftover reasoning and bold marks', () => {
     expect(checkAnswer('<think>Voyons [1]</think>\n**Oui** [2].', 2)).toEqual({ answer: 'Oui [2].', cited: [2] });
+  });
+});
+
+describe('notFoundAnswer', () => {
+  it('uses the language of the question', () => {
+    expect(notFoundAnswer('Et le testament ?')).toMatch(/^Je ne trouve pas/);
+    expect(notFoundAnswer('متى الجلسة؟')).toMatch(/^لا أجد/);
   });
 });
 
