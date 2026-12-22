@@ -100,7 +100,8 @@
   - Added (22 Dec): embeddings switched to **Jina** (`EMBEDDING_PROVIDER`, `RetrievalEmbeddings`), `indexModel` on documents (automatic re-indexing after a switch), results more than 0.10 below the best one left out, warning when the best score is under 0.60, leftover chunks removed at startup, `indexAttempts` reset after a success
   - Verified locally on `mizan-dev`, 21 Dec: index created through the driver in ~20 s and safe to run twice; embedding outage path; search API (401, 400 × 5, 404 × 2, 200 empty, French 503, 429 after 20/min); login redirect on `/recherche`
   - Verified locally on `mizan-dev`, 22 Dec, with real embeddings: 14 documents indexed in 16 s (29 chunks, 0 orphans); FR question → FR + AR convocations; one search per active lawyer and assistant (8), nothing outside their cases; document of another model hidden, then re-indexed; same document indexed twice → no duplicates; backend killed during indexing → recovered (10-min wait simulated); deleted during indexing → chunks removed; leftover chunks removed at startup; 7 env combinations; 27 unit tests, builds and lint in both apps
-  - **Not verified yet:** `/recherche` and the upload dialog in a browser; production
+  - Browser check of `/recherche`, the document page and the upload dialog done by Anas (22 Dec)
+  - **Not verified yet:** production
 
 ## Next
 - [ ] Anas: browser check of Day 6 (deployed or local):
@@ -110,9 +111,9 @@
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
 - [ ] **Day 7, before merging:**
-  - Anas: browser check of `/recherche` (results, warning on "recette du tajine", case filter incl. archived, Arabic excerpts right to left), "Indexé pour la recherche" on a document page, archived cases still greyed out in the upload dialog
-  - Anas: create the vector index on production, from `backend/` in PowerShell: `$env:MONGODB_URI = Read-Host "URI prod"`, then `npx tsx scripts/create-vector-index.ts` (must print `Database: mizan`), then `Remove-Item Env:MONGODB_URI`
-  - Anas: on Render, add `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY`; remove `EMBEDDING_MODEL` if it is there
+  - [x] (22 Dec) Anas: browser check of `/recherche` (results, warning on "recette du tajine", case filter incl. archived, Arabic excerpts right to left), "Indexé pour la recherche" on a document page, archived cases still greyed out in the upload dialog
+  - [x] (22 Dec) Anas: create the vector index on production, from `backend/` in PowerShell: `$env:MONGODB_URI = Read-Host "URI prod"`, then `npx tsx scripts/create-vector-index.ts` (must print `Database: mizan`), then `Remove-Item Env:MONGODB_URI`
+  - [x] (22 Dec) Anas: on Render, add `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY`; remove `EMBEDDING_MODEL` if it is there
   - merge, then on the deployed app: Render log "indexed, N chunks" for each document and no "Vector index … missing"; a search on `/recherche`
 - [ ] **Day 8 (RAG):** retest the weak Arabic questions ("ما هي طلبات المدعي؟", "الفصل التعسفي") with the chat; several copies of the same file fill the top results in `mizan-dev`, so test on a clean case
 - [ ] If NVIDIA stays slow: test Qwen with reasoning off on the 8 demo files before switching it on
