@@ -10,7 +10,7 @@ import { MAX_INDEX_ATTEMPTS, splitIntoChunks } from './document-chunks.js';
 
 /**
  * A PROCESSING run older than this is considered stuck (Render restarted, the process crashed).
- * Must stay above the longest live run: 2 × AiService's 150-s timeout.
+ * Must stay above the longest live run: 4 × AiService's 60-s timeout (2 models, 1 retry each).
  */
 const STUCK_AFTER_MS = 10 * 60_000;
 /** After this many stuck runs the document is FAILED instead of being tried again. */
