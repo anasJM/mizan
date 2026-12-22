@@ -34,8 +34,8 @@ export type SearchExcerpt = {
   score: number;
 };
 
-/** One document in the results, with its best passages (best first). */
-export type SemanticSearchHit = {
+/** A document found by a search, with its case and client. */
+export type RetrievedDocument = {
   document: {
     id: string;
     title: string;
@@ -45,6 +45,10 @@ export type SemanticSearchHit = {
   };
   case: { id: string; reference: string; title: string; status: CaseStatus } | null;
   client: { id: string; displayName: string } | null;
+};
+
+/** One document in the results, with its best passages (best first). */
+export type SemanticSearchHit = RetrievedDocument & {
   /** Its best passage's score: results are sorted by it. */
   score: number;
   excerpts: SearchExcerpt[];

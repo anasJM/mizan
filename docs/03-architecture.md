@@ -49,7 +49,7 @@ mizan/
 │           ├── documents/       # upload, text extraction, keyword search, signed links
 │           ├── storage/         # StorageService: Cloudinary (private raw files)
 │           ├── ai/              # ai.service, document-analysis(.worker).ts, document-chunks(.service).ts, vector-index.ts, retrieval-embeddings.ts, prompts/, chains/ (rag later)
-│           ├── search/          # POST /search/semantic (access-filtered vector search)
+│           ├── search/          # RetrievalService (access-filtered vector search, shared with the assistant), POST /search/semantic
 │           ├── calendar/
 │           ├── dashboard/
 │           ├── notifications/
@@ -173,7 +173,7 @@ All schemas have `timestamps: true`.
 | Chat model | `ChatOpenAI` (`@langchain/openai`) with `configuration: { baseURL: NVIDIA_BASE_URL, apiKey: NVIDIA_API_KEY }`, `model: LLM_MODEL` |
 | Embeddings | Custom `RetrievalEmbeddings` class, Jina or NVIDIA (see below) |
 | Chunking | `RecursiveCharacterTextSplitter` (`@langchain/textsplitters`) |
-| Vector store + retriever | **Not LangChain:** our own `$vectorSearch` query on the Mongoose `DocumentChunk` model (`DocumentChunksService.search`). `@langchain/mongodb` 1.3 depends on the `mongodb` 6 driver while Mongoose 9 uses `mongodb` 7: it would need a second driver and connection, or a type cast. Day 8's RAG chain wraps the search in a `RunnableLambda` |
+| Vector store + retriever | **Not LangChain:** our own `$vectorSearch` query on the Mongoose `DocumentChunk` model (`DocumentChunksService.search`). `@langchain/mongodb` 1.3 depends on the `mongodb` 6 driver while Mongoose 9 uses `mongodb` 7: it would need a second driver and connection, or a type cast. The search page and the RAG chat share it through `RetrievalService` |
 | Prompts | `ChatPromptTemplate` (`@langchain/core/prompts`), one file per task in `ai/prompts/` |
 | Structured JSON | `model.withStructuredOutput(zodSchema)`; fallback: `JsonOutputParser` + zod validation + one retry, if the chosen model doesn't support tool calling / JSON mode |
 | Chains | LCEL (`prompt.pipe(model).pipe(parser)`, `RunnableSequence`) in `ai/chains/` |
@@ -315,6 +315,8 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
 - Tools: `scripts/index-status.ts` (read-only: each document's queue state, chunk count, orphan chunks); `scripts/search-files.ts` (semantic search over local files without the database, prints cosine and Atlas scores)
 
 ### Pipeline 2: semantic search (Day 7) & RAG chat (Day 8)
+**One retrieval path** (Day 8): `RetrievalService.retrieve(user, question, { caseId?, limit })` does steps 1 to 4 below for the search page **and** the assistant. It takes the user, not case IDs, so it can't be called without the access check. It throws `AiError`; each caller writes its own French message.
+
 **Semantic search** (`modules/search/`, `POST /search/semantic`, body `{ q, case? }`, page `/recherche`):
 1. `q`: trimmed, spaces collapsed, 2–500 characters; `case`: optional ObjectId → `findAccessible` (404 if not the user's). Without it: `getAccessibleCaseIds`; no case → empty answer, no AI call
 2. `embedQuery(q)` (query mode). An AI error answers **503** "La recherche IA est indisponible pour le moment. Réessayez dans un instant." or **429** "Le service d'IA est saturé…"; the log line has the reason only, never the question
@@ -328,7 +330,7 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
 sequenceDiagram
     autonumber
     actor U as User
-    participant S as SearchService
+    participant S as SearchService + RetrievalService
     participant X as CaseAccessService
     participant AI as AiService (Jina)
     participant C as DocumentChunksService
@@ -349,7 +351,7 @@ sequenceDiagram
 
 **RAG chat** (Day 8): **one global assistant page** ("Assistant IA", route `/assistant`) with a conversation list on the side and an optional case filter dropdown ("Tous mes dossiers" or one case).
 
-1. Retriever: the same access-filtered search (`DocumentChunksService.search` wrapped in a `RunnableLambda`), about 6 chunks, narrowed to the selected case after checking access
+1. Retriever: the same access-filtered search (`RetrievalService.retrieve`), about 6 chunks, narrowed to the selected case after checking access
 2. **RAG chain** (LCEL, `ai/chains/rag.chain.ts`): retriever → format excerpts as numbered sources with document titles → `ChatPromptTemplate` (system rules + sources + recent chat history + question) → `ChatOpenAI` → `StringOutputParser`
    - Rules: answer in the question's language, cite sources as [1], [2], say "Je ne trouve pas cette information dans les documents" when the sources don't contain the answer
 3. Return `{ answer, sources[] }`; the UI shows sources as links to the documents
