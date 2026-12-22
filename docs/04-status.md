@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 22 Dec 2026 (Day 7 merged, deployed and checked in production)
-**Current day in plan:** Day 7 done. Day 8 next (RAG chat + calendar). On schedule
+**Last updated:** 22 Dec 2026 (Day 8 merged, deployed and checked in production)
+**Current day in plan:** Day 8 done. Day 9 next (dashboard, "Créer l'audience", notifications, case recommendations). On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -102,11 +102,22 @@
   - Browser check of `/recherche`, the document page and the upload dialog done by Anas (22 Dec)
   - Deployed (22 Dec): vector index created on `mizan`, `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY` on Render; `POST /search/semantic` 401 without a cookie on Render and through the Vercel rewrite, `/recherche` redirects to login; Render indexing logs and a real production search confirmed by Anas
 
+- **Day 8** (PRs #13, #14, #15, merged and deployed 22 Dec; production checked by Anas after each)
+  - LLM (PR #13, `fix/llm-model`): Nemotron Super with an automatic backup model, reasoning off, stricter date rules in the analysis prompt. 8/8 demo files right with each model (`scripts/analyze-file.ts`)
+  - AI assistant (PR #14, `feat/rag-chat`):
+    - `RetrievalService`: one access-checked vector search for `/recherche` and the assistant (same results as before on 50 searches)
+    - RAG chain with checked citations, numbered from 1 (`scripts/ask-files.ts` to try it)
+    - `/assistant` API: private conversations, 10 questions/min per user, answers hidden after losing access to a case
+    - `/assistant` page: conversation list, case filter, sources that open the passage, retry after an error
+    - Verified on `mizan-dev`: 37 end-to-end API checks, 26 browser checks
+  - Calendar (PR #15, `feat/calendar`):
+    - `modules/calendar/`: `GET /events?from=&to=` (events + case deadlines), `POST /events`, `GET/PATCH/DELETE /events/:id`; `CasePolicy.manageEvents` and `EventPolicy`; case events on the client timeline
+    - `/calendrier` page: month and week views, create by click or drag, details, edit, delete, read-only deadlines; Morocco time on any computer (`lib/firm-time.ts`)
+    - Verified on `mizan-dev`: 66 end-to-end API checks, 39 browser checks (one with a computer in New York time)
+  - 64 unit tests, builds and lint in both apps
+
 ## In progress
-- **Day 8**, in three PRs: `fix/llm-model`, then `feat/rag-chat` (shared retrieval → RAG chain → `/assistant` API → page), then `feat/calendar` (events API → `/calendrier`)
-- `feat/rag-chat` (PR #14, merged and deployed 22 Dec, production checked by Anas): shared retrieval (`RetrievalService`), RAG chain (`scripts/ask-files.ts` to try it), `/assistant` API (37 end-to-end checks), `/assistant` page (26 browser checks)
-- `feat/calendar` (22 Dec): events API done (66 end-to-end checks on `mizan-dev`: roles, visibility, times, period, archived case, history). `/calendrier` page done (39 browser checks: create, edit, delete, week view, roles, Arabic, backend down, a computer in New York time). Next: browser check by Anas, then the PR
-- `fix/llm-model` (PR #13, merged and deployed 22 Dec, production upload checked by Anas): Nemotron Super + automatic backup, reasoning off, stricter date rules in the analysis prompt. Checked with `scripts/analyze-file.ts`: 8/8 demo files with the main model and with the backup, unknown main model → backup, Qwen as main → backup after 2 min, both down or wrong key → clear error.
+- Nothing: Day 9 starts from `main`
 
 ## Next
 - [ ] Anas: browser check of Day 6 (deployed or local):
@@ -116,6 +127,7 @@
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
 - [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (over all files the search misses the petition)
+- [ ] **Day 9**, plan to review first: dashboard, then "Créer l'audience" with the "Audiences" tab on a case (add `sourceDocument` to events), then notifications (events, deadlines, finished analyses), then case recommendations if time allows
 - [ ] Day 9: when notifications work, remove "les notifications ne sont pas encore actives" from the event form (`event-form-dialog.tsx`)
 - [ ] Day 9 ("Créer l'audience"): the same hearing appears in several documents (convocation, letter, invoice), so don't create duplicate events; offer it for future dates only (the AI also labels some past sessions `HEARING`)
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
@@ -232,11 +244,12 @@
 - ~~NVIDIA embeddings down~~ (since 21 Dec ~17:20): switched to Jina on 22 Dec. The LLM is still on NVIDIA (another model since 22 Dec)
 - **Jina free key:** 10 million tokens in total (the 8 demo files cost ~4,500) and about 100 requests a minute; a 429 is retried by the worker
 - Official submission date: not announced (working to 29 Dec 2026)
-- (Qwen, replaced on 22 Dec) Qwen 4 used one odd Arabic word in a chat answer, and once in a Day 6 summary ("العلوية" for "العلنية"); the prompt rule "reprends les termes juridiques exacts" fixed the summary. Check Arabic RAG answers on Day 8 with Nemotron Super
+- (Qwen, replaced on 22 Dec) Qwen 4 used one odd Arabic word in a chat answer, and once in a Day 6 summary ("العلوية" for "العلنية"); the prompt rule "reprends les termes juridiques exacts" fixed the summary. Arabic chat answers with Nemotron Super were right in the Day 8 checks
 - **NVIDIA latency:** 6–15 s per short document with Nemotron Super (22 Dec), but it changes from day to day (Qwen: 4 s, then 15–165 s, then nothing). For the live demo, pre-upload the documents and upload only one live
-- Day 1 took two calendar days; Days 2–6 were each finished the same day: on schedule
+- Day 1 took two calendar days; Day 8 finished on 22 Dec, a week before the hard cap: on schedule
 - ~~Arabic PDFs: decision on Day 6~~: known limitation (20 Dec)
 - ~~Render env before merging Day 5~~: `CLOUDINARY_*` + `CLOUDINARY_FOLDER=mizan` set on Render (19 Dec)
+- Automated browser checks with Edge: use `--inprivate --disable-sync --disable-extensions`. A plain new profile signs in with the computer's Microsoft account and syncs it by itself (22 Dec; those profiles were deleted)
 - Windows Git Bash mangles Arabic arguments passed to `curl.exe`: test Arabic requests with Node `fetch` scripts instead
 - ~~Local DNS~~: works again (19 Dec)
 - The case list still scrolls sideways below ~1100 px: responsive pass on Day 10
