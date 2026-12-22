@@ -3,6 +3,8 @@ import { Injectable, Logger, type BeforeApplicationShutdown } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { LegalDocument } from '../documents/schemas/legal-document.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import type { NotificationType } from '../notifications/notifications.types.js';
 import { AiError, AiService, type AiErrorReason } from './ai.service.js';
 import { analyzeDocument } from './chains/document-analysis.chain.js';
 import { DocumentChunksService } from './document-chunks.service.js';
@@ -67,6 +69,7 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     @InjectModel(LegalDocument.name) private readonly documentModel: Model<LegalDocument>,
     private readonly ai: AiService,
     private readonly chunks: DocumentChunksService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Called once by main.ts after the server listens: picks up whatever was left UPLOADED. */
@@ -228,6 +231,7 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
           ? `Document ${id.toString()}: analysed in ${seconds} s`
           : `Document ${id.toString()}: result dropped (deleted or taken over meanwhile)`,
       );
+      if (saved.matchedCount === 1) await this.notifyUploader(id, runId, 'DOCUMENT_READY');
     } catch (error) {
       if (this.stopping) return false; // shutdown: beforeApplicationShutdown gave it back
       const reason = error instanceof AiError ? error.reason : 'UNAVAILABLE';
@@ -240,9 +244,10 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
           error instanceof Error ? error.stack : undefined,
         );
       }
-      await this.documentModel.updateOne(owned, {
+      const saved = await this.documentModel.updateOne(owned, {
         $set: { processingStatus: 'FAILED', processingError: ERROR_MESSAGES[reason] },
       });
+      if (saved.matchedCount === 1) await this.notifyUploader(id, runId, 'DOCUMENT_FAILED');
     } finally {
       this.current = undefined;
     }
@@ -334,6 +339,37 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     }
   }
 
+  /**
+   * Tells the person who uploaded the document (only them: 8 uploads would be 8 notifications for
+   * everyone). A new run replaces the last one's notification. The document is read again: it may
+   * have been renamed or deleted during the run.
+   */
+  private async notifyUploader(
+    id: Types.ObjectId,
+    runId: string,
+    type: NotificationType,
+  ): Promise<void> {
+    try {
+      const doc = await this.documentModel.findById(id).select('title case uploadedBy').lean();
+      if (!doc) return;
+      const entityId = id.toString();
+      await this.notifications.removeFor(entityId);
+      await this.notifications.notify([
+        {
+          userId: doc.uploadedBy.toString(),
+          type,
+          key: `document:${entityId}:${runId}`,
+          entityId,
+          caseId: doc.case.toString(),
+          details: { title: doc.title },
+        },
+      ]);
+    } catch (error) {
+      // The analysis is saved: a missing notification must not make it look failed.
+      this.logger.warn(`Document ${id.toString()}: uploader not notified, ${errorName(error)}`);
+    }
+  }
+
   /** PROCESSING for more than 10 minutes = the run died. Try again, or FAILED after 3 runs. */
   private async sweepStuckRuns(): Promise<void> {
     const stuck = {
@@ -341,16 +377,23 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
       // Also matches a document with no start date.
       processingStartedAt: { $not: { $gte: new Date(Date.now() - STUCK_AFTER_MS) } },
     };
-    const failed = await this.documentModel.updateMany(
-      { ...stuck, processingAttempts: { $gte: MAX_ATTEMPTS } },
-      { $set: { processingStatus: 'FAILED', processingError: STUCK_MESSAGE } },
-    );
+    // One by one, not updateMany: each uploader has to be told.
+    let failedCount = 0;
+    for (;;) {
+      const failed = await this.documentModel.findOneAndUpdate(
+        { ...stuck, processingAttempts: { $gte: MAX_ATTEMPTS } },
+        { $set: { processingStatus: 'FAILED', processingError: STUCK_MESSAGE } },
+      );
+      if (!failed) break;
+      failedCount += 1;
+      await this.notifyUploader(failed._id, failed.processingRunId ?? 'stuck', 'DOCUMENT_FAILED');
+    }
     const requeued = await this.documentModel.updateMany(stuck, {
       $set: { processingStatus: 'UPLOADED' },
     });
-    if (failed.modifiedCount > 0 || requeued.modifiedCount > 0) {
+    if (failedCount > 0 || requeued.modifiedCount > 0) {
       this.logger.warn(
-        `Stuck analyses: ${requeued.modifiedCount} back in the queue, ${failed.modifiedCount} failed`,
+        `Stuck analyses: ${requeued.modifiedCount} back in the queue, ${failedCount} failed`,
       );
     }
   }

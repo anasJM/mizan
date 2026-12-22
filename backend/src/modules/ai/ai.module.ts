@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { LegalDocument, LegalDocumentSchema } from '../documents/schemas/legal-document.schema.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AiService } from './ai.service.js';
 import { DocumentAnalysisWorker } from './document-analysis.worker.js';
 import { DocumentChunksService } from './document-chunks.service.js';
@@ -17,6 +18,7 @@ import { DocumentChunk, DocumentChunkSchema } from './schemas/document-chunk.sch
   // import DocumentsModule: DocumentsModule imports AiModule, and there is no circular import.
   // DocumentChunk: the semantic-search chunks, written by the worker (Day 7).
   imports: [
+    NotificationsModule, // NotificationsService: "analysis done / failed" for the uploader
     MongooseModule.forFeature([
       { name: LegalDocument.name, schema: LegalDocumentSchema },
       { name: DocumentChunk.name, schema: DocumentChunkSchema },

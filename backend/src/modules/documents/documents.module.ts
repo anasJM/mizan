@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AccessModule } from '../access/access.module.js';
 import { ActivityModule } from '../activity/activity.module.js';
 import { AiModule } from '../ai/ai.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
@@ -16,6 +17,7 @@ import { LegalDocument, LegalDocumentSchema } from './schemas/legal-document.sch
     AccessModule, // CaseAccessService: which cases (so documents) the user can see
     ActivityModule, // ActivityService: "Document ajouté / supprimé" on the client timeline
     StorageModule, // StorageService: private files on Cloudinary
+    NotificationsModule, // NotificationsService: a deleted document drops its notification
     AiModule, // DocumentAnalysisWorker: woken up after an upload or "Relancer l'analyse"
   ],
   controllers: [DocumentsController],

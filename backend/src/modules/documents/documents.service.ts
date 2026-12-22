@@ -20,6 +20,7 @@ import type { CaseAssignment, CaseStatus } from '../cases/cases.types.js';
 import type { CaseDocument } from '../cases/schemas/case.schema.js';
 import { clientDisplayName } from '../clients/client-name.js';
 import type { ClientType } from '../clients/clients.types.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import type { AuthUser, Paginated } from '../users/users.types.js';
 import {
@@ -96,6 +97,7 @@ export class DocumentsService {
     private readonly analysisWorker: DocumentAnalysisWorker,
     private readonly chunks: DocumentChunksService,
     private readonly ai: AiService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -293,6 +295,7 @@ export class DocumentsService {
         { runValidators: true },
       );
     }
+    if ($set.title) await this.notifications.updateDetails(id, { title: $set.title });
     return this.findOne(actor, id); // 404 if it was deleted meanwhile
   }
 
@@ -308,6 +311,7 @@ export class DocumentsService {
 
     const { deletedCount } = await this.documentModel.deleteOne({ _id: id });
     if (deletedCount === 0) throw new NotFoundException(DOCUMENT_NOT_FOUND); // deleted meanwhile
+    await this.notifications.removeFor(id);
     // The record goes first: a file left behind is only wasted space, a record without its file is a broken page.
     await this.storage.remove(doc.storageId);
     // Then its search chunks. Best effort like the file: a leftover chunk never shows, because

@@ -38,7 +38,7 @@ export class CalendarEvent {
   @Prop({ type: [{ type: MongooseSchema.Types.ObjectId, ref: User.name }], default: [] })
   participants: Types.ObjectId[];
 
-  // Only stored for now: Day 9 turns it into a notification.
+  // Sent by NotificationScheduler; hearings also get one 7 days and 1 day before.
   @Prop()
   reminderMinutesBefore?: number;
 
@@ -56,3 +56,5 @@ export const CalendarEventSchema = SchemaFactory.createForClass(CalendarEvent);
 CalendarEventSchema.index({ case: 1, start: 1 });
 CalendarEventSchema.index({ createdBy: 1, start: 1 });
 CalendarEventSchema.index({ participants: 1, start: 1 });
+// The reminders look at everyone's next events.
+CalendarEventSchema.index({ start: 1 });

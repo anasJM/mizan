@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { AuthorizationService } from '@nestjs/authorization';
 import type { Model } from 'mongoose';
 import { CaseAccessService } from '../access/case-access.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { AuthUser } from '../users/users.types.js';
 import { CasePolicy } from './cases.policy.js';
 import { CASE_ARCHIVED, CHANGED_MEANWHILE, CasesService } from './cases.service.js';
@@ -38,6 +39,7 @@ export class CaseDeadlinesService {
     @InjectModel(Case.name) private readonly caseModel: Model<Case>,
     private readonly caseAccess: CaseAccessService,
     private readonly casesService: CasesService,
+    private readonly notifications: NotificationsService,
     private readonly authorization: AuthorizationService,
   ) {}
 
@@ -133,6 +135,12 @@ export class CaseDeadlinesService {
       { returnDocument: 'after', runValidators: true },
     );
     if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+    // Done or moved: its reminders are out of date (a new day is announced again).
+    if ($set['deadlines.$.done'] === true || $set['deadlines.$.dueDate']) {
+      await this.notifications.removeFor(deadlineId);
+    } else if (dto.title !== undefined) {
+      await this.notifications.updateDetails(deadlineId, { title: dto.title });
+    }
     return this.casesService.findOne(actor, caseId);
   }
 
@@ -147,6 +155,7 @@ export class CaseDeadlinesService {
       { returnDocument: 'after' },
     );
     if (!updated) throw new ConflictException(CHANGED_MEANWHILE);
+    await this.notifications.removeFor(deadlineId);
     return this.casesService.findOne(actor, caseId);
   }
 

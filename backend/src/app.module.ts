@@ -13,6 +13,7 @@ import { ClientsModule } from './modules/clients/clients.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -44,6 +45,7 @@ import { UsersModule } from './modules/users/users.module.js';
     AssistantModule,
     CalendarModule,
     DashboardModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}
