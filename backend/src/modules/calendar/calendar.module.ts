@@ -19,5 +19,6 @@ import { CalendarEvent, CalendarEventSchema } from './schemas/calendar-event.sch
   ],
   controllers: [EventsController],
   providers: [EventsService, EventPolicy],
+  exports: [EventsService], // read by the dashboard
 })
 export class CalendarModule {}

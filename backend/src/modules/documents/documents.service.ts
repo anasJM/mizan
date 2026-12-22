@@ -28,6 +28,7 @@ import {
   type DocumentFileType,
   type DocumentListItem,
   type DocumentView,
+  type ProcessingStatus,
 } from './documents.types.js';
 import type { ListDocumentsQueryDto } from './dto/list-documents-query.dto.js';
 import type { UpdateDocumentDto } from './dto/update-document.dto.js';
@@ -207,6 +208,19 @@ export class DocumentsService {
       this.documentModel.countDocuments(filter),
     ]);
     return { data: documents.map(toListItem), total, page, limit };
+  }
+
+  /** How many documents of the user's cases are in each processing status (0 included). */
+  async countByStatus(actor: AuthUser): Promise<Record<ProcessingStatus, number>> {
+    const caseIds = await this.caseAccess.getAccessibleCaseIds(actor);
+    const groups = await this.documentModel.aggregate<{ _id: ProcessingStatus; count: number }>([
+      // An aggregation doesn't convert strings to ObjectIds, unlike find().
+      { $match: { case: { $in: caseIds.map((id) => new Types.ObjectId(id)) } } },
+      { $group: { _id: '$processingStatus', count: { $sum: 1 } } },
+    ]);
+    const counts = { UPLOADED: 0, PROCESSING: 0, READY: 0, FAILED: 0 };
+    for (const { _id, count } of groups) counts[_id] = count;
+    return counts;
   }
 
   /** 404 when the document doesn't exist or its case isn't the user's. */

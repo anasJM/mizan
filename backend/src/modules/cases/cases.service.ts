@@ -120,6 +120,17 @@ export class CasesService {
     return { data: cases.map(toListItem), total, page, limit };
   }
 
+  /** How many of the cases the user can see are in each status (0 included). */
+  async countByStatus(actor: AuthUser): Promise<Record<CaseStatus, number>> {
+    const groups = await this.caseModel.aggregate<{ _id: CaseStatus; count: number }>([
+      { $match: this.caseAccess.caseFilter(actor) },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]);
+    const counts = { OPEN: 0, IN_PROGRESS: 0, AWAITING_HEARING: 0, CLOSED: 0, ARCHIVED: 0 };
+    for (const { _id, count } of groups) counts[_id] = count;
+    return counts;
+  }
+
   /** 404 when the case doesn't exist or the user isn't allowed to see it. */
   async findOne(actor: AuthUser, id: string): Promise<CaseView> {
     const found = await this.caseModel

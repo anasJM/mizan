@@ -11,13 +11,19 @@ import { CaseAccessService } from '../access/case-access.service.js';
 import type { AuthUser } from '../users/users.types.js';
 import { CasePolicy } from './cases.policy.js';
 import { CASE_ARCHIVED, CHANGED_MEANWHILE, CasesService } from './cases.service.js';
-import type { CaseDeadlineItem, CaseView } from './cases.types.js';
-import { dateToDay, dayToDate } from './deadline-dates.js';
+import {
+  ONGOING_STATUSES,
+  type CaseDeadlineItem,
+  type CaseView,
+  type PendingDeadlines,
+} from './cases.types.js';
+import { dateToDay, dayToDate, todayDay } from './deadline-dates.js';
 import { MAX_DEADLINES } from './dto/case-rules.js';
 import type { CreateDeadlineDto } from './dto/create-deadline.dto.js';
 import type { UpdateDeadlineDto } from './dto/update-deadline.dto.js';
-import { Case, type CaseDocument } from './schemas/case.schema.js';
+import { Case, type CaseDocument, type DeadlineDocument } from './schemas/case.schema.js';
 
+const DAY_MS = 86_400_000;
 const DEADLINE_NOT_FOUND = 'Échéance introuvable';
 const TOO_MANY_DEADLINES = `Un dossier ne peut pas avoir plus de ${MAX_DEADLINES} échéances`;
 
@@ -48,24 +54,31 @@ export class CaseDeadlinesService {
         ],
       })
       .select('reference title status deadlines');
-    return cases
-      .flatMap((kase) =>
-        kase.deadlines
-          .filter(({ dueDate }) => dueDate >= from && dueDate < to)
-          .map((deadline) => ({
-            id: deadline._id.toString(),
-            title: deadline.title,
-            dueDate: dateToDay(deadline.dueDate),
-            done: deadline.done,
-            case: {
-              id: kase._id.toString(),
-              reference: kase.reference,
-              title: kase.title,
-              status: kase.status,
-            },
-          })),
-      )
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
+    return toItems(cases, ({ dueDate }) => dueDate >= from && dueDate < to);
+  }
+
+  /**
+   * What's left to do in the user's ongoing cases (dashboard): overdue, or due within `days` days.
+   * Closed and archived cases are left out: nobody works on them any more.
+   */
+  async pending(actor: AuthUser, days: number, limit: number): Promise<PendingDeadlines> {
+    const today = todayDay();
+    const last = new Date(dayToDate(today).getTime() + days * DAY_MS);
+    const cases = await this.caseModel
+      .find({
+        $and: [
+          this.caseAccess.caseFilter(actor),
+          { status: { $in: ONGOING_STATUSES } },
+          { deadlines: { $elemMatch: { done: false, dueDate: { $lte: last } } } },
+        ],
+      })
+      .select('reference title status deadlines');
+    const items = toItems(cases, ({ done, dueDate }) => !done && dueDate <= last);
+    return {
+      items: items.slice(0, limit),
+      total: items.length,
+      overdueCount: items.filter(({ dueDate }) => dueDate < today).length,
+    };
   }
 
   async add(actor: AuthUser, caseId: string, dto: CreateDeadlineDto): Promise<CaseView> {
@@ -147,4 +160,27 @@ export class CaseDeadlinesService {
     if (current.status === 'ARCHIVED') throw new BadRequestException(CASE_ARCHIVED);
     return current;
   }
+}
+
+/** The chosen deadlines of these cases, each with its case, by day (then by creation). */
+function toItems(
+  cases: CaseDocument[],
+  keep: (deadline: DeadlineDocument) => boolean,
+): CaseDeadlineItem[] {
+  return cases
+    .flatMap((kase) =>
+      kase.deadlines.filter(keep).map((deadline) => ({
+        id: deadline._id.toString(),
+        title: deadline.title,
+        dueDate: dateToDay(deadline.dueDate),
+        done: deadline.done,
+        case: {
+          id: kase._id.toString(),
+          reference: kase.reference,
+          title: kase.title,
+          status: kase.status,
+        },
+      })),
+    )
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
 }

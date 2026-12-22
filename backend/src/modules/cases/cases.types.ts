@@ -57,6 +57,15 @@ export type CaseDeadlineItem = Omit<DeadlineView, 'doneAt'> & {
   case: { id: string; reference: string; title: string; status: CaseStatus };
 };
 
+/** Deadlines still to do (dashboard): `items` is cut to the first ones, the counts are not. */
+export type PendingDeadlines = {
+  /** Earliest first, so the overdue ones come first. */
+  items: CaseDeadlineItem[];
+  total: number;
+  /** Not done and due before today. */
+  overdueCount: number;
+};
+
 /** A case in a list. */
 export type CaseListItem = {
   id: string;
