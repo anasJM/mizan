@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
 import { CaseDeadlines } from "@/components/cases/case-deadlines";
@@ -20,6 +20,8 @@ import { deadlineState, formatDate } from "@/lib/format";
 import { CASE_TYPE_LABELS } from "@/lib/labels";
 import type { Assignee, Case } from "@/lib/types";
 
+const TABS = ["overview", "documents", "deadlines"];
+
 type DetailState =
   | { kind: "loading" }
   | { kind: "not-found" }
@@ -32,6 +34,9 @@ type DetailState =
  */
 export function CaseDetail() {
   const { id } = useParams<{ id: string }>();
+  // The open tab is in the URL (?tab=), so other pages can link to it and a reload keeps it.
+  const wantedTab = useSearchParams().get("tab");
+  const tab = wantedTab && TABS.includes(wantedTab) ? wantedTab : "overview";
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
@@ -179,7 +184,7 @@ export function CaseDetail() {
         </p>
       )}
 
-      <Tabs defaultValue="overview">
+      <Tabs value={tab} onValueChange={(value) => window.history.replaceState(null, "", `?tab=${value}`)}>
         <TabsList>
           <TabsTrigger value="overview">Aperçu</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>

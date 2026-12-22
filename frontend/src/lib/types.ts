@@ -146,6 +146,24 @@ export type CalendarDeadline = Omit<Deadline, "doneAt"> & { case: EventCase };
 /** GET /events?from=&to= */
 export type CalendarData = { events: CalendarEvent[]; deadlines: CalendarDeadline[] };
 
+/** The firm's figures on the dashboard, sent to admins only. */
+export type DashboardStats = {
+  casesByStatus: Record<CaseStatus, number>;
+  documentsByStatus: Record<ProcessingStatus, number>;
+  activeClients: number;
+};
+
+/** GET /dashboard */
+export type Dashboard = {
+  /** The next hearings and meetings, from today on. */
+  events: CalendarEvent[];
+  /** Not done, overdue or due within 30 days; `items` holds the first ones only. */
+  deadlines: { items: CalendarDeadline[]; total: number; overdueCount: number };
+  recentDocuments: DocumentListItem[];
+  /** Admins only. */
+  stats?: DashboardStats;
+};
+
 /** An active colleague: case assignees, event participants (GET /users/assignable). */
 export type AssignableUser = { id: string; name: string; role: Role };
 

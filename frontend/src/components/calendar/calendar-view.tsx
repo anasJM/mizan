@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   addDays,
   addHours,
@@ -11,7 +12,9 @@ import {
   endOfWeek,
   format,
   getDay,
+  isValid,
   parse,
+  parseISO,
   startOfMonth,
   startOfWeek,
 } from "date-fns";
@@ -63,7 +66,15 @@ const COMPONENTS: Components<CalendarItem> = { month: { event: MonthItem }, week
 /** /calendrier: the user's hearings, meetings and reminders, with the deadlines of their cases. */
 export function CalendarView() {
   const [mode, setMode] = useState<CalendarMode>("month");
-  const [date, setDate] = useState(gridNow);
+  // ?date=2027-01-21 (links from the dashboard) opens that day's month; today otherwise.
+  const linkedDay = useSearchParams().get("date");
+  const [date, setDate] = useState(() => toLinkedDate(linkedDay) ?? gridNow());
+  // Followed again when a link changes it while the calendar is already open.
+  const [followedDay, setFollowedDay] = useState(linkedDay);
+  if (linkedDay !== followedDay) {
+    setFollowedDay(linkedDay);
+    setDate(toLinkedDate(linkedDay) ?? gridNow());
+  }
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; data: CalendarData } | null>(null);
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
@@ -273,6 +284,13 @@ function tooltip(item: CalendarItem): string {
   const type = item.kind === "event" ? CALENDAR_TYPE_LABELS[item.event.type] : CALENDAR_TYPE_LABELS.DEADLINE;
   const kase = item.kind === "event" ? item.event.case : item.deadline.case;
   return [type, itemTime(item), item.title, kase?.reference].filter(Boolean).join(" · ");
+}
+
+/** The `?date=` of a link, or null when it's missing or isn't a real day. */
+function toLinkedDate(day: string | null): Date | null {
+  if (!day || !/^20\d{2}-\d{2}-\d{2}$/.test(day)) return null;
+  const date = parseISO(day);
+  return isValid(date) ? date : null;
 }
 
 /** First day shown, and the day after the last one. */
