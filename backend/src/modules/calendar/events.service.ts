@@ -12,6 +12,7 @@ import { ActivityService } from '../activity/activity.service.js';
 import { CaseDeadlinesService } from '../cases/case-deadlines.service.js';
 import { CasePolicy } from '../cases/cases.policy.js';
 import { CASE_ARCHIVED } from '../cases/cases.service.js';
+import { todayDay } from '../cases/deadline-dates.js';
 import type { CaseAssignment, CaseStatus } from '../cases/cases.types.js';
 import { UsersService } from '../users/users.service.js';
 import type { AuthUser } from '../users/users.types.js';
@@ -96,6 +97,26 @@ export class EventsService {
     ]);
     const events = await Promise.all(found.map((event) => this.toView(actor, event)));
     return { events, deadlines };
+  }
+
+  /**
+   * The next hearings and meetings (dashboard), earliest first. From the start of today, so this
+   * morning's hearing stays on screen all day; one that began earlier shows until it ends.
+   */
+  async upcoming(actor: AuthUser, limit: number): Promise<EventView[]> {
+    const now = new Date();
+    const today = new Date(`${todayDay()}T00:00:00.000Z`);
+    const notOver: QueryFilter<CalendarEvent> = {
+      type: { $in: ['HEARING', 'MEETING'] },
+      start: { $gte: new Date(today.getTime() - MAX_EVENT_DAYS * DAY_MS) },
+      $or: [{ start: { $gte: today } }, { end: { $gt: now } }],
+    };
+    const found = await this.eventModel
+      .find({ $and: [await this.visibleFilter(actor), notOver] })
+      .sort({ start: 1, _id: 1 })
+      .limit(limit)
+      .populate<PopulatedPaths>(POPULATE);
+    return Promise.all(found.map((event) => this.toView(actor, event)));
   }
 
   async findOne(actor: AuthUser, id: string): Promise<EventView> {

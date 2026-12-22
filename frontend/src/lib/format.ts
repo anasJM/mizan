@@ -1,4 +1,4 @@
-import { addDays, format, formatDistanceToNow, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, format, formatDistanceToNow, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 
 /** "18 déc. 2026" */
@@ -50,4 +50,26 @@ export function deadlineState(deadline: { dueDate: string; done: boolean }): Dea
   if (deadline.dueDate < today) return "overdue";
   const soonLimit = format(addDays(parseISO(today), SOON_DAYS), "yyyy-MM-dd");
   return deadline.dueDate <= soonLimit ? "soon" : "later";
+}
+
+/** Text color of a deadline: red when overdue, amber within 7 days. */
+export const DEADLINE_STATE_STYLES: Record<DeadlineState, string> = {
+  overdue: "text-destructive",
+  soon: "text-warning",
+  later: "text-muted-foreground",
+  done: "text-muted-foreground",
+};
+
+/** Two calendar days → "En retard de 3 jours", "Aujourd'hui", "Demain", "Dans 5 jours". */
+export function relativeDay(day: string, today: string): string {
+  const days = differenceInCalendarDays(parseISO(day), parseISO(today));
+  if (days < 0) return `En retard de ${-days} jour${days < -1 ? "s" : ""}`;
+  if (days === 0) return "Aujourd'hui";
+  if (days === 1) return "Demain";
+  return `Dans ${days} jours`;
+}
+
+/** How late or how close a deadline is; nothing when it's done or further than a week away. */
+export function dueLabel(deadline: { dueDate: string }, state: DeadlineState): string | null {
+  return state === "done" || state === "later" ? null : relativeDay(deadline.dueDate, todayDay());
 }

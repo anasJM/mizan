@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { differenceInCalendarDays, parseISO } from "date-fns";
 import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DeadlineFormDialog } from "@/components/cases/deadline-form-dialog";
@@ -20,25 +19,8 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Checkbox } from "@/components/ui/checkbox";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "cn";
-import { deadlineState, formatDay, todayDay, type DeadlineState } from "@/lib/format";
+import { DEADLINE_STATE_STYLES, deadlineState, dueLabel, formatDay } from "@/lib/format";
 import type { Case, Deadline } from "@/lib/types";
-
-const STATE_STYLES: Record<DeadlineState, string> = {
-  overdue: "text-destructive",
-  soon: "text-warning",
-  later: "text-muted-foreground",
-  done: "text-muted-foreground",
-};
-
-/** "En retard de 3 jours", "Aujourd'hui", "Demain", "Dans 5 jours"; nothing further out. */
-function dueLabel(deadline: Deadline, state: DeadlineState): string | null {
-  if (state === "done" || state === "later") return null;
-  const days = differenceInCalendarDays(parseISO(deadline.dueDate), parseISO(todayDay()));
-  if (days < 0) return `En retard de ${-days} jour${days < -1 ? "s" : ""}`;
-  if (days === 0) return "Aujourd'hui";
-  if (days === 1) return "Demain";
-  return `Dans ${days} jours`;
-}
 
 /**
  * The "Échéances" tab: deadlines to do (by day, overdue in red, the next 7 days in amber),
@@ -105,7 +87,7 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
           >
             {deadline.title}
           </p>
-          <p className={cn("text-xs", STATE_STYLES[state])}>
+          <p className={cn("text-xs", DEADLINE_STATE_STYLES[state])}>
             {formatDay(deadline.dueDate)}
             {label && <span className="font-medium"> · {label}</span>}
           </p>
