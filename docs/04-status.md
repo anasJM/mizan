@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 23 Dec 2026 (Day 9: everything coded; step 7 waits in PR #21, not merged)
+**Last updated:** 23 Dec 2026 (Day 9: everything merged and deployed; Anas's production check left)
 **Current day in plan:** end of Day 9 (dashboard, date → event, notifications, case recommendations). On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -116,24 +116,22 @@
     - Verified on `mizan-dev`: 66 end-to-end API checks, 39 browser checks (one with a computer in New York time)
   - 64 unit tests, builds and lint in both apps
 
-- **Day 9** (PRs #17, #18, #19 merged and deployed 22 Dec; PR #21 open)
+- **Day 9** (PRs #17, #18, #19 merged and deployed 22 Dec, PR #21 on 23 Dec)
   - Dashboard (PR #17): `GET /dashboard`, `/tableau-de-bord`, `?tab=` on `/dossiers/:id`, `?date=` on `/calendrier`. 14 API and 16 browser checks
   - Date → event (PR #18): "Créer l'audience" / "Créer le rendez-vous" / "Ajouter l'échéance" on the analysis card, `sourceDocument` on events, `GET /cases/:id/events`, "Agenda" tab. 41 API and 31 browser checks (the browser ones with hand-written AI results)
   - Notifications (PR #19): `NotificationScheduler`, `/notifications`, bell in the top bar. 41 API checks (two backends at once, no duplicate) and 22 browser checks
   - Case recommendations (PR #21): `POST /cases/:id/recommendations`, "Analyse IA" tab, `generateJson` interactive mode, repair of badly formed model answers (the document analysis benefits too). 18 API checks (one with a real upload analysed by the worker) and 24 browser checks; main model alone: 24 of 24 answers accepted on 3 cases
   - 101 unit tests, build and lint in both apps
-  - Production, checked with curl only (PRs #17 to #19): `/health` OK, `/cases/:id/events` and `/notifications` answer 401 without a cookie
+  - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
 ## Current feature (in progress)
 **Goal:** close Day 9.
 
 **What's left**
-1. Merge PR #21 (merge commit), then check that `POST /cases/:id/recommendations` answers 401 without a cookie on Render and through Vercel (404 before the deploy)
-2. Merge the docs branch `docs/day9-close`
-3. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
-4. Remove the step 7 test data from `mizan-dev`: cases `DOS-2026-0030` to `0035`, 3 clients, accounts `test-reco-…@mizan.test`
+1. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
+2. Remove the step 7 test data from `mizan-dev`: cases `DOS-2026-0030` to `0035`, 3 clients, accounts `test-reco-…@mizan.test`
 
-**Exact next step:** merge PR #21.
+**Exact next step:** the production check, then plan Day 10.
 
 **Open bugs and decisions**
 - No known bug
@@ -160,7 +158,7 @@
   - dashboard as admin (with figures) and as a lawyer (without)
   - upload `convocation-audience.pdf`, wait for the analysis, "Créer l'audience"; then `correspondance-client.docx` in the same case: it must say "Déjà au calendrier" (first test with **real** analyses)
   - the bell: "analyse terminée" after the upload
-  - after PR #21: "Analyse IA" on that case
+  - "Analyse IA" on that case
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
 
