@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 23 Dec 2026 (Day 10: new dashboard with charts merged; demo data to run again on production, then rehearsal, video and submission)
+**Last updated:** 23 Dec 2026 (Day 10: new dashboard live, with its demo data; Anas's rehearsal, video and submission left)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -124,7 +124,7 @@
   - 101 unit tests, build and lint in both apps
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
-- **Day 10** (PRs #23 to #29 merged and deployed 23 Dec, then PR #31)
+- **Day 10** (PRs #23 to #29 and #31, merged and deployed 23 Dec)
   - Responsive (PR #23): sidebar → drawer, compact lists, calendar as a list on phones
   - Demo data (PR #24): `npm run seed:demo`, safe to run again, tested on `mizan-dev`
   - Assistant (PR #25): reads the neighbouring passages too; 24 of 24 right answers on the demo data (18 before)
@@ -133,17 +133,18 @@
   - Public demo account (PR #29): box on the login page that fills in Imane's login, values set in Vercel
   - Production demo data seeded by Anas. Checked on the live site as Imane, in Edge: login with the box, 2 cases, her 6 documents "Analysé", `/users` refused (403)
   - 124 unit tests, build and lint in both apps
-  - **Dashboard rebuilt with charts** (PR #31, approved by Anas and merged):
+  - **Dashboard rebuilt with charts** (PR #31):
     - `GET /dashboard?period=`, 4 key figures with trends, "Aujourd'hui", 5 charts (workload per lawyer for admins only), latest activity, documents being analysed; every number opens its filtered list
-    - demo data: a third lawyer (Maître Hicham Démo) and 16 cases over a year whose dates follow the day of the seed; run on `mizan-dev` only
+    - demo data: a third lawyer (Maître Hicham Démo) and 16 cases over a year whose dates follow the day of the seed; run on `mizan-dev`, then on production by Anas
     - checked on `mizan-dev`: figures recounted for the 13 active accounts and 3 periods (1,740 comparisons), each figure equal to the list it opens (633), real API sign-in as a lawyer (own cases only, 404 and 403 elsewhere), 41 browser checks in Edge as admin; full charts, empty states and other roles' pages with faked answers
+    - production, before the new demo data: browser sign-in as Imane in Edge, no error, own cases only, no "Charge par avocat", `/users` refused (403). After it: live demo checked by Anas
     - new pictures in the README and on slide 3 (PDF exported again)
   - Final checks: no secret in the whole git history, 0 known vulnerability in the production dependencies (`npm audit`), deployed API routes answer 401 without a cookie. Waking up Render took 43 s
 
 ## Current feature (in progress)
-**Goal:** new demo data on production, then the final production check, rehearsal, backup video and submission.
+**Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
-**Exact next step:** Anas runs `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then rehearses on the live site with `docs/presentation/script-demo.md` (first remove what visitors added). Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
+**Exact next step:** Anas rehearses on the live site with `docs/presentation/script-demo.md` (first remove what visitors added). Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
 
 **Open bugs and decisions**
 - No known bug
@@ -165,7 +166,8 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 - [ ] **Clean up (for looks):** as admin, archive the test clients "Anas Amini" and "Rep 291637055" (fictional data, confirmed by Anas) and deactivate old test accounts. Archived clients stay visible with the status filter: never put real information in a client while the public demo is open
 - [x] **Demo data:** run `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then wait until the 7 documents show "Analysé"
 - [x] **Open the public demo:** in `/utilisateurs`, give Imane her own password; add `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` in Vercel, redeploy (`03-architecture.md`, "Deployment notes"). Close it the day before the presentation
-- [ ] **New dashboard:** run `npm run seed:demo` on production again (it creates Maître Hicham's account with the password typed then). Do it **before the video**, and again on the morning of the presentation
+- [x] **New dashboard:** `npm run seed:demo` run again on production, live demo checked (Anas, 23 Dec)
+- [ ] **Before the video, if it is recorded another day, and on the morning of the presentation:** run `npm run seed:demo` on production again, or "Aujourd'hui" is empty
 - [ ] **First rehearsal** with `docs/presentation/script-demo.md`. It also checks the analysis card, the hearing, the assistant in French and Arabic, and the case analysis in production
 - [ ] **Around the demo:**
   - "Lettre au client" in the lease case says "Déjà au calendrier" once the hearing exists
@@ -174,10 +176,11 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
   - Maître Yassine sees 6 cases: the accident case and 5 of the new ones
   - the app on a real phone
 - [ ] **Reset** (end of the script), second rehearsal with a timer, then record the backup video and reset again
+- [ ] **The day before the presentation:** close the public demo account (steps in `docs/presentation/script-demo.md`)
 - [ ] **Submission:** GitHub link, live URL, presentation, video; the lawyer's login sent privately, never in the repo (the assistant's is on the login page)
 - [ ] **After the challenge:** deactivate the demo accounts
 - Never tested: giving a document back to the queue when Render stops mid-analysis (look for "analysis interrupted, back in the queue" in its logs). If it fails, the document is picked up again after 10 minutes
-- Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
+- Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it. Same for "Maître Hicham Démo" in `mizan-dev` (23 Dec)
 
 ## Decisions log
 | Date | Decision | Why |
