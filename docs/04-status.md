@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 22 Dec 2026 (Day 9 in progress: steps 1 to 6 merged and deployed, 2 left)
-**Current day in plan:** Day 9, steps 1 to 6 of 8 done (dashboard, date → event, notifications). On schedule
+**Last updated:** 23 Dec 2026 (Day 9: everything coded; step 7 waits in PR #21, not merged)
+**Current day in plan:** end of Day 9 (dashboard, date → event, notifications, case recommendations). On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -116,67 +116,36 @@
     - Verified on `mizan-dev`: 66 end-to-end API checks, 39 browser checks (one with a computer in New York time)
   - 64 unit tests, builds and lint in both apps
 
+- **Day 9** (PRs #17, #18, #19 merged and deployed 22 Dec; PR #21 open)
+  - Dashboard (PR #17): `GET /dashboard`, `/tableau-de-bord`, `?tab=` on `/dossiers/:id`, `?date=` on `/calendrier`. 14 API and 16 browser checks
+  - Date → event (PR #18): "Créer l'audience" / "Créer le rendez-vous" / "Ajouter l'échéance" on the analysis card, `sourceDocument` on events, `GET /cases/:id/events`, "Agenda" tab. 41 API and 31 browser checks (the browser ones with hand-written AI results)
+  - Notifications (PR #19): `NotificationScheduler`, `/notifications`, bell in the top bar. 41 API checks (two backends at once, no duplicate) and 22 browser checks
+  - Case recommendations (PR #21): `POST /cases/:id/recommendations`, "Analyse IA" tab, `generateJson` interactive mode, repair of badly formed model answers (the document analysis benefits too). 18 API checks (one with a real upload analysed by the worker) and 24 browser checks; main model alone: 24 of 24 answers accepted on 3 cases
+  - 101 unit tests, build and lint in both apps
+  - Production, checked with curl only (PRs #17 to #19): `/health` OK, `/cases/:id/events` and `/notifications` answer 401 without a cookie
+
 ## Current feature (in progress)
-**Goal (Day 9):** close the core loop. A date found by the AI becomes a hearing or a deadline, everyone is reminded in time, and it all shows on the dashboard. 8 steps, one branch and PR per feature, stop after each step for Anas's manual test and "go ahead with step N". Auto mode within a step.
-
-**Done** (all merged into `main` and deployed)
-- Steps 1 and 2, dashboard (PR #17): `GET /dashboard`, `/tableau-de-bord`, `?tab=` on `/dossiers/:id`, `?date=` on `/calendrier`. 14 API and 16 browser checks
-- Steps 3 and 4, date → event (PR #18):
-  - `sourceDocument?` on `POST /events` (same case, never editable); a HEARING created from a document on a day that already has one in the case → 409, by hand stays possible
-  - `GET /cases/:id/events` (latest first, 200 max), `manageEvents` in the case permissions
-  - analysis card: "Créer l'audience", "Créer le rendez-vous", "Ajouter l'échéance" for dates from today on, or "Déjà au calendrier" / "Déjà dans les échéances"; pre-filled forms with the case locked
-  - "Agenda" tab on a case (`?tab=events`), "Créé depuis : [document]" in the event details
-  - 41 API and 31 browser checks (the browser ones with hand-written AI results)
-- Steps 5 and 6, notifications (PR #19):
-  - `NotificationScheduler`: every 60 s, sends what is due and missing (hearings and deadlines D-7 and D-1, each event's own reminder); started by `main.ts` only
-  - finished or failed analysis → the uploader; moved / deleted / done → notifications removed; renamed → title follows; lost case access → hidden
-  - `GET /notifications` (latest 20 + `unreadCount`), `PATCH /notifications/read` (`until`), `PATCH /notifications/:id/read`
-  - bell in the top bar, refreshed every 60 s, paused when the tab is hidden; "pas encore actives" removed from the event form
-  - 41 API checks (two backends at once, no duplicate) and 22 browser checks
-- 86 unit tests, build and lint in both apps
-- Production, checked with curl only: `/health` OK, `/cases/:id/events` and `/notifications` answer 401 without a cookie
-
-**Files created**
-- `backend/src/modules/dashboard/`: `dashboard.module.ts`, `.controller.ts`, `.service.ts`, `.policy.ts`, `.types.ts`
-- `backend/src/modules/calendar/case-events.controller.ts`
-- `backend/src/modules/notifications/`: `notifications.module.ts`, `.controller.ts`, `.service.ts`, `.types.ts`, `notification-scheduler.ts`, `due-reminders.ts`, `due-reminders.spec.ts`, `dto/mark-all-read.dto.ts`, `schemas/notification.schema.ts`
-- `frontend/src/components/`: `dashboard/dashboard-view.tsx`, `dashboard/dashboard-stats.tsx`, `calendar/event-draft.ts`, `cases/case-events.tsx`, `documents/document-dates.tsx`, `documents/ai-date-notice.tsx`, `layout/notification-bell.tsx`
-
-**Files changed**
-- `backend/src/`: `app.module.ts`, `main.ts`
-- `backend/src/modules/ai/`: `ai.module.ts`, `document-analysis.worker.ts` (`notifyUploader`)
-- `backend/src/modules/calendar/`: `calendar.module.ts`, `events.service.ts`, `events.types.ts`, `dto/create-event.dto.ts`, `dto/update-event.dto.ts`, `schemas/calendar-event.schema.ts`
-- `backend/src/modules/cases/`: `cases.module.ts`, `case-deadlines.service.ts`, `cases.service.ts`, `cases.types.ts`
-- `backend/src/modules/clients/clients.service.ts`
-- `backend/src/modules/documents/`: `documents.module.ts`, `documents.service.ts`
-- `frontend/src/app/(dashboard)/`: `tableau-de-bord/page.tsx`, `calendrier/page.tsx`, `dossiers/[id]/page.tsx`
-- `frontend/src/components/calendar/`: `calendar-view.tsx`, `event-details-dialog.tsx`, `event-form-dialog.tsx`
-- `frontend/src/components/cases/`: `case-detail.tsx`, `case-deadlines.tsx`, `deadline-form-dialog.tsx`
-- `frontend/src/components/`: `documents/document-analysis-card.tsx`, `layout/topbar.tsx`
-- `frontend/src/lib/`: `format.ts`, `types.ts`
-- Deleted: `frontend/src/components/health-status.tsx`
-- `docs/04-status.md`
+**Goal:** close Day 9.
 
 **What's left**
-1. **Step 7, case recommendations** (SHOULD, optional; branch `feat/case-recommendations`): `POST /cases/:id/recommendations` and an "Analyse IA" tab on the case (next steps, missing documents, risks), from the document summaries, deadlines and status. Not stored; labelled as suggestions, not legal advice, and "Généré par IA, à vérifier". `generateJson` can take 4 min and Vercel stops at 120 s: use the chat models' limits (25 s per model, no retry)
-2. **Step 8, close the day:**
-   - Anas's production check of PRs #17, #18 and #19
-   - `docs/03-architecture.md`: `/dashboard`, `?tab=` / `?date=`, `/cases/:id/events`, `/notifications/*`; "Agenda" tab (it still says "Audiences"); Notification fields (`user`, `type`, `key`, `entityId`, `case?`, `details`, `readAt?`, 60-day TTL); our 60-s timer instead of `@nestjs/schedule`; `reminderMinutesBefore` is no longer "only stored"
-   - `docs/02-scope.md`: tick the dashboard, workflow automation (pre-filled form instead of "one click") and notifications
+1. Merge PR #21 (merge commit), then check that `POST /cases/:id/recommendations` answers 401 without a cookie on Render and through Vercel (404 before the deploy)
+2. Merge the docs branch `docs/day9-close`
+3. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
+4. Remove the step 7 test data from `mizan-dev`: cases `DOS-2026-0030` to `0035`, 3 clients, accounts `test-reco-…@mizan.test`
 
-**Exact next step:** ask Anas "step 7, or straight to step 8?" (asked on 22 Dec, not answered yet). For step 7: from an up-to-date `main`, `git switch -c feat/case-recommendations`, then show the plan before coding.
+**Exact next step:** merge PR #21.
 
 **Open bugs and decisions**
-- No known bug. Open decision: do step 7 or skip it (recommended: do it, a week is left)
-- Anas hasn't confirmed his own click-throughs of steps 1 to 6 yet. No date from a **real** analysis has been turned into an event so far: test it with `convocation-audience.pdf`, then `correspondance-client.docx` in the same case (it must say "Déjà au calendrier")
+- No known bug
 - Accepted limits:
   - two people creating the same hearing at the same instant can both succeed
   - two different deadlines of one document on the same day: after adding the first, both say "Déjà dans les échéances" (add the second in the case)
   - a hearing moved to another day: the document's old date is offered again while it is in the future
   - reminders can be late when Render sleeps; a hearing added less than 7 days ahead notifies the whole team at once, its author included
   - a future hearing of an archived case still shows on the dashboard, as in the calendar (but sends no reminder)
+  - case recommendations: see "Known limits" in `03-architecture.md`; not checked at mobile width
 - **Local DNS still fails on and off** (`querySrv` / `queryTxt ETIMEOUT` when the backend starts): set `1.1.1.1` in Windows
-- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 86 pass
+- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 101 pass
 - False "Cannot find module '@/…'" errors in VS Code after switching branches: "TypeScript: Restart TS Server"
 
 ## Next
@@ -187,7 +156,11 @@
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
 - [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (over all files the search misses the petition)
-- [ ] **Day 9:** steps 7 and 8, see "Current feature" above
+- [ ] **Day 9:** see "Current feature" above. Anas, in production:
+  - dashboard as admin (with figures) and as a lawyer (without)
+  - upload `convocation-audience.pdf`, wait for the analysis, "Créer l'audience"; then `correspondance-client.docx` in the same case: it must say "Déjà au calendrier" (first test with **real** analyses)
+  - the bell: "analyse terminée" after the upload
+  - after PR #21: "Analyse IA" on that case
 - [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
 
@@ -305,6 +278,12 @@
 | 22 Dec 2026 | A second hearing on the same day is refused only when it is created from a document (case + type + day, checked in the service, no unique index) | the convocation, the letter and the invoice announce the same hearing; two real hearings on one day stay possible by hand |
 | 22 Dec 2026 | A reminder stays due from its moment until the event; the event's start is part of its unique key | sent late rather than never when Render slept; a moved hearing is announced again |
 | 22 Dec 2026 | Notifications store facts, the frontend writes the French text when the bell opens | "demain" becomes "aujourd'hui" the next day |
+| 23 Dec 2026 | Case recommendations read the document summaries, on a click, and are not stored | one AI call for a whole case; a stored result would go out of date without a word |
+| 23 Dec 2026 | A closed case can be analysed, an archived one can't | an appeal is possible after a judgment; archived = read-only everywhere |
+| 23 Dec 2026 | No "Créer l'échéance" button on a suggestion | the AI gives no reliable date there; dates come from the document analysis |
+| 23 Dec 2026 | 45 s per model for the case analysis (planned: the chat's 25 s) | the answer is longer; both models still fit under Vercel's 120 s |
+| 23 Dec 2026 | Badly formed model answers are repaired in `generateJson`, not refused | the main model wrote about one answer in three as text on some cases, and the weaker backup answered instead |
+| 23 Dec 2026 | The case analysis never compares amounts or counts months | it raised false alerts (90,000 DH "inconsistent" with 6 × 15,000) |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model
@@ -313,7 +292,7 @@
 - Official submission date: not announced (working to 29 Dec 2026)
 - (Qwen, replaced on 22 Dec) Qwen 4 used one odd Arabic word in a chat answer, and once in a Day 6 summary ("العلوية" for "العلنية"); the prompt rule "reprends les termes juridiques exacts" fixed the summary. Arabic chat answers with Nemotron Super were right in the Day 8 checks
 - **NVIDIA latency:** 6–15 s per short document with Nemotron Super (22 Dec), but it changes from day to day (Qwen: 4 s, then 15–165 s, then nothing). For the live demo, pre-upload the documents and upload only one live
-- Day 1 took two calendar days; Day 8 finished on 22 Dec, a week before the hard cap: on schedule
+- Day 1 took two calendar days; Day 9 coded on 23 Dec, six days before the hard cap: on schedule
 - ~~Arabic PDFs: decision on Day 6~~: known limitation (20 Dec)
 - ~~Render env before merging Day 5~~: `CLOUDINARY_*` + `CLOUDINARY_FOLDER=mizan` set on Render (19 Dec)
 - Automated browser checks with Edge: use `--inprivate --disable-sync --disable-extensions`. A plain new profile signs in with the computer's Microsoft account and syncs it by itself (22 Dec; those profiles were deleted)

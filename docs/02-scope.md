@@ -48,7 +48,7 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 - [x] Cases: create, assign lawyers and assistants, status tracking, deadlines (add / complete / overdue highlight)
 - [x] Documents: upload PDF/DOCX **to a case** (every document belongs to a case in the MVP), organize by category + tags, keyword search
 - [x] Calendar: hearings, meetings, reminders; **month/week view** (react-big-calendar) + create/edit dialog
-- [ ] Dashboard (tableau de bord):
+- [x] Dashboard (tableau de bord):
   - everyone: upcoming hearings & meetings, overdue / upcoming deadlines, recent documents with AI processing status
   - admin only: stats (cases by status, documents processed, active clients)
 
@@ -64,9 +64,9 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 - [ ] **Presentation in French**, 5–10 min, + AI demo (and a recorded backup video in case the live demo fails)
 
 ## SHOULD (after the Must list works end to end)
-- [ ] **Case recommendations**: on a case page, "Analyse IA" reads the case's document summaries, deadlines and status and suggests next steps, missing documents and risks (labelled as suggestions, not legal advice)
-- [ ] **Workflow automation**: when the AI extracts a date from a document (e.g. a convocation with a hearing date), propose "Créer l'audience le [date] ?" → one click creates the calendar event + reminder. Adding a deadline also creates a reminder.
-- [ ] **Notifications** (bonus): in-app bell; scheduled job creates notifications for upcoming hearings/deadlines (D-1, D-7) and when a document finishes AI processing
+- [x] **Case recommendations**: on a case page, "Analyse IA" reads the case's document summaries, deadlines and status and suggests next steps, missing documents and risks (labelled as suggestions, not legal advice)
+- [x] **Workflow automation**: when the AI extracts a date from a document (e.g. a convocation with a hearing date), propose "Créer l'audience" → opens the event form pre-filled, to check before saving (the date comes from the AI). Hearings and deadlines are then announced automatically.
+- [x] **Notifications** (bonus): in-app bell; scheduled job creates notifications for upcoming hearings/deadlines (D-1, D-7) and when a document finishes AI processing
 - [ ] **Responsive design** (bonus): usable on mobile/tablet (sidebar → drawer, tables → cards)
 
 ## LATER (not in this MVP; present as the roadmap)
