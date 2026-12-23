@@ -15,6 +15,10 @@ Les temps d'attente ci-dessous ont été mesurés le 23 décembre sur un ordinat
 
 - [ ] Si le compte démo public est affiché sur la page de connexion : retirer les deux variables `NEXT_PUBLIC_DEMO_…` dans Vercel, redéployer, changer le mot de passe d'Imane, puis supprimer ce que les visiteurs ont ajouté
 
+**Le matin même**
+
+- [ ] Relancer `npm run seed:demo` sur la production (2 à 3 minutes) : les audiences et rendez-vous des dossiers de démo reviennent à aujourd'hui et demain. Sans cela, « Aujourd'hui » est vide sur le tableau de bord. Les 3 dossiers de ce script ne changent pas
+
 **10 minutes avant**
 
 - [ ] Ouvrir https://mizan-sable-five.vercel.app et se connecter. Le serveur gratuit s'endort : la première page peut prendre environ une minute
@@ -131,7 +135,7 @@ Le texte est présenté au modèle comme des données, pas comme des consignes. 
 L'état est dans la base, pas en mémoire. Le document est repris, et marqué en échec après trois essais. La limite : un seul document à la fois. Pour beaucoup de cabinets, j'utiliserais une vraie file d'attente.
 
 **Y a-t-il des tests ?**
-108 tests unitaires, sur les calculs où une erreur ne se voit pas : les dates, les citations, les rappels. Le reste a été vérifié avec des scripts et dans le navigateur. Des tests complets automatiques sont dans la suite prévue.
+124 tests unitaires, sur les calculs où une erreur ne se voit pas : les dates, les citations, les rappels. Le reste a été vérifié avec des scripts et dans le navigateur. Des tests complets automatiques sont dans la suite prévue.
 
 **Avez-vous utilisé une IA pour développer ?**
 Oui, Claude Code, pour planifier et pour coder. J'ai validé chaque plan avant le code, testé chaque étape, et noté les décisions avec leurs raisons dans `docs/04-status.md`.

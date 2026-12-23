@@ -1,15 +1,15 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
-import { Welcome } from "./welcome";
 
 export const metadata: Metadata = { title: "Tableau de bord · Mizan AI" };
 
-// Every role: the backend only sends what the user can see, and the firm's figures only to admins.
+// Every role: the backend only counts the cases the user can see.
 export default function DashboardPage() {
   return (
-    <div className="flex flex-col gap-6">
-      <Welcome />
+    // useSearchParams (the period, ?period=) needs a Suspense boundary to be prerendered.
+    <Suspense>
       <DashboardView />
-    </div>
+    </Suspense>
   );
 }

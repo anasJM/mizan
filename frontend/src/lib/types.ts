@@ -52,6 +52,8 @@ export type ActivityEntry = {
   entityId: string;
   /** The case the entry is about (case and document entries). */
   caseId?: string;
+  /** Only where several clients are mixed (dashboard). */
+  client?: { id: string; displayName: string };
   action: ActivityAction;
   user: { id: string; name: string } | null;
   details?: { fields?: string[]; from?: string; to?: string; label?: string };
@@ -124,7 +126,7 @@ export type Case = CaseListItem & {
 };
 
 export type EventType = "HEARING" | "MEETING" | "REMINDER";
-type EventCase = { id: string; reference: string; title: string; status: CaseStatus };
+type EventCase = { id: string; reference: string; title: string; status: CaseStatus; court?: string };
 
 /** A hearing, meeting or reminder. `start` and `end` are instants: show them with lib/firm-time. */
 export type CalendarEvent = {
@@ -150,22 +152,37 @@ export type CalendarDeadline = Omit<Deadline, "doneAt"> & { case: EventCase };
 /** GET /events?from=&to= */
 export type CalendarData = { events: CalendarEvent[]; deadlines: CalendarDeadline[] };
 
-/** The firm's figures on the dashboard, sent to admins only. */
-export type DashboardStats = {
-  casesByStatus: Record<CaseStatus, number>;
-  documentsByStatus: Record<ProcessingStatus, number>;
-  activeClients: number;
-};
+export type DashboardPeriod = "30d" | "90d" | "12m";
+/** Two calendar days, both included. */
+type DayRange = { from: string; to: string };
 
-/** GET /dashboard */
+/** GET /dashboard?period=: counted on the cases the user can see (all of them for an admin). */
 export type Dashboard = {
-  /** The next hearings and meetings, from today on. */
-  events: CalendarEvent[];
-  /** Not done, overdue or due within 30 days; `items` holds the first ones only. */
-  deadlines: { items: CalendarDeadline[]; total: number; overdueCount: number };
-  recentDocuments: DocumentListItem[];
-  /** Admins only. */
-  stats?: DashboardStats;
+  period: DashboardPeriod;
+  range: DayRange;
+  kpis: {
+    activeCases: { value: number; opened: number; openedPrevious: number };
+    hearingsThisWeek: { value: number; previous: number };
+    /** `previous`: overdue when the period began. */
+    overdueDeadlines: { value: number; previous: number; caseCount: number };
+    analyzedDocuments: { value: number; previous: number };
+  };
+  /** Hearings and meetings of today and tomorrow; `next` is the first one after them. */
+  agenda: { items: CalendarEvent[]; hasMore: boolean; next: CalendarEvent | null };
+  /** Not done, overdue or due within 7 days; `items` holds the first ones only. */
+  deadlines: { items: CalendarDeadline[]; total: number; overdueCount: number; overdueCaseCount: number };
+  charts: {
+    casesByStatus: Record<CaseStatus, number>;
+    /** Ongoing cases only. */
+    casesByType: Record<CaseType, number>;
+    newCases: { unit: "WEEK" | "MONTH"; buckets: (DayRange & { count: number })[] };
+    deadlineWeeks: (DayRange & { todo: number; done: number })[];
+    /** Admins only. */
+    lawyerWorkload?: (Assignee & { count: number })[];
+  };
+  activity: ActivityEntry[];
+  /** Waiting for the AI or being read; `items` holds the first ones only. */
+  pendingDocuments: { items: DocumentListItem[]; total: number };
 };
 
 export type NotificationType = "EVENT_REMINDER" | "DEADLINE_REMINDER" | "DOCUMENT_READY" | "DOCUMENT_FAILED";

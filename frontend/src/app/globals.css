@@ -86,6 +86,7 @@
   --chart-3: #6ee7b7;
   --chart-4: #78716c;
   --chart-5: #d6d3d1;
+  --chart-muted: #a8a29e; /* secondary series: grey that color-blind readers tell apart from the emerald */
 
   --radius: 0.625rem;
 

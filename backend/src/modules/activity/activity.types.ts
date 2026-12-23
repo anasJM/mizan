@@ -45,6 +45,8 @@ export type ActivityEntry = {
   entityId: string;
   /** The case the entry is about (case and document entries). */
   caseId?: string;
+  /** The client whose timeline shows the entry; only in lists that mix several clients. */
+  client?: { id: string; displayName: string };
   action: ActivityAction;
   user: { id: string; name: string } | null;
   details?: ActivityDetails;

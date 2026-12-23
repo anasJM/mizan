@@ -3,8 +3,8 @@ import type { AuthUser } from '../users/users.types.js';
 
 @Policy()
 export class DashboardPolicy {
-  /** Figures for the whole firm (cases by status, documents, clients): admins only. */
-  viewStats(user: AuthUser | null): boolean {
+  /** Who has how many cases: admins only. The rest of the dashboard is about the user's own cases. */
+  viewWorkload(user: AuthUser | null): boolean {
     return user?.role === 'ADMIN';
   }
 }

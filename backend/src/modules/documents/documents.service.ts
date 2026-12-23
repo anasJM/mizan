@@ -17,6 +17,7 @@ import { ActivityService } from '../activity/activity.service.js';
 import { CasePolicy } from '../cases/cases.policy.js';
 import { CASE_ARCHIVED } from '../cases/cases.service.js';
 import type { CaseAssignment, CaseStatus } from '../cases/cases.types.js';
+import { startOfDay } from '../cases/deadline-dates.js';
 import type { CaseDocument } from '../cases/schemas/case.schema.js';
 import { clientDisplayName } from '../clients/client-name.js';
 import type { ClientType } from '../clients/clients.types.js';
@@ -30,7 +31,7 @@ import {
   type DocumentFileType,
   type DocumentListItem,
   type DocumentView,
-  type ProcessingStatus,
+  type PendingDocuments,
 } from './documents.types.js';
 import type { ListDocumentsQueryDto } from './dto/list-documents-query.dto.js';
 import type { UpdateDocumentDto } from './dto/update-document.dto.js';
@@ -184,7 +185,7 @@ export class DocumentsService {
   /** Only documents of the cases the user can see; the request's filters narrow that, never widen it. */
   async list(
     actor: AuthUser,
-    { page, limit, q, case: caseId, category, status, tag }: ListDocumentsQueryDto,
+    { page, limit, q, case: caseId, category, status, tag, analyzedFrom }: ListDocumentsQueryDto,
   ): Promise<Paginated<DocumentListItem>> {
     const caseIds = await this.caseAccess.getAccessibleCaseIds(actor);
     const conditions: QueryFilter<LegalDocument>[] = [{ case: { $in: caseIds } }];
@@ -192,6 +193,7 @@ export class DocumentsService {
     if (category) conditions.push({ category });
     if (status) conditions.push({ processingStatus: status });
     if (tag) conditions.push({ tags: tag });
+    if (analyzedFrom) conditions.push({ analyzedAt: { $gte: startOfDay(analyzedFrom) } });
 
     // Substring match (an Arabic word with its article, a plural…), accents ignored.
     const words = (q ?? '').split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_WORDS);
@@ -215,17 +217,32 @@ export class DocumentsService {
     return { data: documents.map(toListItem), total, page, limit };
   }
 
-  /** How many documents of the user's cases are in each processing status (0 included). */
-  async countByStatus(actor: AuthUser): Promise<Record<ProcessingStatus, number>> {
+  /** Documents of the user's cases analysed from `from` (included) to `to` (excluded). */
+  async countAnalyzed(actor: AuthUser, { from, to }: { from: Date; to: Date }): Promise<number> {
     const caseIds = await this.caseAccess.getAccessibleCaseIds(actor);
-    const groups = await this.documentModel.aggregate<{ _id: ProcessingStatus; count: number }>([
-      // An aggregation doesn't convert strings to ObjectIds, unlike find().
-      { $match: { case: { $in: caseIds.map((id) => new Types.ObjectId(id)) } } },
-      { $group: { _id: '$processingStatus', count: { $sum: 1 } } },
+    return this.documentModel.countDocuments({
+      case: { $in: caseIds },
+      processingStatus: 'READY',
+      analyzedAt: { $gte: from, $lt: to },
+    });
+  }
+
+  /** Documents of the user's cases waiting for the AI or being read, oldest first (the queue's order). */
+  async pendingAnalysis(actor: AuthUser, limit: number): Promise<PendingDocuments> {
+    const caseIds = await this.caseAccess.getAccessibleCaseIds(actor);
+    const filter: QueryFilter<LegalDocument> = {
+      case: { $in: caseIds },
+      processingStatus: { $in: ['UPLOADED', 'PROCESSING'] },
+    };
+    const [documents, total] = await Promise.all([
+      this.documentModel
+        .find(filter)
+        .sort({ createdAt: 1, _id: 1 })
+        .limit(limit)
+        .populate<PopulatedPaths>(POPULATE),
+      this.documentModel.countDocuments(filter),
     ]);
-    const counts = { UPLOADED: 0, PROCESSING: 0, READY: 0, FAILED: 0 };
-    for (const { _id, count } of groups) counts[_id] = count;
-    return counts;
+    return { items: documents.map(toListItem), total };
   }
 
   /**

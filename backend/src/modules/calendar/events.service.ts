@@ -50,6 +50,7 @@ type PopulatedCase = Assignees & {
   reference: string;
   title: string;
   status: CaseStatus;
+  court?: string;
   client: Types.ObjectId;
 };
 type PopulatedPaths = {
@@ -61,7 +62,7 @@ type PopulatedPaths = {
 type PopulatedEvent = Omit<CalendarEventDocument, keyof PopulatedPaths> & PopulatedPaths;
 
 const POPULATE: PopulateOptions[] = [
-  { path: 'case', select: 'reference title status client assignedLawyers assignedAssistants' },
+  { path: 'case', select: 'reference title status court client assignedLawyers assignedAssistants' },
   { path: 'sourceDocument', select: 'title' },
   { path: 'participants', select: 'name isActive' },
   { path: 'createdBy', select: 'name' },
@@ -128,6 +129,14 @@ export class EventsService {
       .limit(limit)
       .populate<PopulatedPaths>(POPULATE);
     return Promise.all(found.map((event) => this.toView(actor, event)));
+  }
+
+  /** Hearings the user can see that start from `from` (included) to `to` (excluded). */
+  async countHearings(actor: AuthUser, { from, to }: { from: Date; to: Date }): Promise<number> {
+    const visible = await this.visibleFilter(actor);
+    return this.eventModel.countDocuments({
+      $and: [visible, { type: 'HEARING', start: { $gte: from, $lt: to } }],
+    });
   }
 
   /** Every event of one case, latest first. 404 when the case isn't the user's. */
@@ -397,6 +406,7 @@ export class EventsService {
             reference: kase.reference,
             title: kase.title,
             status: kase.status,
+            ...(kase.court && { court: kase.court }),
           }
         : null,
       sourceDocument: event.sourceDocument

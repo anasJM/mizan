@@ -1,11 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, QueryFilter } from 'mongoose';
+import { clientDisplayName } from '../clients/client-name.js';
+import type { ClientType } from '../clients/clients.types.js';
 import type { Paginated } from '../users/users.types.js';
 import type { ActivityEntry, NewActivity } from './activity.types.js';
-import { ActivityLog } from './schemas/activity-log.schema.js';
+import { ActivityLog, type ActivityLogDocument } from './schemas/activity-log.schema.js';
 
 type PopulatedUser = { _id: { toString(): string }; name: string } | null;
+type PopulatedClient = {
+  _id: { toString(): string };
+  type: ClientType;
+  firstName?: string;
+  lastName?: string;
+  companyName?: string;
+} | null;
 
 /**
  * The activity journal: feature services record what happened (who, what,
@@ -52,8 +61,7 @@ export class ActivityService {
   ): Promise<Paginated<ActivityEntry>> {
     const filter: QueryFilter<ActivityLog> = {
       client: clientId,
-      // `case: null` matches entries with no case (client changes).
-      $or: [{ case: null }, { case: { $in: accessibleCaseIds } }],
+      ...visibleWith(accessibleCaseIds),
     };
     const [entries, total] = await Promise.all([
       this.activityModel
@@ -65,16 +73,42 @@ export class ActivityService {
       this.activityModel.countDocuments(filter),
     ]);
 
-    const data: ActivityEntry[] = entries.map((entry) => ({
-      id: entry._id.toString(),
-      entityType: entry.entityType,
-      entityId: entry.entityId.toString(),
-      ...(entry.case && { caseId: entry.case.toString() }),
-      action: entry.action,
-      user: entry.user ? { id: entry.user._id.toString(), name: entry.user.name } : null,
-      details: entry.details,
-      createdAt: entry.createdAt,
-    }));
-    return { data, total, page, limit };
+    return { data: entries.map(toEntry), total, page, limit };
   }
+
+  /** The latest entries, all clients together, each with its client. Same rule as `listForClient`. */
+  async listRecent(accessibleCaseIds: string[], limit: number): Promise<ActivityEntry[]> {
+    const entries = await this.activityModel
+      .find(visibleWith(accessibleCaseIds))
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit)
+      .populate<{ user: PopulatedUser }>('user', 'name')
+      .populate<{ client?: PopulatedClient }>('client', 'type firstName lastName companyName');
+    return entries.map((entry) => ({
+      ...toEntry(entry),
+      ...(entry.client && {
+        client: { id: entry.client._id.toString(), displayName: clientDisplayName(entry.client) },
+      }),
+    }));
+  }
+}
+
+/** Entries with no case (client changes: clients are shared), or about a case the reader can open. */
+function visibleWith(accessibleCaseIds: string[]): QueryFilter<ActivityLog> {
+  return { $or: [{ case: null }, { case: { $in: accessibleCaseIds } }] };
+}
+
+function toEntry(
+  entry: Omit<ActivityLogDocument, 'user' | 'client'> & { user: PopulatedUser },
+): ActivityEntry {
+  return {
+    id: entry._id.toString(),
+    entityType: entry.entityType,
+    entityId: entry.entityId.toString(),
+    ...(entry.case && { caseId: entry.case.toString() }),
+    action: entry.action,
+    user: entry.user ? { id: entry.user._id.toString(), name: entry.user.name } : null,
+    details: entry.details,
+    createdAt: entry.createdAt,
+  };
 }

@@ -2,17 +2,20 @@ import type { EventType } from '../modules/calendar/events.types.js';
 import type { CaseType, SettableStatus } from '../modules/cases/cases.types.js';
 import type { ClientValues } from '../modules/clients/clients.types.js';
 import type { Role } from '../modules/users/users.types.js';
+import { DEMO_CASELOAD } from './demo-caseload.js';
+import type { DemoDay } from './demo-days.js';
 
 /**
  * The demo data of `npm run seed:demo`. Every person, company and case is FICTIONAL and matches
- * the files of docs/demo-documents (see its README). No password here: the repository is public.
+ * the files of docs/demo-documents (see its README), or comes from demo-caseload.ts. No password
+ * here: the repository is public.
  */
 
-type UserKey = 'lawyer' | 'secondLawyer' | 'assistant';
+type LawyerKey = 'lawyer' | 'secondLawyer' | 'thirdLawyer';
 
 /** `.test` addresses can never belong to anyone (reserved domain). */
 export const DEMO_USERS: Record<
-  UserKey,
+  LawyerKey | 'assistant',
   { name: string; email: string; role: Role }
 > = {
   lawyer: {
@@ -25,6 +28,11 @@ export const DEMO_USERS: Record<
     email: 'yassine.demo@mizan.test',
     role: 'LAWYER',
   },
+  thirdLawyer: {
+    name: 'Maître Hicham Démo',
+    email: 'hicham.demo@mizan.test',
+    role: 'LAWYER',
+  },
   assistant: {
     name: 'Imane Démo',
     email: 'imane.demo@mizan.test',
@@ -32,24 +40,27 @@ export const DEMO_USERS: Record<
   },
 };
 
-/** A fixed day (written in a document), or a number of days from today, moved to a working day. */
-export type DemoDay = string | number;
-
 export type DemoCase = {
   /** Found again by its CIN or ICE. */
   client: ClientValues;
   title: string;
   type: CaseType;
   /** Set once, right after the case is created. */
-  status: SettableStatus;
-  court: string;
-  opposingParty: string;
+  status: SettableStatus | 'ARCHIVED';
+  court?: string;
+  opposingParty?: string;
   description: string;
-  /** Besides Maître Salma Démo, who opens every case. */
-  secondLawyer: boolean;
+  /** The first one opens the case. */
+  lawyers: [LawyerKey, ...LawyerKey[]];
   assistant: boolean;
+  /**
+   * Only for the cases of demo-caseload.ts: opened that long ago, and all their dates follow today
+   * at every run (demo-redate.ts). Without it, a case keeps the dates of its first run.
+   */
+  openedDaysAgo?: number;
   documents: { file: string; title: string; tags: string[] }[];
-  deadlines: { title: string; day: DemoDay }[];
+  /** `doneDay`: when it was marked done (needs `openedDaysAgo`). Left out = still to do. */
+  deadlines: { title: string; day: DemoDay; doneDay?: number }[];
   events: {
     title: string;
     type: EventType;
@@ -63,7 +74,8 @@ export type DemoCase = {
   }[];
 };
 
-export const DEMO_CASES: DemoCase[] = [
+/** The cases of the demo script (docs/presentation/script-demo.md), with their documents. */
+const SCRIPT_CASES: DemoCase[] = [
   {
     client: {
       type: 'COMPANY',
@@ -82,7 +94,7 @@ export const DEMO_CASES: DemoCase[] = [
     opposingParty: 'Café Les Arcades Exemple SARL',
     description:
       'Loyers impayés de juin à novembre 2026 (90 000 DH). Demande de paiement, de résiliation du bail et d’expulsion.\nDossier du tribunal n° 2026/8206/4517.',
-    secondLawyer: false,
+    lawyers: ['lawyer'],
     assistant: true,
     // convocation-audience.pdf is left out ON PURPOSE: it is uploaded live during the demo, and
     // its date becomes the hearing of 21 January 2027.
@@ -137,7 +149,7 @@ export const DEMO_CASES: DemoCase[] = [
     opposingParty: 'شركة النسيج المثالية ش.م.م',
     description:
       'Technicien de maintenance licencié le 15 octobre 2026. Demande d’indemnités pour licenciement abusif.\nDossier du tribunal n° 2026/1501/2290.',
-    secondLawyer: false,
+    lawyers: ['lawyer'],
     assistant: true,
     documents: [
       {
@@ -182,9 +194,8 @@ export const DEMO_CASES: DemoCase[] = [
     opposingParty: 'Hamid Fictif et Assurances Exemple SA',
     description:
       'Piétonne renversée le 3 mars 2025. Jugement favorable du 14 novembre 2026.\nDossier du tribunal n° 2026/1201/0388.',
-    // The only case of the second lawyer, and the only one the assistant can't see: this is what
-    // shows the access rule during the demo.
-    secondLawyer: true,
+    // The assistant can't see it: this is what shows the access rule during the demo.
+    lawyers: ['lawyer', 'secondLawyer'],
     assistant: false,
     documents: [
       {
@@ -197,3 +208,5 @@ export const DEMO_CASES: DemoCase[] = [
     events: [],
   },
 ];
+
+export const DEMO_CASES: DemoCase[] = [...SCRIPT_CASES, ...DEMO_CASELOAD];

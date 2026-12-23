@@ -14,6 +14,8 @@ Text-based PDF/DOCX (no OCR needed). Arabic documents are DOCX because the PDF g
 
 Lawyer on every case: Maître Salma Démo, avocate au Barreau de Casablanca (الأستاذة سلمى ديمو).
 
+The seed also adds 16 ordinary cases **without documents**, to fill the dashboard (`backend/src/seed/demo-caseload.ts`).
+
 ## Files
 
 | File | Case | Language | Document | Key dates (for the AI date extraction) |

@@ -190,6 +190,8 @@ export const LegalDocumentSchema = SchemaFactory.createForClass(LegalDocument);
 // A case's documents, the newest everywhere (dashboard), and the tag filter.
 LegalDocumentSchema.index({ case: 1, createdAt: -1 });
 LegalDocumentSchema.index({ createdAt: -1 });
+// Documents analysed over a period (dashboard).
+LegalDocumentSchema.index({ case: 1, analyzedAt: -1 });
 LegalDocumentSchema.index({ tags: 1 });
 // The AI worker: the oldest UPLOADED document, and stuck PROCESSING ones.
 LegalDocumentSchema.index({ processingStatus: 1, createdAt: 1 });

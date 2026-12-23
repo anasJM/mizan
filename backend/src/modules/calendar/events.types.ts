@@ -26,7 +26,13 @@ export type EventView = {
   start: Date;
   end?: Date;
   location?: string;
-  case: { id: string; reference: string; title: string; status: CaseStatus } | null;
+  case: {
+    id: string;
+    reference: string;
+    title: string;
+    status: CaseStatus;
+    court?: string;
+  } | null;
   /** The document the date came from; null without one, or when it was deleted since. */
   sourceDocument: { id: string; title: string } | null;
   participants: { id: string; name: string; isActive: boolean }[];

@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, FileType2, RefreshCw, Search, Upload, X } from "lucide-react";
+import { FileText, FileType2, RefreshCw, Search, Upload } from "lucide-react";
 import type { PickedCase } from "@/components/documents/case-picker";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
+import { FilterChip } from "@/components/filter-chip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,14 +15,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDay } from "@/lib/format";
 import {
   DOCUMENT_CATEGORIES,
   DOCUMENT_CATEGORY_LABELS,
   PROCESSING_STATUS_LABELS,
   PROCESSING_STATUSES,
 } from "@/lib/labels";
-import type { DocumentCategory, DocumentListItem, Paginated, ProcessingStatus } from "@/lib/types";
+import type { DocumentListItem, Paginated } from "@/lib/types";
+import { dayParam, oneOf, useFilterParams } from "@/lib/use-filter-params";
 
 const PAGE_SIZE = 20;
 const ALL = "ALL";
@@ -49,27 +51,30 @@ type DocumentsViewProps = {
 
 /**
  * Documents the user can see (those of their cases; all for an admin): keyword search in the
- * title, tags and text, category / status / tag filters, upload. Used by /documents and the
- * "Documents" tab of a case.
+ * title, tags and text, category / status / tag filters, upload. Used by /documents (filters in the
+ * URL) and the "Documents" tab of a case (filters in memory: the URL is the case's).
  */
 export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<DocumentCategory | typeof ALL>(ALL);
-  const [status, setStatus] = useState<ProcessingStatus | typeof ALL>(ALL);
-  const [tag, setTag] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useFilterParams(!fixedCase);
+  const category = oneOf(filters.get("category"), DOCUMENT_CATEGORIES);
+  const status = oneOf(filters.get("status"), PROCESSING_STATUSES);
+  const tag = filters.get("tag");
+  const analyzedFrom = dayParam(filters.get("analyzedFrom"));
+  // The page belongs to these filters: other ones, from a menu or a link, start again at page 1.
+  const filterKey = [query, category, status, tag, analyzedFrom].join("\n");
+  const [pageState, setPageState] = useState({ filterKey, page: 1 });
+  const page = pageState.filterKey === filterKey ? pageState.page : 1;
+  const setPage = (next: number) => setPageState({ filterKey, page: next });
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
 
-  // Search 300 ms after the last keystroke, from page 1.
+  // Search 300 ms after the last keystroke.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
-    }, 300);
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
 
@@ -78,9 +83,10 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
   const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
   if (fixedCase?.id) params.set("case", fixedCase.id);
   if (query) params.set("q", query);
-  if (category !== ALL) params.set("category", category);
-  if (status !== ALL) params.set("status", status);
+  if (category) params.set("category", category);
+  if (status) params.set("status", status);
   if (tag) params.set("tag", tag);
+  if (analyzedFrom) params.set("analyzedFrom", analyzedFrom);
   const listQuery = params.toString();
 
   useEffect(() => {
@@ -149,7 +155,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
   }, [analysing, listQuery]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
-  const filtered = query !== "" || category !== ALL || status !== ALL || tag !== null;
+  const filtered = query !== "" || Boolean(category || status || tag || analyzedFrom);
   const columns = fixedCase ? 5 : 6;
 
   return (
@@ -172,11 +178,8 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
             />
           </div>
           <Select
-            value={category}
-            onValueChange={(value) => {
-              setCategory(value as DocumentCategory | typeof ALL);
-              setPage(1);
-            }}
+            value={category ?? ALL}
+            onValueChange={(value) => setFilters({ category: value === ALL ? null : value })}
           >
             <SelectTrigger aria-label="Filtrer par catégorie" className="min-w-0 flex-1 sm:w-48 sm:flex-none">
               <SelectValue />
@@ -191,11 +194,8 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
             </SelectContent>
           </Select>
           <Select
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value as ProcessingStatus | typeof ALL);
-              setPage(1);
-            }}
+            value={status ?? ALL}
+            onValueChange={(value) => setFilters({ status: value === ALL ? null : value })}
           >
             <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-40 sm:flex-none">
               <SelectValue />
@@ -209,21 +209,20 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
               ))}
             </SelectContent>
           </Select>
-          {tag && (
-            <Badge variant="secondary" className="gap-1 pr-1" dir="auto">
-              Tag : {tag}
-              <button
-                type="button"
-                className="rounded-sm p-0.5 hover:bg-muted-foreground/20"
-                onClick={() => {
-                  setTag(null);
-                  setPage(1);
-                }}
-                aria-label="Retirer le filtre par tag"
-              >
-                <X className="size-3" aria-hidden="true" />
-              </button>
-            </Badge>
+          {(tag || analyzedFrom) && (
+            // Their own line on a phone, so they don't squeeze the menus.
+            <div className="flex w-full flex-wrap gap-2 sm:contents">
+              {tag && (
+                <FilterChip removeLabel="Retirer le filtre par tag" onRemove={() => setFilters({ tag: null })}>
+                  Tag : {tag}
+                </FilterChip>
+              )}
+              {analyzedFrom && (
+                <FilterChip removeLabel="Retirer le filtre par date d'analyse" onRemove={() => setFilters({ analyzedFrom: null })}>
+                  Analysés depuis le {formatDay(analyzedFrom)}
+                </FilterChip>
+              )}
+            </div>
           )}
         </div>
         {canUpload && (
@@ -358,8 +357,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                           title={`Filtrer par « ${value} »`}
                           onClick={(event) => {
                             event.stopPropagation();
-                            setTag(value);
-                            setPage(1);
+                            setFilters({ tag: value });
                           }}
                         >
                           <Badge variant="secondary" className="hover:bg-muted-foreground/20" dir="auto">

@@ -34,7 +34,8 @@
 | Upload & organize documents | ✅ | assigned cases | assigned cases |
 | AI (summaries, semantic search, assistant chat, recommendations) | all docs | assigned cases | assigned cases |
 | Calendar (hearings, meetings, reminders) | all | own + assigned cases | own + assigned cases |
-| Dashboard stats (cases by status, etc.) | ✅ | ❌ | ❌ |
+| Dashboard figures and charts | all cases | assigned cases | assigned cases |
+| Dashboard: workload per lawyer | ✅ | ❌ | ❌ |
 
 ## The core loop (the demo must show this)
 Login → open a client → create a case and assign a lawyer and an assistant → upload documents (FR + AR) → AI classifies and summarizes each one → on the assistant page, ask a question and get an answer with sources → an extracted hearing date becomes a calendar event with a reminder → it shows up on the dashboard.
@@ -49,8 +50,8 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 - [x] Documents: upload PDF/DOCX **to a case** (every document belongs to a case in the MVP), organize by category + tags, keyword search
 - [x] Calendar: hearings, meetings, reminders; **month/week view** (react-big-calendar) + create/edit dialog
 - [x] Dashboard (tableau de bord):
-  - everyone: upcoming hearings & meetings, overdue / upcoming deadlines, recent documents with AI processing status
-  - admin only: stats (cases by status, documents processed, active clients)
+  - everyone, on their own cases: 4 key figures with trends, hearings & meetings of today and tomorrow, overdue / upcoming deadlines, charts (cases by status and type, new cases, deadlines per week), latest activity, documents being analysed
+  - admin only: workload per lawyer
 
 **AI (chosen features)**
 - [x] **Summarize + classify on upload**: one pipeline extracts text, detects language, assigns a category, writes a summary + key points, and extracts important dates
