@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 23 Dec 2026 (Day 10: slides and demo script written; Anas's rehearsal, video and production checks left)
-**Current day in plan:** Day 10, step 5 of 6 done. On schedule
+**Last updated:** 23 Dec 2026 (Day 10: everything merged and deployed; Anas's production checks, rehearsal and video left)
+**Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -124,16 +124,19 @@
   - 101 unit tests, build and lint in both apps
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
+- **Day 10** (PRs #23 to #27, merged and deployed 23 Dec)
+  - Responsive (PR #23): sidebar → drawer, compact lists, calendar as a list on phones
+  - Demo data (PR #24): `npm run seed:demo`, safe to run again, tested on `mizan-dev`
+  - Assistant (PR #25): reads the neighbouring passages too; 24 of 24 right answers on the demo data (18 before)
+  - README and architecture overview (PR #26), README followed from zero in a fresh clone
+  - Slides, PDF and demo script (PR #27), demo played in Edge on the seeded data: upload 3 s, analysis ~10 s, answers 4–5 s, case analysis ~10 s
+  - 108 unit tests, build and lint in both apps
+  - Final checks: no secret in the whole git history, 0 known vulnerability in the production dependencies (`npm audit`), deployed API routes answer 401 without a cookie. Waking up Render took 43 s
+
 ## Current feature (in progress)
-**Goal:** Day 10. Responsive merged (PR #23), demo seed merged (PR #24), incomplete assistant answers fixed (PR #25), README and architecture overview merged (PR #26), slides and demo script written (`docs/presentation`): 11 slides with French notes, PDF copy, script with measured waits (upload 3 s, analysis ~10 s, answers 4–5 s, case analysis ~10 s, local run).
+**Goal:** Day 10, step 6: final production check, rehearsal, backup video, submission. No code left to write unless the rehearsal finds a bug.
 
-**What's left**
-1. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
-2. Anas: run `npm run seed:demo` on production (lines in `03-architecture.md`, "Deployment notes")
-3. Anas: put the slide notes in his own words, rehearse twice with a timer, record the backup video
-4. Final fixes, then the last scope ticks
-
-**Exact next step:** Anas runs the production demo seed, then rehearses with `docs/presentation/script-demo.md`.
+**Exact next step:** Anas follows the list in "Next", in order. Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
 
 **Open bugs and decisions**
 - No known bug
@@ -146,22 +149,24 @@
   - a future hearing of an archived case still shows on the dashboard, as in the calendar (but sends no reminder)
   - case recommendations: see "Known limits" in `03-architecture.md`; not checked at mobile width
 - **Local DNS still fails on and off** (`querySrv` / `queryTxt ETIMEOUT` when the backend starts): set `1.1.1.1` in Windows
-- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 101 pass
+- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 108 pass
 - False "Cannot find module '@/…'" errors in VS Code after switching branches: "TypeScript: Restart TS Server"
 
 ## Next
-- [ ] Anas: browser check of Day 6 (deployed or local):
-  - the analysis card on a READY FR document and on an Arabic one (right to left)
-  - live status on upload (detail page, `/documents`, a case's Documents tab)
-  - "Relancer l'analyse" after a failure (locally: start the backend with a wrong `NVIDIA_API_KEY`)
-- [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
-- [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
-- [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (it names nobody, so over many documents it can answer "not found")
-- [ ] **Day 9:** see "Current feature" above. Anas, in production:
-  - dashboard as admin (with figures) and as a lawyer (without)
-  - upload `convocation-audience.pdf`, wait for the analysis, "Créer l'audience"; then `correspondance-client.docx` in the same case: it must say "Déjà au calendrier" (first test with **real** analyses)
-  - the bell: "analyse terminée" after the upload
-  - "Analyse IA" on that case
+All for Anas, on the deployed app, in this order (replaces the older lists of Days 4 to 9):
+- [ ] **Clean up:** as admin, archive the old test cases, then the old test clients (the jury sees every client)
+- [ ] **Demo data:** run `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then wait until the 7 documents show "Analysé"
+- [ ] **First rehearsal** with `docs/presentation/script-demo.md`. It also checks the analysis card, the hearing, the assistant in French and Arabic, and the case analysis in production
+- [ ] **Around the demo:**
+  - "Lettre au client" in the lease case says "Déjà au calendrier" once the hearing exists
+  - the bell says the analysis is finished (Imane's account)
+  - the dashboard shows figures as admin, none as a lawyer
+  - Maître Yassine sees only the accident case
+  - the app on a real phone
+- [ ] **Reset** (end of the script), second rehearsal with a timer, then record the backup video and reset again
+- [ ] **Submission:** GitHub link, live URL, presentation, video; the lawyer's and assistant's logins sent privately, never in the repo
+- [ ] **After the challenge:** deactivate the demo accounts
+- Never tested: giving a document back to the queue when Render stops mid-analysis (look for "analysis interrupted, back in the queue" in its logs). If it fails, the document is picked up again after 10 minutes
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
 
 ## Decisions log
@@ -299,7 +304,7 @@
 - Automated browser checks with Edge: use `--inprivate --disable-sync --disable-extensions`. A plain new profile signs in with the computer's Microsoft account and syncs it by itself (22 Dec; those profiles were deleted)
 - Windows Git Bash mangles Arabic arguments passed to `curl.exe`: test Arabic requests with Node `fetch` scripts instead
 - Local DNS: worked again on 19 Dec, failing on and off since 22 Dec (see "Current feature")
-- The case list still scrolls sideways below ~1100 px: responsive pass on Day 10
+- ~~The case list scrolls sideways below ~1100 px~~: fixed on Day 10 (PR #23)
 - Next 16 dev shows a console error "Could not validate … instant navigation" on every page (dev only, there before Day 4): look at it if it ever shows in production
 - ~~Login rate limit behind Vercel~~: fixed on Day 3 (keyed on the email, 429 confirmed in production)
 - ~~Deployed app only checked with curl~~: browser click-through of the deployed app done by Anas (18 Dec)
