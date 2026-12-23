@@ -25,6 +25,7 @@ import { StorageService } from '../storage/storage.service.js';
 import type { AuthUser, Paginated } from '../users/users.types.js';
 import {
   MAX_TITLE_LENGTH,
+  type CaseDocumentAnalysis,
   type DocumentAnalysis,
   type DocumentFileType,
   type DocumentListItem,
@@ -55,6 +56,8 @@ const MIME_TYPES: Record<DocumentFileType, string> = {
 const SEARCH_FIELDS = ['title', 'tags', 'extractedText'] as const;
 const MAX_SEARCH_WORDS = 5;
 const PREVIEW_LENGTH = 1500;
+/** The most documents of one case read for its recommendations. */
+const MAX_CASE_ANALYSES = 200;
 
 /** The part of multer's file object we use (memory storage). */
 export type UploadedFileData = { originalname: string; size: number; buffer: Buffer };
@@ -223,6 +226,24 @@ export class DocumentsService {
     const counts = { UPLOADED: 0, PROCESSING: 0, READY: 0, FAILED: 0 };
     for (const { _id, count } of groups) counts[_id] = count;
     return counts;
+  }
+
+  /**
+   * One case's documents for its AI recommendations, newest first: the analysis of each, or null
+   * while there is none. 404 when the case isn't the user's.
+   */
+  async listAnalyses(actor: AuthUser, caseId: string): Promise<CaseDocumentAnalysis[]> {
+    const kase = await this.caseAccess.findAccessible(actor, caseId);
+    const documents = await this.documentModel
+      .find({ case: kase._id })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(MAX_CASE_ANALYSES);
+    return documents.map((found) => ({
+      id: found._id.toString(),
+      title: found.title,
+      ...(found.category && { category: found.category }),
+      analysis: toAnalysis(found),
+    }));
   }
 
   /** 404 when the document doesn't exist or its case isn't the user's. */
@@ -419,7 +440,7 @@ function canReanalyze(found: PopulatedDocument): boolean {
 }
 
 /** The AI fields of a READY document, or null. */
-function toAnalysis(found: PopulatedDocument): DocumentAnalysis | null {
+function toAnalysis(found: LegalDocumentDocument | PopulatedDocument): DocumentAnalysis | null {
   if (
     found.processingStatus !== 'READY' ||
     !found.summary ||

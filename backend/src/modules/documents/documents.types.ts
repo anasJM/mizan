@@ -86,6 +86,14 @@ export type DocumentAnalysis = {
   analyzedAt: Date;
 };
 
+/** A document of a case, as its recommendations read it; `analysis` is null until it is READY. */
+export type CaseDocumentAnalysis = {
+  id: string;
+  title: string;
+  category?: DocumentCategory;
+  analysis: DocumentAnalysis | null;
+};
+
 /** The document's place in the semantic search (Day 7), once its chunks are stored. */
 export type DocumentSearchIndex = {
   indexedAt: Date;
