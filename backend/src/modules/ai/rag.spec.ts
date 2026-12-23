@@ -1,6 +1,8 @@
 import {
+  addNeighbours,
   checkAnswer,
   formatSources,
+  neighbourPositions,
   notFoundAnswer,
   prepareHistory,
   searchQueries,
@@ -54,6 +56,46 @@ describe('selectPassages', () => {
   it('returns nothing for no results', () => {
     expect(selectPassages([], 8)).toEqual([]);
     expect(selectPassages([[], []], 8)).toEqual([]);
+  });
+});
+
+describe('neighbourPositions', () => {
+  it('gives the passage before and after each one, once, without the selected ones', () => {
+    expect(ids(neighbourPositions([passage('a', 2), passage('b', 0), passage('a', 1)]))).toEqual([
+      'a3', 'b1', 'a0',
+    ]);
+  });
+});
+
+describe('addNeighbours', () => {
+  const texts = new Map(['a#0', 'a#1', 'a#2', 'a#3', 'b#0', 'b#1'].map((key) => [key, `texte ${key}`]));
+
+  it('puts each document in reading order, the best document first', () => {
+    const result = addNeighbours([passage('b', 0), passage('a', 2)], texts, 20);
+    expect(ids(result)).toEqual(['b0', 'b1', 'a1', 'a2', 'a3']);
+    expect(result[1].text).toBe('texte b#1');
+  });
+
+  it('skips a position past the end of the document', () => {
+    expect(ids(addNeighbours([passage('b', 1)], texts, 20))).toEqual(['b0', 'b1']);
+  });
+
+  it('keeps every selected passage, and the neighbours of the best ones up to the limit', () => {
+    expect(ids(addNeighbours([passage('a', 2), passage('b', 0)], texts, 3))).toEqual(['a1', 'a2', 'b0']);
+    expect(ids(addNeighbours([passage('a', 0), passage('b', 0)], texts, 1))).toEqual(['a0', 'b0']);
+  });
+
+  it('skips a text already there, from a copy of the file', () => {
+    const copies = new Map([['a#1', 'Le bail'], ['copy#1', 'Le  bail']]);
+    expect(ids(addNeighbours([passage('a', 0), passage('copy', 0)], copies, 20))).toEqual(['a0', 'a1', 'copy0']);
+  });
+
+  it('keeps the other fields of the passage', () => {
+    expect(addNeighbours([{ ...passage('b', 0), title: 'Bail' }], texts, 20)[1].title).toBe('Bail');
+  });
+
+  it('returns nothing for no passage', () => {
+    expect(addNeighbours([], texts, 20)).toEqual([]);
   });
 });
 
