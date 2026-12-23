@@ -156,6 +156,7 @@
 All for Anas, on the deployed app, in this order (replaces the older lists of Days 4 to 9):
 - [ ] **Clean up:** as admin, archive the old test cases, then the old test clients (the jury sees every client)
 - [ ] **Demo data:** run `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then wait until the 7 documents show "Analysé"
+- [ ] **Open the public demo:** in `/utilisateurs`, give Imane her own password; add `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` in Vercel, redeploy (`03-architecture.md`, "Deployment notes"). Close it the day before the presentation
 - [ ] **First rehearsal** with `docs/presentation/script-demo.md`. It also checks the analysis card, the hearing, the assistant in French and Arabic, and the case analysis in production
 - [ ] **Around the demo:**
   - "Lettre au client" in the lease case says "Déjà au calendrier" once the hearing exists
@@ -164,7 +165,7 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
   - Maître Yassine sees only the accident case
   - the app on a real phone
 - [ ] **Reset** (end of the script), second rehearsal with a timer, then record the backup video and reset again
-- [ ] **Submission:** GitHub link, live URL, presentation, video; the lawyer's and assistant's logins sent privately, never in the repo
+- [ ] **Submission:** GitHub link, live URL, presentation, video; the lawyer's login sent privately, never in the repo (the assistant's is on the login page)
 - [ ] **After the challenge:** deactivate the demo accounts
 - Never tested: giving a document back to the queue when Render stops mid-analysis (look for "analysis interrupted, back in the queue" in its logs). If it fails, the document is picked up again after 10 minutes
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
@@ -290,6 +291,7 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 23 Dec 2026 | Badly formed model answers are repaired in `generateJson`, not refused | the main model wrote about one answer in three as text on some cases, and the weaker backup answered instead |
 | 23 Dec 2026 | The case analysis never compares amounts or counts months | it raised false alerts (90,000 DH "inconsistent" with 6 × 15,000) |
 | 23 Dec 2026 | The assistant also reads the passages just before and after the best ones (12 chosen, 24 at most) instead of only 8 | a list of claims cut between two passages gave 10,000 DH and silently left out 90,000 DH. Bigger passages would mean indexing everything again and less precise sources |
+| 23 Dec 2026 | Public demo account on the login page: the assistant only, values set in Vercel, not in the repo | visitors had no way to try the app; an assistant can do the least damage, and the box can be removed without a code change |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model

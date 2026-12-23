@@ -10,7 +10,7 @@ A web platform for Moroccan law firms. Staff manage clients, cases, documents an
 Built for the **MNH Technologie Hack&Hire** challenge.
 
 - **Live app:** https://mizan-sable-five.vercel.app (the interface is in French). The free backend sleeps when idle: the first request can take about a minute.
-- **Demo accounts:** sent with the submission. There is no public sign-up.
+- **Try it:** the login page offers a shared demo account (an assistant's). There is no public sign-up.
 - **Architecture:** [docs/architecture-overview.md](docs/architecture-overview.md)
 - **Presentation (French):** [slides](docs/presentation/mizan-presentation.pptx) ([PDF](docs/presentation/mizan-presentation.pdf)) and [demo script](docs/presentation/script-demo.md)
 
@@ -166,7 +166,7 @@ Open http://localhost:3000 and sign in with your admin account, or with a demo a
 ## Deployment
 
 - **Backend on Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`. Variables from `backend/.env.example`, with `NODE_ENV=production`, `FRONTEND_URL` set to the Vercel URL, the database `mizan` and `CLOUDINARY_FOLDER=mizan`.
-- **Frontend on Vercel:** root directory `frontend`, with `BACKEND_URL` set to the Render URL.
+- **Frontend on Vercel:** root directory `frontend`, with `BACKEND_URL` set to the Render URL. Optional: `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` show a public demo account on the login page (see `frontend/.env.example`).
 - Create the vector index once for the production database too.
 
 Both redeploy on every push to `main`.

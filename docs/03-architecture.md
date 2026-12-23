@@ -449,7 +449,7 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
 ## Frontend pages (French routes)
 | Route | Content |
 |---|---|
-| `/login` | Login form with Mizan branding |
+| `/login` | Login form with Mizan branding; optional box with a public demo account |
 | `/tableau-de-bord` | Upcoming hearings & meetings, overdue/upcoming deadlines, recent documents + AI status; stats cards for admin only |
 | `/clients`, `/clients/[id]` | List with search, status and type filters, create dialog; detail = info, edit, archive/restore (warns about ongoing cases), "Dossiers" card (accessible cases, ongoing first, next deadline, "Nouveau dossier" with the client preset for admins and lawyers), activity timeline (case entries link to the case) |
 | `/dossiers`, `/dossiers/[id]` | List with search, status filter, "Prochaine échéance" column (Avocats and Mis à jour shown from 2xl), create dialog; detail = header (status menu, Modifier, Archiver/Restaurer by `permissions`), tabs Aperçu, Documents (the case's documents, "Téléverser" with the case locked when `permissions.manageDocuments` and not archived), Échéances (red count when overdue), Agenda (the case's hearings, meetings and reminders, latest first) and Analyse IA (see "Case recommendations": "Analyser le dossier", three lists with links to the source documents, notice when documents couldn't be read, "Ce n'est pas un avis juridique"; the result is kept when changing tabs, lost on reload; no button on an archived case). `?tab=documents|deadlines|events|analysis` opens a tab directly |
@@ -640,6 +640,9 @@ sequenceDiagram
 
 ## Deployment notes
 - **Vercel:** root directory `frontend`, env `BACKEND_URL`
+  - **Public demo account (optional):** `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` add a box to `/login` that fills in the form. Both are public by design and read at build time: a change needs a redeploy. Use the assistant `imane.demo@mizan.test` (can't delete documents, change a status or archive a case), with **her own password**, set by the admin in `/utilisateurs`: the seed gives all the demo accounts the same one
+  - **To close it:** remove both variables, redeploy, **and** change the password: people who used it still know it
+  - **Accepted:** visitors see every client, can edit clients, deadlines and events, add documents, read each other's assistant questions and use the free AI quota
 - **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`, `NVIDIA_API_KEY` from Day 6; `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY` from Day 7). The free service sleeps when idle, so open the app a few minutes before the demo. An instance that wakes up picks up documents left `UPLOADED` (and, after 10 minutes, any stuck in `PROCESSING`).
 - **Atlas:** free cluster (500 MB limit), network access allowed for Render. **Vector index:** from `backend/`, `npx tsx scripts/create-vector-index.ts` creates the `documentchunks` collection and `chunk_vector_index`, then waits until it is queryable (~20 s); safe to run twice, refuses an existing index with other dimensions. Run it once per database: `mizan-dev` with the local `.env`, `mizan` with the prod `MONGODB_URI` set in the shell for that command only. Creating it through the driver works on the free tier. Two databases on the same cluster: **`mizan`** (production, Render's `MONGODB_URI` ends in `/mizan`) and **`mizan-dev`** (local `.env`). A database appears in Atlas once something is written to it.
 - **Seed production:** run `npm run seed` locally with the prod `MONGODB_URI` and `SEED_ADMIN_*` set in the shell (they override `.env`); never put prod values in `.env`.

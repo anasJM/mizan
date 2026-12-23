@@ -18,6 +18,13 @@ const loginSchema = z.object({
 });
 type LoginValues = z.infer<typeof loginSchema>;
 
+/**
+ * Optional public demo account, shown to every visitor. NEXT_PUBLIC_ values end up in the browser
+ * code, so only an account meant to be public goes here. Both unset (the default) = no demo box.
+ */
+const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL;
+const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
+
 /** Only same-site paths, so ?next= can't send the user to another site. */
 function safeNext(next: string | null): string {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/tableau-de-bord";
@@ -30,6 +37,7 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
 
@@ -41,6 +49,11 @@ export function LoginForm() {
     } catch (error) {
       setFormError(error instanceof ApiError ? error.message : "Une erreur est survenue.");
     }
+  }
+
+  function fillDemoAccount(email: string, password: string) {
+    setFormError(null);
+    reset({ email, password });
   }
 
   return (
@@ -83,6 +96,30 @@ export function LoginForm() {
           )}
           Se connecter
         </Button>
+
+        {DEMO_EMAIL && DEMO_PASSWORD && (
+          <section
+            aria-labelledby="demo-account"
+            className="flex flex-col gap-3 rounded-lg border bg-muted/50 p-4 text-sm"
+          >
+            <h2 id="demo-account" className="font-medium">
+              Compte de démonstration
+            </h2>
+            <p className="text-muted-foreground">
+              Essayez Mizan avec le compte d&apos;une assistante, partagé entre tous les visiteurs.
+              N&apos;ajoutez que des documents fictifs : leur texte est envoyé à des services
+              d&apos;IA externes.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={() => fillDemoAccount(DEMO_EMAIL, DEMO_PASSWORD)}
+            >
+              Remplir avec le compte démo
+            </Button>
+          </section>
+        )}
       </FieldGroup>
     </form>
   );
