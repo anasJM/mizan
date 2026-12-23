@@ -57,7 +57,7 @@ mizan/
 │           ├── recommendations/ # POST /cases/:id/recommendations ("Analyse IA" on a case)
 │           ├── access/          # CaseAccessService: which cases a user can see
 │           └── activity/        # activity log (client history timeline)
-│       └── seed/seed.ts         # npm run seed (first admin; demo data on Day 10)
+│       └── seed/                # npm run seed (first admin), npm run seed:demo (demo data)
 ├── frontend/                    # Next.js
 │   └── src/
 │       ├── app/
@@ -640,4 +640,14 @@ sequenceDiagram
 - **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`, `NVIDIA_API_KEY` from Day 6; `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY` from Day 7). The free service sleeps when idle, so open the app a few minutes before the demo. An instance that wakes up picks up documents left `UPLOADED` (and, after 10 minutes, any stuck in `PROCESSING`).
 - **Atlas:** free cluster (500 MB limit), network access allowed for Render. **Vector index:** from `backend/`, `npx tsx scripts/create-vector-index.ts` creates the `documentchunks` collection and `chunk_vector_index`, then waits until it is queryable (~20 s); safe to run twice, refuses an existing index with other dimensions. Run it once per database: `mizan-dev` with the local `.env`, `mizan` with the prod `MONGODB_URI` set in the shell for that command only. Creating it through the driver works on the free tier. Two databases on the same cluster: **`mizan`** (production, Render's `MONGODB_URI` ends in `/mizan`) and **`mizan-dev`** (local `.env`). A database appears in Atlas once something is written to it.
 - **Seed production:** run `npm run seed` locally with the prod `MONGODB_URI` and `SEED_ADMIN_*` set in the shell (they override `.env`); never put prod values in `.env`.
+- **Demo data:** `npm run seed:demo` (`seed/seed-demo.ts`, data in `seed/demo-data.ts`) adds 3 accounts, 3 clients, 3 cases and 7 of the 8 demo documents. `convocation-audience.pdf` is left out on purpose: it is uploaded live.
+  - It goes through the services, each acting as the right person, so access rules and history are real. It never calls the AI: the running backend analyses the documents (about a minute on 23 Dec)
+  - Safe to run again: only what is missing is added, found by email, CIN/ICE, case title, file name, deadline or event title. It stops when a CIN/ICE belongs to somebody else, or when a demo account is deactivated
+  - It stops when the database and `CLOUDINARY_FOLDER` have different names. For production, in PowerShell from `backend/` (`Read-Host` keeps the values out of the command history), then close the terminal:
+    ```powershell
+    $env:MONGODB_URI = Read-Host "Production MONGODB_URI"
+    $env:CLOUDINARY_FOLDER = "mizan"
+    $env:SEED_DEMO_PASSWORD = Read-Host "Demo password (12+ characters)"
+    npm run seed:demo
+    ```
 - **Cloudinary:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` are required (the backend won't start without them); `CLOUDINARY_FOLDER` = `mizan` on Render, `mizan-dev` locally (default), so test files never mix with production. Files are uploaded as private `raw` resources and only reached through signed links. The environment uses **dynamic folders**: the path in a public id doesn't place a file in a Media Library folder, so uploads also set `asset_folder` to the same path (`mizan/documents`); files uploaded before that fix (19 Dec) sit at the Media Library root, find them by searching their id

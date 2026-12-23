@@ -6,7 +6,7 @@ import { UsersService } from '../modules/users/users.service.js';
 /**
  * `npm run seed`: creates the first admin from SEED_ADMIN_* in .env.
  * Safe to run again: an existing email is left untouched.
- * (Demo clients, cases and documents are added on Day 10.)
+ * Demo clients, cases and documents: `npm run seed:demo` (seed-demo.ts).
  */
 async function seed(): Promise<void> {
   const logger = new Logger('Seed');
