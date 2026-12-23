@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
-    "seed": "nest build && node dist/seed/seed.js"
+    "seed": "nest build && node dist/seed/seed.js",
+    "seed:demo": "nest build && node dist/seed/seed-demo.js"
   },
   "dependencies": {
     "@langchain/core": "^1.5.6",

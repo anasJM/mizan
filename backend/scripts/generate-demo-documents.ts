@@ -429,7 +429,7 @@ function readme(): string {
     '',
     'Text-based PDF/DOCX (no OCR needed). Arabic documents are DOCX because the PDF generator cannot shape Arabic letters.',
     '',
-    '## Fictional cases (to create in the app or the Day 10 seed)',
+    '## Fictional cases (created by npm run seed:demo)',
     '',
     '| Case | Subject | Type / status | Client | Opposing party | Court |',
     '|---|---|---|---|---|---|',

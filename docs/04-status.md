@@ -125,16 +125,17 @@
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
 ## Current feature (in progress)
-**Goal:** close Day 9.
+**Goal:** Day 10. Responsive merged (PR #23), demo seed built and tested on `mizan-dev` (`feat/demo-seed`).
 
 **What's left**
 1. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
-2. Remove the step 7 test data from `mizan-dev`: cases `DOS-2026-0030` to `0035`, 3 clients, accounts `test-reco-…@mizan.test`
+2. Anas: run `npm run seed:demo` on production (lines in `03-architecture.md`, "Deployment notes")
+3. README + architecture overview, then slides + demo script, then rehearsal and backup video
 
-**Exact next step:** the production check, then plan Day 10.
+**Exact next step:** decide on the assistant bug below, then the README.
 
 **Open bugs and decisions**
-- No known bug
+- **Assistant, question over all cases: the answer can be incomplete** (23 Dec, every time on the demo data). "Quel est le montant réclamé" gives 10 000 DH and leaves out the 90 000 DH of rent: the petition is cut between the two amounts and only the second passage is read. Right with the case selected. Reading 12 passages instead of 8 fixes "ما هي طلبات المدعي؟" but not this one
 - Accepted limits:
   - two people creating the same hearing at the same instant can both succeed
   - two different deadlines of one document on the same day: after adding the first, both say "Déjà dans les échéances" (add the second in the case)
