@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsMongoId, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsDay } from '../../../common/utils/is-day.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import {
   DOCUMENT_CATEGORIES,
@@ -11,7 +12,7 @@ import {
 import { normalizeTag } from './tags.js';
 
 /**
- * `GET /documents?page=&limit=&q=&case=&category=&status=&tag=`, always limited to the
+ * `GET /documents?page=&limit=&q=&case=&category=&status=&tag=&analyzedFrom=`, always limited to the
  * documents of the cases the user can see.
  */
 export class ListDocumentsQueryDto extends PaginationQueryDto {
@@ -33,6 +34,11 @@ export class ListDocumentsQueryDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(MAX_TAG_LENGTH)
   tag?: string;
+
+  /** Analysed by the AI on this day or later. */
+  @IsOptional()
+  @IsDay()
+  analyzedFrom?: string;
 }
 
 /** `GET /documents/:id/file?download=true|false`. */

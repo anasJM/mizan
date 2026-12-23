@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema, type HydratedDocument, type Types } from 'mongoose';
+import { Client } from '../../clients/schemas/client.schema.js';
 import { User } from '../../users/schemas/user.schema.js';
 import {
   ACTIVITY_ACTIONS,
@@ -41,7 +42,7 @@ export class ActivityLog {
   user: Types.ObjectId;
 
   // Links the entry to a client's timeline (client, case and document events).
-  @Prop({ type: MongooseSchema.Types.ObjectId })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: Client.name })
   client?: Types.ObjectId;
 
   // Lets the history hide entries about cases the reader can't access (Day 4).
@@ -58,4 +59,6 @@ export class ActivityLog {
 export type ActivityLogDocument = HydratedDocument<ActivityLog>;
 export const ActivityLogSchema = SchemaFactory.createForClass(ActivityLog);
 ActivityLogSchema.index({ client: 1, createdAt: -1 });
+// The latest entries, all clients together (dashboard).
+ActivityLogSchema.index({ createdAt: -1 });
 ActivityLogSchema.index({ entityType: 1, entityId: 1, createdAt: -1 });

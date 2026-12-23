@@ -16,6 +16,7 @@ import {
   ONGOING_STATUSES,
   type CaseDeadlineItem,
   type CaseView,
+  type DeadlineFigures,
   type PendingDeadlines,
 } from './cases.types.js';
 import { dateToDay, dayToDate, todayDay } from './deadline-dates.js';
@@ -76,10 +77,66 @@ export class CaseDeadlinesService {
       })
       .select('reference title status deadlines');
     const items = toItems(cases, ({ done, dueDate }) => !done && dueDate <= last);
+    const overdue = items.filter(({ dueDate }) => dueDate < today);
     return {
       items: items.slice(0, limit),
       total: items.length,
-      overdueCount: items.filter(({ dueDate }) => dueDate < today).length,
+      overdueCount: overdue.length,
+      overdueCaseCount: new Set(overdue.map((item) => item.case.id)).size,
+    };
+  }
+
+  /**
+   * Counts for the dashboard, in the user's ongoing cases: deadlines per day from `from` (included)
+   * to `to` (excluded), and how many were overdue when the day `overdueOn` began. That last one is
+   * worked out from today's data: a deadline deleted, moved or reopened since isn't seen as it was.
+   */
+  async figures(
+    actor: AuthUser,
+    { overdueOn, from, to }: { overdueOn: Date; from: Date; to: Date },
+  ): Promise<DeadlineFigures> {
+    const [result] = await this.caseModel.aggregate<{
+      overdue: { count: number }[];
+      byDay: { _id: { day: string; done: boolean }; count: number }[];
+    }>([
+      {
+        $match: {
+          $and: [this.caseAccess.caseFilter(actor), { status: { $in: ONGOING_STATUSES } }],
+        },
+      },
+      { $project: { deadlines: 1 } },
+      { $unwind: '$deadlines' },
+      {
+        $facet: {
+          overdue: [
+            {
+              $match: {
+                'deadlines.dueDate': { $lt: overdueOn },
+                $or: [{ 'deadlines.done': false }, { 'deadlines.doneAt': { $gte: overdueOn } }],
+              },
+            },
+            { $count: 'count' },
+          ],
+          byDay: [
+            { $match: { 'deadlines.dueDate': { $gte: from, $lt: to } } },
+            {
+              $group: {
+                _id: {
+                  day: { $dateToString: { format: '%Y-%m-%d', date: '$deadlines.dueDate' } },
+                  done: '$deadlines.done',
+                },
+                count: { $sum: 1 },
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    const byDay = (result?.byDay ?? []).map(({ _id, count }) => ({ ..._id, count }));
+    return {
+      overdueBefore: result?.overdue[0]?.count ?? 0,
+      todoByDay: byDay.filter(({ done }) => !done).map(({ day, count }) => ({ day, count })),
+      doneByDay: byDay.filter(({ done }) => done).map(({ day, count }) => ({ day, count })),
     };
   }
 

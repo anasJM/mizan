@@ -21,15 +21,17 @@ import {
   ONGOING_STATUSES,
   type AssigneeView,
   type CaseAssignment,
+  type CaseFigures,
   type CaseListItem,
   type CaseStatus,
   type CaseTextField,
   type CaseType,
   type CaseView,
   type DeadlineView,
+  type LawyerWorkload,
   type SettableStatus,
 } from './cases.types.js';
-import { dateToDay, todayDay } from './deadline-dates.js';
+import { addDays, dateToDay, startOfDay, todayDay } from './deadline-dates.js';
 import type { CreateCaseDto } from './dto/create-case.dto.js';
 import type { ListCasesQueryDto } from './dto/list-cases-query.dto.js';
 import type { UpdateCaseDto } from './dto/update-case.dto.js';
@@ -49,6 +51,8 @@ export const CHANGED_MEANWHILE =
 /** Fields searched by `?q=`: every word typed must match one of them. */
 const SEARCH_FIELDS = ['reference', 'title', 'court', 'opposingParty'] as const;
 const MAX_SEARCH_WORDS = 5;
+/** An aggregation expression: the day a case was opened, in UTC like every day of the app. */
+const DAY_OF_CREATION = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } };
 
 type PopulatedUser = { _id: Types.ObjectId; name: string; isActive: boolean };
 type PopulatedClient = {
@@ -90,13 +94,21 @@ export class CasesService {
   /** Only the cases the user can see; the request's filters are added to that rule, never replace it. */
   async list(
     actor: AuthUser,
-    { page, limit, q, status, client, type }: ListCasesQueryDto,
+    query: ListCasesQueryDto,
   ): Promise<Paginated<CaseListItem>> {
+    const { page, limit, q, status, client, type, lawyer, overdue, openedFrom, openedTo } = query;
     const conditions: QueryFilter<Case>[] = [this.caseAccess.caseFilter(actor)];
     if (status === 'ONGOING') conditions.push({ status: { $in: ONGOING_STATUSES } });
     else if (status !== 'ALL') conditions.push({ status });
     if (client) conditions.push({ client: new Types.ObjectId(client) });
     if (type) conditions.push({ type });
+    if (lawyer) conditions.push({ assignedLawyers: new Types.ObjectId(lawyer) });
+    if (overdue) {
+      const today = startOfDay(todayDay());
+      conditions.push({ deadlines: { $elemMatch: { done: false, dueDate: { $lt: today } } } });
+    }
+    if (openedFrom) conditions.push({ createdAt: { $gte: startOfDay(openedFrom) } });
+    if (openedTo) conditions.push({ createdAt: { $lt: startOfDay(addDays(openedTo, 1)) } });
 
     const words = (q ?? '').split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_WORDS);
     for (const word of words) {
@@ -120,15 +132,74 @@ export class CasesService {
     return { data: cases.map(toListItem), total, page, limit };
   }
 
-  /** How many of the cases the user can see are in each status (0 included). */
-  async countByStatus(actor: AuthUser): Promise<Record<CaseStatus, number>> {
-    const groups = await this.caseModel.aggregate<{ _id: CaseStatus; count: number }>([
+  /** Counts for the dashboard, on the cases the user can see (0 included); opened since `since`. */
+  async figures(actor: AuthUser, since: Date): Promise<CaseFigures> {
+    const [result] = await this.caseModel.aggregate<{
+      byStatus: { _id: CaseStatus; count: number }[];
+      byType: { _id: CaseType; count: number }[];
+      opened: { _id: string; count: number }[];
+    }>([
       { $match: this.caseAccess.caseFilter(actor) },
-      { $group: { _id: '$status', count: { $sum: 1 } } },
+      {
+        $facet: {
+          byStatus: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
+          byType: [
+            { $match: { status: { $in: ONGOING_STATUSES } } },
+            { $group: { _id: '$type', count: { $sum: 1 } } },
+          ],
+          opened: [
+            { $match: { createdAt: { $gte: since } } },
+            { $group: { _id: DAY_OF_CREATION, count: { $sum: 1 } } },
+          ],
+        },
+      },
     ]);
-    const counts = { OPEN: 0, IN_PROGRESS: 0, AWAITING_HEARING: 0, CLOSED: 0, ARCHIVED: 0 };
-    for (const { _id, count } of groups) counts[_id] = count;
-    return counts;
+
+    const byStatus = { OPEN: 0, IN_PROGRESS: 0, AWAITING_HEARING: 0, CLOSED: 0, ARCHIVED: 0 };
+    for (const { _id, count } of result?.byStatus ?? []) byStatus[_id] = count;
+    const ongoingByType = {
+      CIVIL: 0,
+      COMMERCIAL: 0,
+      PENAL: 0,
+      FAMILY: 0,
+      LABOR: 0,
+      ADMINISTRATIVE: 0,
+      OTHER: 0,
+    };
+    for (const { _id, count } of result?.byType ?? []) ongoingByType[_id] = count;
+    const openedByDay = (result?.opened ?? []).map(({ _id, count }) => ({ day: _id, count }));
+    return { byStatus, ongoingByType, openedByDay };
+  }
+
+  /**
+   * Ongoing cases per lawyer, busiest first. Active lawyers without a case are listed too (who can
+   * take the next one?). For admins only: the caller checks DashboardPolicy.viewWorkload.
+   */
+  async workloadByLawyer(actor: AuthUser): Promise<LawyerWorkload[]> {
+    const [groups, assignable] = await Promise.all([
+      this.caseModel.aggregate<{ _id: Types.ObjectId; count: number }>([
+        {
+          $match: {
+            $and: [this.caseAccess.caseFilter(actor), { status: { $in: ONGOING_STATUSES } }],
+          },
+        },
+        { $unwind: '$assignedLawyers' },
+        { $group: { _id: '$assignedLawyers', count: { $sum: 1 } } },
+      ]),
+      this.usersService.listAssignable(),
+    ]);
+    const counts = new Map(groups.map(({ _id, count }) => [_id.toString(), count]));
+    const assigned = await this.usersService.findByIds([...counts.keys()]);
+    const workload = assigned.map(({ id, name, isActive }) => ({
+      id,
+      name,
+      isActive,
+      count: counts.get(id) ?? 0,
+    }));
+    for (const { id, name, role } of assignable) {
+      if (role === 'LAWYER' && !counts.has(id)) workload.push({ id, name, isActive: true, count: 0 });
+    }
+    return workload.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'fr'));
   }
 
   /** 404 when the case doesn't exist or the user isn't allowed to see it. */

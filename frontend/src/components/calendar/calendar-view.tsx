@@ -12,7 +12,6 @@ import {
   endOfWeek,
   format,
   getDay,
-  isValid,
   parse,
   parseISO,
   startOfMonth,
@@ -40,6 +39,7 @@ import { api, ApiError } from "@/lib/api";
 import { firmInstant, gridNow, toGridDate } from "@/lib/firm-time";
 import { CALENDAR_TYPE_LABELS } from "@/lib/labels";
 import type { CalendarData, CalendarEvent } from "@/lib/types";
+import { dayParam } from "@/lib/use-filter-params";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 type CalendarMode = "month" | "week";
@@ -68,18 +68,22 @@ const COMPONENTS: Components<CalendarItem> = { month: { event: MonthItem }, week
 
 /** /calendrier: the user's hearings, meetings and reminders, with the deadlines of their cases. */
 export function CalendarView() {
-  const [chosenMode, setMode] = useState<CalendarMode>("month");
+  // ?date=2027-01-21&view=week (links from the dashboard): that day's week, or its month without
+  // `view`. Today otherwise.
+  const linkParams = useSearchParams();
+  const linkedDay = linkParams.get("date");
+  const linkedMode: CalendarMode = linkParams.get("view") === "week" ? "week" : "month";
+  const [chosenMode, setMode] = useState<CalendarMode>(linkedMode);
   // Below Tailwind's `md`: the month as a list, whatever the mode chosen on a wider screen.
   const isPhone = useMediaQuery("(max-width: 767px)");
   const mode = isPhone ? "month" : chosenMode;
-  // ?date=2027-01-21 (links from the dashboard) opens that day's month; today otherwise.
-  const linkedDay = useSearchParams().get("date");
   const [date, setDate] = useState(() => toLinkedDate(linkedDay) ?? gridNow());
   // Followed again when a link changes it while the calendar is already open.
-  const [followedDay, setFollowedDay] = useState(linkedDay);
-  if (linkedDay !== followedDay) {
-    setFollowedDay(linkedDay);
+  const [followed, setFollowed] = useState({ day: linkedDay, mode: linkedMode });
+  if (linkedDay !== followed.day || linkedMode !== followed.mode) {
+    setFollowed({ day: linkedDay, mode: linkedMode });
     setDate(toLinkedDate(linkedDay) ?? gridNow());
+    setMode(linkedMode);
   }
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; data: CalendarData } | null>(null);
@@ -301,9 +305,8 @@ function tooltip(item: CalendarItem): string {
 
 /** The `?date=` of a link, or null when it's missing or isn't a real day. */
 function toLinkedDate(day: string | null): Date | null {
-  if (!day || !/^20\d{2}-\d{2}-\d{2}$/.test(day)) return null;
-  const date = parseISO(day);
-  return isValid(date) ? date : null;
+  const valid = dayParam(day);
+  return valid ? parseISO(valid) : null;
 }
 
 /** First day shown, and the day after the last one. */

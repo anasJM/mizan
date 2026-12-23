@@ -64,7 +64,27 @@ export type PendingDeadlines = {
   total: number;
   /** Not done and due before today. */
   overdueCount: number;
+  /** In how many cases those overdue deadlines are. */
+  overdueCaseCount: number;
 };
+
+/** What the dashboard counts on the user's cases. */
+export type CaseFigures = {
+  byStatus: Record<CaseStatus, number>;
+  ongoingByType: Record<CaseType, number>;
+  /** Cases opened per day (UTC), days without any left out. */
+  openedByDay: { day: string; count: number }[];
+};
+
+/** What the dashboard counts on the deadlines of the user's ongoing cases. */
+export type DeadlineFigures = {
+  overdueBefore: number;
+  todoByDay: { day: string; count: number }[];
+  doneByDay: { day: string; count: number }[];
+};
+
+/** A lawyer's ongoing cases. A case with two lawyers counts for both. */
+export type LawyerWorkload = AssigneeView & { count: number };
 
 /** A case in a list. */
 export type CaseListItem = {

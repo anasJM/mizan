@@ -1,7 +1,7 @@
-import { IsBoolean, IsISO8601, IsString, Length, Matches, ValidateIf } from 'class-validator';
+import { IsBoolean, IsString, Length, ValidateIf } from 'class-validator';
+import { IsDay } from '../../../common/utils/is-day.js';
 import { TrimToNull } from '../../../common/utils/transforms.js';
 import { DEADLINE_TITLE_MAX, DEADLINE_TITLE_MIN } from './case-rules.js';
-import { DAY_MESSAGE, DAY_PATTERN } from './create-deadline.dto.js';
 
 const sent = (_dto: UpdateDeadlineDto, value: unknown): boolean => value !== undefined;
 
@@ -17,8 +17,7 @@ export class UpdateDeadlineDto {
   title?: string;
 
   @ValidateIf(sent)
-  @Matches(DAY_PATTERN, { message: DAY_MESSAGE })
-  @IsISO8601({ strict: true }, { message: DAY_MESSAGE })
+  @IsDay()
   dueDate?: string;
 
   @ValidateIf(sent)

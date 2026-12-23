@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 23 Dec 2026 (Day 10: everything merged and deployed, public demo open; Anas's rehearsal, video and submission left)
+**Last updated:** 23 Dec 2026 (Day 10: new dashboard with charts merged; demo data to run again on production, then rehearsal, video and submission)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -124,7 +124,7 @@
   - 101 unit tests, build and lint in both apps
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
-- **Day 10** (PRs #23 to #29, merged and deployed 23 Dec)
+- **Day 10** (PRs #23 to #29 merged and deployed 23 Dec, then PR #31)
   - Responsive (PR #23): sidebar → drawer, compact lists, calendar as a list on phones
   - Demo data (PR #24): `npm run seed:demo`, safe to run again, tested on `mizan-dev`
   - Assistant (PR #25): reads the neighbouring passages too; 24 of 24 right answers on the demo data (18 before)
@@ -132,13 +132,18 @@
   - Slides, PDF and demo script (PR #27), demo played in Edge on the seeded data: upload 3 s, analysis ~10 s, answers 4–5 s, case analysis ~10 s
   - Public demo account (PR #29): box on the login page that fills in Imane's login, values set in Vercel
   - Production demo data seeded by Anas. Checked on the live site as Imane, in Edge: login with the box, 2 cases, her 6 documents "Analysé", `/users` refused (403)
-  - 108 unit tests, build and lint in both apps
+  - 124 unit tests, build and lint in both apps
+  - **Dashboard rebuilt with charts** (PR #31, approved by Anas and merged):
+    - `GET /dashboard?period=`, 4 key figures with trends, "Aujourd'hui", 5 charts (workload per lawyer for admins only), latest activity, documents being analysed; every number opens its filtered list
+    - demo data: a third lawyer (Maître Hicham Démo) and 16 cases over a year whose dates follow the day of the seed; run on `mizan-dev` only
+    - checked on `mizan-dev`: figures recounted for the 13 active accounts and 3 periods (1,740 comparisons), each figure equal to the list it opens (633), real API sign-in as a lawyer (own cases only, 404 and 403 elsewhere), 41 browser checks in Edge as admin; full charts, empty states and other roles' pages with faked answers
+    - new pictures in the README and on slide 3 (PDF exported again)
   - Final checks: no secret in the whole git history, 0 known vulnerability in the production dependencies (`npm audit`), deployed API routes answer 401 without a cookie. Waking up Render took 43 s
 
 ## Current feature (in progress)
-**Goal:** Day 10, step 6: final production check, rehearsal, backup video, submission. No code left to write unless the rehearsal finds a bug.
+**Goal:** new demo data on production, then the final production check, rehearsal, backup video and submission.
 
-**Exact next step:** Anas rehearses on the live site with `docs/presentation/script-demo.md` (first remove what visitors added). Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
+**Exact next step:** Anas runs `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then rehearses on the live site with `docs/presentation/script-demo.md` (first remove what visitors added). Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
 
 **Open bugs and decisions**
 - No known bug
@@ -149,9 +154,10 @@
   - a hearing moved to another day: the document's old date is offered again while it is in the future
   - reminders can be late when Render sleeps; a hearing added less than 7 days ahead notifies the whole team at once, its author included
   - a future hearing of an archived case still shows on the dashboard, as in the calendar (but sends no reminder)
+  - dashboard: the trend of overdue deadlines is worked out from today's data (see "Dashboard" in `03-architecture.md`)
   - case recommendations: see "Known limits" in `03-architecture.md`; not checked at mobile width
 - **Local DNS still fails on and off** (`querySrv` / `queryTxt ETIMEOUT` when the backend starts): set `1.1.1.1` in Windows
-- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 108 pass
+- `npm test` fails on `event-times.spec.ts` when the terminal path starts with a lowercase `c:\` (Vitest on Windows); from `C:\...` all 124 pass
 - False "Cannot find module '@/…'" errors in VS Code after switching branches: "TypeScript: Restart TS Server"
 
 ## Next
@@ -159,12 +165,13 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 - [ ] **Clean up (for looks):** as admin, archive the test clients "Anas Amini" and "Rep 291637055" (fictional data, confirmed by Anas) and deactivate old test accounts. Archived clients stay visible with the status filter: never put real information in a client while the public demo is open
 - [x] **Demo data:** run `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then wait until the 7 documents show "Analysé"
 - [x] **Open the public demo:** in `/utilisateurs`, give Imane her own password; add `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` in Vercel, redeploy (`03-architecture.md`, "Deployment notes"). Close it the day before the presentation
+- [ ] **New dashboard:** run `npm run seed:demo` on production again (it creates Maître Hicham's account with the password typed then). Do it **before the video**, and again on the morning of the presentation
 - [ ] **First rehearsal** with `docs/presentation/script-demo.md`. It also checks the analysis card, the hearing, the assistant in French and Arabic, and the case analysis in production
 - [ ] **Around the demo:**
   - "Lettre au client" in the lease case says "Déjà au calendrier" once the hearing exists
   - the bell says the analysis is finished (Imane's account)
-  - the dashboard shows figures as admin, none as a lawyer
-  - Maître Yassine sees only the accident case
+  - the dashboard shows "Charge par avocat" as admin only; a lawyer's figures cover their own cases
+  - Maître Yassine sees 6 cases: the accident case and 5 of the new ones
   - the app on a real phone
 - [ ] **Reset** (end of the script), second rehearsal with a timer, then record the backup video and reset again
 - [ ] **Submission:** GitHub link, live URL, presentation, video; the lawyer's login sent privately, never in the repo (the assistant's is on the login page)
@@ -294,6 +301,11 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 23 Dec 2026 | The case analysis never compares amounts or counts months | it raised false alerts (90,000 DH "inconsistent" with 6 × 15,000) |
 | 23 Dec 2026 | The assistant also reads the passages just before and after the best ones (12 chosen, 24 at most) instead of only 8 | a list of claims cut between two passages gave 10,000 DH and silently left out 90,000 DH. Bigger passages would mean indexing everything again and less precise sources |
 | 23 Dec 2026 | Public demo account on the login page: the assistant only, values set in Vercel, not in the repo | visitors had no way to try the app; an assistant can do the least damage, and the box can be removed without a code change |
+| 23 Dec 2026 | Dashboard figures and charts for every role, on their own cases; only "Charge par avocat" stays admin only (replaces "stats = admin only") | a lawyer needs to see how their own cases are doing; the access rule already limits the numbers |
+| 23 Dec 2026 | Recharts through shadcn Charts; Recharts is loaded after the urgent part of the page | asked for by Anas; the library is big and today's hearings must not wait for it |
+| 23 Dec 2026 | Trends as differences, not percentages | "+200 %" for 1 → 3 cases says nothing |
+| 23 Dec 2026 | Dashboard filters live in the URL of the lists | a number opens exactly what it counts, and "Back" works |
+| 23 Dec 2026 | The 16 ordinary demo cases have no documents, and their dates follow the day of the seed | the assistant's demo answers and the AI quota don't change; "Aujourd'hui" is never empty on the day of a demo |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model

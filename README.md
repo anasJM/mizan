@@ -16,11 +16,13 @@ Built for the **MNH Technologie Hack&Hire** challenge.
 
 > **Use fictional documents only.** Document text is sent to free external AI services (NVIDIA and Jina).
 
-| Dashboard | A document read by the AI |
+| Dashboard: what needs attention today | Dashboard: how the caseload is doing |
 |---|---|
-| ![Dashboard with hearings, deadlines and recent documents](docs/screenshots/dashboard.png) | ![Summary, category and key points of a court summons](docs/screenshots/document-analysis.png) |
-| **From a date in a document to a hearing** | **The assistant answers with its sources** |
-| ![Hearing form filled in from the summons](docs/screenshots/create-hearing.png) | ![Answer giving the hearing date and the amounts, with numbered sources](docs/screenshots/assistant.png) |
+| ![Key figures, meetings of today and tomorrow, overdue and upcoming deadlines](docs/screenshots/dashboard.png) | ![Charts: cases by status and type, new cases per month, deadlines per week](docs/screenshots/dashboard-charts.png) |
+| **A document read by the AI** | **From a date in a document to a hearing** |
+| ![Summary, category and key points of a court summons](docs/screenshots/document-analysis.png) | ![Hearing form filled in from the summons](docs/screenshots/create-hearing.png) |
+| **The assistant answers with its sources** | |
+| ![Answer giving the hearing date and the amounts, with numbered sources](docs/screenshots/assistant.png) | |
 
 ## Features
 
@@ -29,7 +31,8 @@ Built for the **MNH Technologie Hack&Hire** challenge.
 - Cases with assigned lawyers and assistants, status and deadlines
 - PDF and DOCX documents with categories, tags and keyword search
 - Calendar of hearings, meetings and reminders
-- Dashboard, in-app notifications, phone and tablet layout
+- Dashboard with key figures, today's agenda and charts that open the matching lists
+- In-app notifications, phone and tablet layout
 
 **AI**
 - **On upload:** detects the language, picks a category, writes a summary and key points, and finds the important dates

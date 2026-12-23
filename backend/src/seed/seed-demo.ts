@@ -34,12 +34,9 @@ import { StorageService } from '../modules/storage/storage.service.js';
 import { CreateUserDto } from '../modules/users/dto/create-user.dto.js';
 import { UsersService } from '../modules/users/users.service.js';
 import type { AuthUser } from '../modules/users/users.types.js';
-import {
-  DEMO_CASES,
-  DEMO_USERS,
-  type DemoCase,
-  type DemoDay,
-} from './demo-data.js';
+import { DEMO_CASES, DEMO_USERS, type DemoCase } from './demo-data.js';
+import { toDay } from './demo-days.js';
+import { redateCase } from './demo-redate.js';
 
 /** These accounts may be reachable from the internet: longer than the app's own minimum (8). */
 const PASSWORD_MIN = 12;
@@ -51,18 +48,18 @@ const FILES_DIR = join(
   'docs',
   'demo-documents',
 );
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const logger = new Logger('SeedDemo');
 
-type Team = { lawyer: AuthUser; secondLawyer: AuthUser; assistant: AuthUser };
+type Team = Record<keyof typeof DEMO_USERS, AuthUser>;
 
 /**
  * `npm run seed:demo`: the demo accounts, clients, cases and documents (demo-data.ts).
  *
  * - Goes through the app's own services, each acting as the right person, so the access rules,
  *   the client history and the case references are real.
- * - Safe to run again: whatever exists is left untouched, only what is missing is added.
+ * - Safe to run again: whatever exists is left untouched, only what is missing is added. Except
+ *   the dates of the cases of demo-caseload.ts, which follow today (demo-redate.ts).
  * - Never calls the AI: the documents wait as UPLOADED for the running backend.
  */
 async function seedDemo(): Promise<void> {
@@ -132,6 +129,7 @@ async function seedTeam(
   return {
     lawyer: await account(DEMO_USERS.lawyer),
     secondLawyer: await account(DEMO_USERS.secondLawyer),
+    thirdLawyer: await account(DEMO_USERS.thirdLawyer),
     assistant: await account(DEMO_USERS.assistant),
   };
 }
@@ -144,16 +142,22 @@ async function seedCase(
   const client = await seedClient(app, team.assistant, demo.client);
   const kase = await findOrCreateCase(app, team, demo, client);
   if (kase.status === 'ARCHIVED') {
-    logger.warn(
-      `${kase.reference} is archived (read-only): nothing added to it`,
-    );
-    return;
+    logger.log(`  ${kase.reference} is archived (read-only): nothing added`);
+  } else {
+    // The assistant does the intake, on the cases they are assigned to.
+    const opener = team[demo.lawyers[0]];
+    const clerk = demo.assistant ? team.assistant : opener;
+    const documentIds = await seedDocuments(app, clerk, kase, demo);
+    await seedDeadlines(app, clerk, kase, demo);
+    await seedEvents(app, team, kase, demo, documentIds);
+    // Last: an archived case is read-only.
+    if (demo.status === 'ARCHIVED') {
+      await app.get(CasesService).archive(opener, kase.id);
+    }
   }
-  // The assistant does the intake, on the cases they are assigned to.
-  const clerk = demo.assistant ? team.assistant : team.lawyer;
-  const documentIds = await seedDocuments(app, clerk, kase, demo);
-  await seedDeadlines(app, clerk, kase, demo);
-  await seedEvents(app, team, kase, demo, documentIds);
+  if (demo.openedDaysAgo !== undefined) {
+    await redateCase(app, kase.id, client.id, demo, demo.openedDaysAgo);
+  }
 }
 
 /** Found by CIN or ICE, which are unique. One that belongs to somebody else stops the seed. */
@@ -202,19 +206,20 @@ async function findOrCreateCase(
   client: ClientView,
 ): Promise<CaseView> {
   const cases = app.get(CasesService);
+  const opener = team[demo.lawyers[0]];
   const query = await toDto(ListCasesQueryDto, {
     client: client.id,
     status: 'ALL',
     limit: 100,
   });
-  const existing = (await cases.list(team.lawyer, query)).data.find(
+  const existing = (await cases.list(opener, query)).data.find(
     ({ title }) => title === demo.title,
   );
 
   let kase: CaseView;
   if (existing) {
     logger.log(`= case ${existing.reference} ${demo.title}`);
-    kase = await cases.findOne(team.lawyer, existing.id);
+    kase = await cases.findOne(opener, existing.id);
   } else {
     if (client.status === 'ARCHIVED') {
       throw new Error(
@@ -222,7 +227,7 @@ async function findOrCreateCase(
       );
     }
     kase = await cases.create(
-      team.lawyer,
+      opener,
       await toDto(CreateCaseDto, {
         client: client.id,
         title: demo.title,
@@ -230,19 +235,16 @@ async function findOrCreateCase(
         court: demo.court,
         opposingParty: demo.opposingParty,
         description: demo.description,
-        assignedLawyers: [
-          team.lawyer.id,
-          ...(demo.secondLawyer ? [team.secondLawyer.id] : []),
-        ],
+        assignedLawyers: demo.lawyers.map((key) => team[key].id),
         assignedAssistants: demo.assistant ? [team.assistant.id] : [],
       }),
     );
     logger.log(`+ case ${kase.reference} ${demo.title}`);
   }
   // OPEN = just created, or the previous run stopped right here. Any other status was chosen.
-  return kase.status === 'OPEN'
-    ? cases.changeStatus(team.lawyer, kase.id, demo.status)
-    : kase;
+  if (kase.status !== 'OPEN') return kase;
+  const status = demo.status === 'ARCHIVED' ? 'CLOSED' : demo.status;
+  return cases.changeStatus(opener, kase.id, status);
 }
 
 /** Found by file name within the case. Returns the id of each file's document. */
@@ -299,13 +301,15 @@ async function seedDeadlines(
 /** Found by title, or for a hearing by its day: somebody may have added it from the document. */
 async function seedEvents(
   app: INestApplicationContext,
-  { lawyer, assistant }: Team,
+  team: Team,
   kase: CaseView,
   demo: DemoCase,
   documentIds: Map<string, string>,
 ): Promise<void> {
   const events = app.get(EventsService);
-  const existing = await events.listForCase(lawyer, kase.id);
+  const lawyers = demo.lawyers.map((key) => team[key]);
+  const opener = team[demo.lawyers[0]];
+  const existing = await events.listForCase(opener, kase.id);
   for (const {
     title,
     type,
@@ -335,20 +339,14 @@ async function seedEvents(
       location,
       case: kase.id,
       ...(sourceFile && { sourceDocument: documentIds.get(sourceFile) }),
-      participants: [lawyer.id, ...(demo.assistant ? [assistant.id] : [])],
+      participants: [
+        ...lawyers.map(({ id }) => id),
+        ...(demo.assistant ? [team.assistant.id] : []),
+      ],
     });
-    await events.create(lawyer, dto);
+    await events.create(opener, dto);
     logger.log(`  + event ${title} (${date} ${start})`);
   }
-}
-
-/** A number of days from today, moved to Monday when it falls on a weekend. */
-function toDay(day: DemoDay): string {
-  if (typeof day === 'string') return day;
-  const date = new Date(Date.now() + day * DAY_MS);
-  const weekday = date.getUTCDay();
-  const shift = weekday === 6 ? 2 : weekday === 0 ? 1 : 0;
-  return dateToDay(new Date(date.getTime() + shift * DAY_MS));
 }
 
 /** No HTTP request here, so nothing validates the values: same rules as main.ts, by hand. */

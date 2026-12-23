@@ -64,6 +64,9 @@ export type DocumentListItem = {
   updatedAt: Date;
 };
 
+/** Documents the AI hasn't finished (dashboard): `items` is cut to the first ones, `total` is not. */
+export type PendingDocuments = { items: DocumentListItem[]; total: number };
+
 /**
  * What the signed-in user may do with the document (from CasePolicy on its case).
  * `reanalyze`: "Relancer l'analyse", only after a FAILED analysis of a document with text.

@@ -85,11 +85,6 @@ export class ClientsService {
     return { data: clients.map(toView), total, page, limit };
   }
 
-  /** Clients are shared by the whole firm: no access filter. */
-  countActive(): Promise<number> {
-    return this.clientModel.countDocuments({ status: 'ACTIVE' }).exec();
-  }
-
   async findById(id: string): Promise<ClientView> {
     const client = await this.clientModel
       .findById(id)

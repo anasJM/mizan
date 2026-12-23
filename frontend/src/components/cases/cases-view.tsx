@@ -7,6 +7,7 @@ import { FolderOpen, Plus, RefreshCw, Search } from "lucide-react";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
+import { FilterChip } from "@/components/filter-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,8 +15,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import { deadlineState, formatDate, formatDay } from "@/lib/format";
-import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS } from "@/lib/labels";
+import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS, CASE_TYPES } from "@/lib/labels";
 import type { CaseListItem, CaseStatus, Paginated } from "@/lib/types";
+import { dayParam, idParam, oneOf, useFilterParams } from "@/lib/use-filter-params";
 
 const PAGE_SIZE = 20;
 // One entry per column. Narrower screens drop the least useful ones so the table fits; what a phone
@@ -46,42 +48,63 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   ...CASE_STATUSES.map((status) => ({ value: status, label: CASE_STATUS_LABELS[status] })),
   { value: "ALL", label: "Tous les dossiers" },
 ];
+const STATUS_VALUES = STATUS_FILTERS.map(({ value }) => value);
+
+const DEFAULT_STATUS: StatusFilter = "ONGOING";
+const ALL_TYPES = "ALL";
 
 type ListState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "ready"; result: Paginated<CaseListItem> };
 
-/** /dossiers: the cases the user can see (all for an admin), with search and status filter. */
+/**
+ * /dossiers: the cases the user can see (all for an admin), with search and filters. Status and type
+ * have a menu; the lawyer, overdue and opening-date filters come from the dashboard's links and show
+ * as chips to remove.
+ */
 export function CasesView() {
   const router = useRouter();
   const { user } = useCurrentUser();
   const canCreate = user.role === "ADMIN" || user.role === "LAWYER";
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("ONGOING");
-  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useFilterParams();
+  const status = oneOf(filters.get("status"), STATUS_VALUES) ?? DEFAULT_STATUS;
+  const type = oneOf(filters.get("type"), CASE_TYPES);
+  const lawyer = idParam(filters.get("lawyer"));
+  const overdue = filters.get("overdue") === "1";
+  const openedFrom = dayParam(filters.get("openedFrom"));
+  const openedTo = dayParam(filters.get("openedTo"));
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  // Search 300 ms after the last keystroke, from page 1.
+  // Search 300 ms after the last keystroke.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
-    }, 300);
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
 
+  const params = new URLSearchParams({ limit: String(PAGE_SIZE), status });
+  if (query) params.set("q", query);
+  if (type) params.set("type", type);
+  if (lawyer) params.set("lawyer", lawyer);
+  if (overdue) params.set("overdue", "1");
+  if (openedFrom) params.set("openedFrom", openedFrom);
+  if (openedTo) params.set("openedTo", openedTo);
+  // The page belongs to these filters: other ones, from a menu or a link, start again at page 1.
+  const filterKey = params.toString();
+  const [pageState, setPageState] = useState({ filterKey, page: 1 });
+  const page = pageState.filterKey === filterKey ? pageState.page : 1;
+  const setPage = (next: number) => setPageState({ filterKey, page: next });
+
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), status });
-    if (query) params.set("q", query);
     // Loading state before each fetch is intended.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ kind: "loading" });
-    api<Paginated<CaseListItem>>(`/cases?${params}`, { signal: controller.signal })
+    api<Paginated<CaseListItem>>(`/cases?${filterKey}&page=${page}`, { signal: controller.signal })
       .then((result) => setState({ kind: "ready", result }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -91,10 +114,14 @@ export function CasesView() {
         });
       });
     return () => controller.abort();
-  }, [page, query, status, reloadKey]);
+  }, [page, filterKey, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
-  const filtered = query !== "" || status !== "ONGOING";
+  const filtered =
+    query !== "" || status !== DEFAULT_STATUS || overdue || Boolean(type || lawyer || openedFrom || openedTo);
+  // Every row has this lawyer: the first one gives the name.
+  const lawyerName =
+    state.kind === "ready" ? state.result.data[0]?.assignedLawyers.find(({ id }) => id === lawyer)?.name : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,12 +144,9 @@ export function CasesView() {
           </div>
           <Select
             value={status}
-            onValueChange={(value) => {
-              setStatus(value as StatusFilter);
-              setPage(1);
-            }}
+            onValueChange={(value) => setFilters({ status: value === DEFAULT_STATUS ? null : value })}
           >
-            <SelectTrigger aria-label="Filtrer par statut" className="w-full sm:w-52">
+            <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-52 sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -133,6 +157,45 @@ export function CasesView() {
               ))}
             </SelectContent>
           </Select>
+          <Select
+            value={type ?? ALL_TYPES}
+            onValueChange={(value) => setFilters({ type: value === ALL_TYPES ? null : value })}
+          >
+            <SelectTrigger aria-label="Filtrer par type" className="min-w-0 flex-1 sm:w-40 sm:flex-none">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_TYPES}>Tous types</SelectItem>
+              {CASE_TYPES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {CASE_TYPE_LABELS[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {(overdue || lawyer || openedFrom || openedTo) && (
+            // Their own line on a phone, so they don't squeeze the menus.
+            <div className="flex w-full flex-wrap gap-2 sm:contents">
+              {overdue && (
+                <FilterChip removeLabel="Retirer le filtre des échéances en retard" onRemove={() => setFilters({ overdue: null })}>
+                  Échéance en retard
+                </FilterChip>
+              )}
+              {lawyer && (
+                <FilterChip removeLabel="Retirer le filtre par avocat" onRemove={() => setFilters({ lawyer: null })}>
+                  Avocat : {lawyerName ?? "sélectionné"}
+                </FilterChip>
+              )}
+              {(openedFrom || openedTo) && (
+                <FilterChip
+                  removeLabel="Retirer le filtre par date d'ouverture"
+                  onRemove={() => setFilters({ openedFrom: null, openedTo: null })}
+                >
+                  {openedLabel(openedFrom, openedTo)}
+                </FilterChip>
+              )}
+            </div>
+          )}
         </div>
         {canCreate && (
           <Button className="w-full sm:w-auto" onClick={() => setDialogOpen(true)}>
@@ -280,6 +343,11 @@ export function CasesView() {
       )}
     </div>
   );
+}
+
+function openedLabel(from: string | null, to: string | null): string {
+  if (from && to) return `Ouverts du ${formatDay(from)} au ${formatDay(to)}`;
+  return from ? `Ouverts depuis le ${formatDay(from)}` : `Ouverts jusqu'au ${formatDay(to ?? "")}`;
 }
 
 const NEXT_DEADLINE_STYLES = {
