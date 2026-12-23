@@ -2,8 +2,8 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 23 Dec 2026 (Day 9: everything merged and deployed; Anas's production check left)
-**Current day in plan:** end of Day 9 (dashboard, date → event, notifications, case recommendations). On schedule
+**Last updated:** 23 Dec 2026 (Day 10: slides and demo script written; Anas's rehearsal, video and production checks left)
+**Current day in plan:** Day 10, step 5 of 6 done. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
 
@@ -125,14 +125,15 @@
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
 ## Current feature (in progress)
-**Goal:** Day 10. Responsive merged (PR #23), demo seed merged (PR #24), incomplete assistant answers fixed (PR #25), README and architecture overview written (`docs/readme`).
+**Goal:** Day 10. Responsive merged (PR #23), demo seed merged (PR #24), incomplete assistant answers fixed (PR #25), README and architecture overview merged (PR #26), slides and demo script written (`docs/presentation`): 11 slides with French notes, PDF copy, script with measured waits (upload 3 s, analysis ~10 s, answers 4–5 s, case analysis ~10 s, local run).
 
 **What's left**
 1. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
 2. Anas: run `npm run seed:demo` on production (lines in `03-architecture.md`, "Deployment notes")
-3. Slides + demo script, then rehearsal and backup video
+3. Anas: put the slide notes in his own words, rehearse twice with a timer, record the backup video
+4. Final fixes, then the last scope ticks
 
-**Exact next step:** slides and demo script in French (`docs/presentation`).
+**Exact next step:** Anas runs the production demo seed, then rehearses with `docs/presentation/script-demo.md`.
 
 **Open bugs and decisions**
 - No known bug

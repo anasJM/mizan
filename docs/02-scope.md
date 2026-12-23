@@ -61,7 +61,7 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 - [x] README with installation instructions
 - [x] Architecture overview (diagram + short text)
 - [x] Seeded demo data (`npm run seed:demo`): one user per role, clients, cases, and **realistic fake FR & AR documents** (clearly fictional names, generated for the demo)
-- [ ] **Presentation in French**, 5–10 min, + AI demo (and a recorded backup video in case the live demo fails)
+- [ ] **Presentation in French**, 5–10 min, + AI demo (and a recorded backup video in case the live demo fails). Slides and demo script written (`docs/presentation/`); rehearsal and backup video left
 
 ## SHOULD (after the Must list works end to end)
 - [x] **Case recommendations**: on a case page, "Analyse IA" reads the case's document summaries, deadlines and status and suggests next steps, missing documents and risks (labelled as suggestions, not legal advice)
