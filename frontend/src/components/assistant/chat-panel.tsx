@@ -73,9 +73,10 @@ export function ChatPanel({ conversationId, onAnswered, onNew }: ChatPanelProps)
     return () => controller.abort();
   }, [openedId, retryKey]);
 
-  // Keep the last message in view.
+  // Keep the last message in view (the welcome text of a new conversation is read from the top).
   const exchangeCount = state.kind === "ready" ? state.exchanges.length : 0;
   useEffect(() => {
+    if (exchangeCount === 0 && !asking) return;
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [exchangeCount, asking]);
 
@@ -128,7 +129,7 @@ export function ChatPanel({ conversationId, onAnswered, onNew }: ChatPanelProps)
 
   if (state.kind === "not-found" || state.kind === "error") {
     return (
-      <section className="flex min-h-80 flex-col items-center justify-center gap-3 rounded-lg border bg-card p-6 text-center">
+      <section className="flex min-h-0 flex-col items-center justify-center gap-3 rounded-lg border bg-card p-6 text-center">
         <SearchX className="size-6 text-muted-foreground" aria-hidden="true" />
         <p className="text-sm text-muted-foreground">
           {state.kind === "not-found" ? "Conversation introuvable. Elle a peut-être été supprimée." : state.message}
@@ -182,7 +183,7 @@ export function ChatPanel({ conversationId, onAnswered, onNew }: ChatPanelProps)
         )}
       </div>
 
-      <div ref={scroller} className="min-h-80 flex-1 overflow-y-auto px-4 py-5 md:min-h-0">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
         {state.kind === "loading" && (
           <div className="flex flex-col gap-4" aria-busy="true" aria-label="Chargement de la conversation">
             <Skeleton className="ml-auto h-10 w-64" />
@@ -241,7 +242,7 @@ export function ChatPanel({ conversationId, onAnswered, onNew }: ChatPanelProps)
             disabled={state.kind !== "ready"}
             onChange={(event) => setQuestion(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Posez une question sur vos documents (français ou arabe)…"
+            placeholder="Votre question, en français ou en arabe…"
             aria-label="Question"
             className="max-h-40 min-h-9"
           />
@@ -264,7 +265,7 @@ function CaseLabel({ conversation, picked }: { conversation: ConversationListIte
   if (conversation?.caseLost) return <span className="text-muted-foreground">Dossier non accessible</span>;
   const kase = conversation ? conversation.case : picked;
   return (
-    <span className="min-w-0 truncate" dir="auto">
+    <span className="min-w-0 flex-1 truncate" dir="auto">
       {kase ? `${kase.reference} · ${kase.title}` : "Tous mes dossiers"}
     </span>
   );
@@ -272,7 +273,7 @@ function CaseLabel({ conversation, picked }: { conversation: ConversationListIte
 
 function Welcome({ onExample }: { onExample: (example: string) => void }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 py-6 text-center">
+    <div className="flex min-h-full flex-col items-center justify-center gap-4 text-center md:py-6">
       <Sparkles className="size-6 text-primary" aria-hidden="true" />
       <div className="flex max-w-lg flex-col gap-1">
         <p className="font-medium">Posez une question sur vos documents</p>

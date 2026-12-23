@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageSquarePlus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, MessageSquarePlus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -38,11 +38,13 @@ type ConversationListProps = {
   onDeleted: (id: string) => void;
 };
 
-/** The user's own conversations, last used first. */
+/** The user's own conversations, last used first. Folded behind a button on a phone. */
 export function ConversationList({ version, selectedId, onNew, onSelect, onDeleted }: ConversationListProps) {
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [reloadKey, setReloadKey] = useState(0);
+  /** On a phone only: the list is always shown from 768 px. */
+  const [unfolded, setUnfolded] = useState(false);
   const [toDelete, setToDelete] = useState<ConversationListItem | null>(null);
 
   useEffect(() => {
@@ -71,12 +73,34 @@ export function ConversationList({ version, selectedId, onNew, onSelect, onDelet
 
   return (
     <aside className="flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-3" aria-label="Conversations">
-      <Button onClick={onNew} className="w-full">
-        <MessageSquarePlus data-icon="inline-start" aria-hidden="true" />
-        Nouvelle conversation
-      </Button>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          className="flex-1 justify-between md:hidden"
+          aria-expanded={unfolded}
+          aria-controls="conversation-list"
+          onClick={() => setUnfolded((current) => !current)}
+        >
+          Mes conversations
+          <ChevronDown className={cn("transition-transform", unfolded && "rotate-180")} aria-hidden="true" />
+        </Button>
+        <Button
+          onClick={() => {
+            setUnfolded(false);
+            onNew();
+          }}
+          className="md:w-full"
+          aria-label="Nouvelle conversation"
+        >
+          <MessageSquarePlus data-icon="inline-start" aria-hidden="true" />
+          Nouvelle<span className="hidden md:inline">conversation</span>
+        </Button>
+      </div>
 
-      <div className="max-h-48 min-h-0 flex-1 overflow-y-auto md:max-h-none">
+      <div
+        id="conversation-list"
+        className={cn("max-h-56 min-h-0 flex-1 overflow-y-auto md:block md:max-h-none", !unfolded && "hidden")}
+      >
         {state.kind === "loading" && (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label="Chargement des conversations">
             {Array.from({ length: 4 }, (_, index) => (
@@ -117,7 +141,10 @@ export function ConversationList({ version, selectedId, onNew, onSelect, onDelet
                   <button
                     type="button"
                     aria-current={active ? "true" : undefined}
-                    onClick={() => onSelect(conversation.id)}
+                    onClick={() => {
+                      setUnfolded(false);
+                      onSelect(conversation.id);
+                    }}
                     className={cn(
                       "flex w-full flex-col gap-0.5 rounded-lg py-2 pr-8 pl-2.5 text-left transition-colors",
                       active ? "bg-accent text-accent-foreground" : "hover:bg-muted",
@@ -134,7 +161,7 @@ export function ConversationList({ version, selectedId, onNew, onSelect, onDelet
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    className="absolute top-2 right-1.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    className="absolute top-2 right-1.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                     aria-label={`Supprimer la conversation « ${conversation.title} »`}
                     onClick={() => setToDelete(conversation)}
                   >

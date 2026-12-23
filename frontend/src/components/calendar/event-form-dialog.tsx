@@ -179,7 +179,7 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{event ? "Modifier l'événement" : "Nouvel événement"}</DialogTitle>
           <DialogDescription>Les heures sont celles du Maroc.</DialogDescription>

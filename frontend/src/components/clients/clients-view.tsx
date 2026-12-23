@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  MAIN_CELL,
   Table,
   TableBody,
   TableCell,
@@ -30,7 +31,6 @@ import { CLIENT_STATUS_LABELS, CLIENT_TYPE_LABELS, CLIENT_TYPES } from "@/lib/la
 import type { Client, ClientType, Paginated } from "@/lib/types";
 
 const PAGE_SIZE = 20;
-const COLUMNS = 6;
 
 type StatusFilter = "ACTIVE" | "ARCHIVED" | "ALL";
 type TypeFilter = ClientType | "ALL";
@@ -40,6 +40,14 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
   ARCHIVED: "Clients archivés",
   ALL: "Tous les clients",
 };
+
+// One entry per column; a phone shows the type and the city under the name instead.
+const NAME_CELL = `pl-4 ${MAIN_CELL}`;
+const DETAIL_CELL = "hidden md:table-cell";
+const STATUS_CELL = "pr-4 xl:pr-2";
+const UPDATED_CELL = "hidden pr-4 xl:table-cell";
+const COLUMN_CLASSES = [NAME_CELL, DETAIL_CELL, DETAIL_CELL, DETAIL_CELL, STATUS_CELL, UPDATED_CELL];
+const COLUMNS = COLUMN_CLASSES.length;
 
 type ListState =
   | { kind: "loading" }
@@ -93,7 +101,7 @@ export function ClientsView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <div className="relative w-full sm:w-72">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -116,7 +124,7 @@ export function ClientsView() {
               setPage(1);
             }}
           >
-            <SelectTrigger aria-label="Filtrer par statut" className="w-44">
+            <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -134,7 +142,7 @@ export function ClientsView() {
               setPage(1);
             }}
           >
-            <SelectTrigger aria-label="Filtrer par type" className="w-44">
+            <SelectTrigger aria-label="Filtrer par type" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -147,7 +155,7 @@ export function ClientsView() {
             </SelectContent>
           </Select>
         </div>
-        <Button onClick={() => setDialogOpen(true)}>
+        <Button className="w-full sm:w-auto" onClick={() => setDialogOpen(true)}>
           <Plus data-icon="inline-start" aria-hidden="true" />
           Nouveau client
         </Button>
@@ -157,20 +165,20 @@ export function ClientsView() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Nom</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Contact</TableHead>
-              <TableHead>Ville</TableHead>
-              <TableHead>Statut</TableHead>
-              <TableHead className="pr-4">Mis à jour</TableHead>
+              <TableHead className={NAME_CELL}>Nom</TableHead>
+              <TableHead className={DETAIL_CELL}>Type</TableHead>
+              <TableHead className={DETAIL_CELL}>Contact</TableHead>
+              <TableHead className={DETAIL_CELL}>Ville</TableHead>
+              <TableHead className={STATUS_CELL}>Statut</TableHead>
+              <TableHead className={UPDATED_CELL}>Mis à jour</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {state.kind === "loading" &&
               Array.from({ length: 5 }, (_, index) => (
                 <TableRow key={index}>
-                  {Array.from({ length: COLUMNS }, (_, cell) => (
-                    <TableCell key={cell} className={cell === 0 ? "pl-4" : undefined}>
+                  {COLUMN_CLASSES.map((className, cell) => (
+                    <TableCell key={cell} className={className}>
                       <Skeleton className="h-4 w-full max-w-32" />
                     </TableCell>
                   ))}
@@ -179,7 +187,7 @@ export function ClientsView() {
 
             {state.kind === "error" && (
               <TableRow>
-                <TableCell colSpan={COLUMNS} className="py-12 text-center">
+                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
                   <p className="mb-3 text-sm text-muted-foreground">{state.message}</p>
                   <Button variant="outline" size="sm" onClick={reload}>
                     <RefreshCw data-icon="inline-start" aria-hidden="true" />
@@ -191,7 +199,7 @@ export function ClientsView() {
 
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={COLUMNS} className="py-12 text-center">
+                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
                   <Contact className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
                   <p className="text-sm text-muted-foreground">
                     {filtered
@@ -212,7 +220,7 @@ export function ClientsView() {
                     className="cursor-pointer"
                     onClick={() => router.push(`/clients/${client.id}`)}
                   >
-                    <TableCell className="pl-4">
+                    <TableCell className={NAME_CELL}>
                       <Link
                         href={`/clients/${client.id}`}
                         className="font-medium hover:underline"
@@ -226,9 +234,18 @@ export function ClientsView() {
                           {subtitle}
                         </p>
                       )}
+                      <p className="text-xs text-muted-foreground md:hidden">
+                        {CLIENT_TYPE_LABELS[client.type]}
+                        {client.city && (
+                          <>
+                            {" · "}
+                            <bdi>{client.city}</bdi>
+                          </>
+                        )}
+                      </p>
                     </TableCell>
-                    <TableCell>{CLIENT_TYPE_LABELS[client.type]}</TableCell>
-                    <TableCell>
+                    <TableCell className={DETAIL_CELL}>{CLIENT_TYPE_LABELS[client.type]}</TableCell>
+                    <TableCell className={DETAIL_CELL}>
                       {client.email || client.phone ? (
                         <div className="flex flex-col">
                           {client.email && <span>{client.email}</span>}
@@ -238,13 +255,13 @@ export function ClientsView() {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell dir="auto">{client.city ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell>
+                    <TableCell className={DETAIL_CELL} dir="auto">{client.city ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className={STATUS_CELL}>
                       <Badge variant={client.status === "ACTIVE" ? "success" : "secondary"}>
                         {CLIENT_STATUS_LABELS[client.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="pr-4 text-muted-foreground">{formatDate(client.updatedAt)}</TableCell>
+                    <TableCell className={`text-muted-foreground ${UPDATED_CELL}`}>{formatDate(client.updatedAt)}</TableCell>
                   </TableRow>
                 );
               })}

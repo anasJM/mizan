@@ -465,6 +465,11 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
   - status: red `#DC2626` (overdue), amber `#D97706` (upcoming), emerald (done/ready)
 - **Typography:** Inter (via `next/font`), semibold headings, no serif. The logo text is drawn in the SVGs, so it needs no font
 - **Layout:** fixed left sidebar (logo, navigation, user menu at the bottom), top bar with page title + notification bell, content max width ~1200 px
+- **Responsive** (Day 10), Tailwind breakpoints:
+  - below `lg` (1024 px) the sidebar is a drawer opened from the top bar (`layout/mobile-nav.tsx`, `ui/sheet.tsx`, same `SidebarContent`)
+  - lists stay tables: `xl` and `md` drop the secondary columns, and what a phone drops is written under the title (`MAIN_CELL` in `ui/table.tsx`)
+  - below `md` (768 px) the calendar is a list of the month by day (`calendar/calendar-list.tsx`), and the assistant's conversations fold behind a button
+  - dialogs never exceed the screen and scroll inside (set once in `ui/dialog.tsx`)
 - **Feel:** lots of white space, thin borders, subtle shadows, rounded `lg` corners, one accent color only
 - AI elements are marked with a small sparkle icon + emerald tint, plus the "Généré par IA, à vérifier" disclaimer
 - Dates in French format (`date-fns` with the `fr` locale), times in 24 h

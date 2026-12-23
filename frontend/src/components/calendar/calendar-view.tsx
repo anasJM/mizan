@@ -30,6 +30,7 @@ import {
 } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "@/components/calendar/calendar.css";
+import { CalendarList } from "@/components/calendar/calendar-list";
 import { itemClass, itemTime, toCalendarItems, type CalendarItem } from "@/components/calendar/calendar-items";
 import { EventDetailsDialog } from "@/components/calendar/event-details-dialog";
 import { newDraft, toDraft, type EventDraft } from "@/components/calendar/event-draft";
@@ -39,6 +40,7 @@ import { api, ApiError } from "@/lib/api";
 import { firmInstant, gridNow, toGridDate } from "@/lib/firm-time";
 import { CALENDAR_TYPE_LABELS } from "@/lib/labels";
 import type { CalendarData, CalendarEvent } from "@/lib/types";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 type CalendarMode = "month" | "week";
 
@@ -66,7 +68,10 @@ const COMPONENTS: Components<CalendarItem> = { month: { event: MonthItem }, week
 
 /** /calendrier: the user's hearings, meetings and reminders, with the deadlines of their cases. */
 export function CalendarView() {
-  const [mode, setMode] = useState<CalendarMode>("month");
+  const [chosenMode, setMode] = useState<CalendarMode>("month");
+  // Below Tailwind's `md`: the month as a list, whatever the mode chosen on a wider screen.
+  const isPhone = useMediaQuery("(max-width: 767px)");
+  const mode = isPhone ? "month" : chosenMode;
   // ?date=2027-01-21 (links from the dashboard) opens that day's month; today otherwise.
   const linkedDay = useSearchParams().get("date");
   const [date, setDate] = useState(() => toLinkedDate(linkedDay) ?? gridNow());
@@ -150,8 +155,8 @@ export function CalendarView() {
         </h2>
         {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />}
 
-        <div className="ml-auto flex items-center gap-2">
-          <div className="flex rounded-lg border bg-card p-0.5" role="group" aria-label="Affichage">
+        <div className="ml-auto flex w-full items-center gap-2 md:w-auto">
+          <div className="hidden rounded-lg border bg-card p-0.5 md:flex" role="group" aria-label="Affichage">
             {(["month", "week"] as const).map((value) => (
               <Button
                 key={value}
@@ -164,7 +169,7 @@ export function CalendarView() {
               </Button>
             ))}
           </div>
-          <Button onClick={() => setForm({ open: true, event: null, draft: newDraft() })}>
+          <Button className="w-full md:w-auto" onClick={() => setForm({ open: true, event: null, draft: newDraft() })}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             Nouvel événement
           </Button>
@@ -181,49 +186,56 @@ export function CalendarView() {
         </div>
       )}
 
-      <div className="mizan-calendar h-[calc(100dvh-15rem)] min-h-[34rem]" aria-busy={loading}>
-        <Calendar<CalendarItem>
-          localizer={localizer}
-          culture="fr"
-          formats={FORMATS}
-          messages={MESSAGES}
-          components={COMPONENTS}
-          toolbar={false}
-          views={["month", "week"]}
-          view={mode}
-          onView={(view) => (view === "month" || view === "week") && setMode(view)}
-          date={date}
-          onNavigate={setDate}
-          getNow={gridNow}
-          events={error ? [] : items}
-          eventPropGetter={(item) => ({ className: itemClass(item) })}
-          tooltipAccessor={tooltip}
-          popup
-          drilldownView={null}
-          scrollToTime={EIGHT_AM}
-          selectable
-          onSelectSlot={selectSlot}
-          onSelectEvent={setOpened}
-          onKeyPressEvent={(item, event) => {
-            if ("key" in event && (event.key === "Enter" || event.key === " ")) {
-              event.preventDefault();
-              setOpened(item);
-            }
-          }}
-        />
-      </div>
+      {isPhone ? (
+        !error && <CalendarList month={date} items={items} loading={loading} onSelect={setOpened} />
+      ) : (
+        <>
+          <div className="mizan-calendar h-[calc(100dvh-15rem)] min-h-[34rem]" aria-busy={loading}>
+            <Calendar<CalendarItem>
+              localizer={localizer}
+              culture="fr"
+              formats={FORMATS}
+              messages={MESSAGES}
+              components={COMPONENTS}
+              toolbar={false}
+              views={["month", "week"]}
+              view={mode}
+              onView={(view) => (view === "month" || view === "week") && setMode(view)}
+              date={date}
+              onNavigate={setDate}
+              getNow={gridNow}
+              events={error ? [] : items}
+              eventPropGetter={(item) => ({ className: itemClass(item) })}
+              tooltipAccessor={tooltip}
+              popup
+              drilldownView={null}
+              scrollToTime={EIGHT_AM}
+              selectable
+              onSelectSlot={selectSlot}
+              onSelectEvent={setOpened}
+              onKeyPressEvent={(item, event) => {
+                if ("key" in event && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  setOpened(item);
+                }
+              }}
+            />
+          </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-        <Legend className="bg-primary" label={CALENDAR_TYPE_LABELS.HEARING} />
-        <Legend className="border border-primary/35 bg-accent" label={CALENDAR_TYPE_LABELS.MEETING} />
-        <Legend className="border bg-secondary" label={CALENDAR_TYPE_LABELS.REMINDER} />
-        <Legend className="border border-l-3 border-l-muted-foreground bg-card" label="Échéance d'un dossier" />
-        <span className="ml-auto">
-          {!loading && !error && items.length === 0
-            ? "Rien de prévu sur cette période. Cliquez sur un jour pour ajouter un événement."
-            : "Heure du Maroc"}
-        </span>
-      </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+            <Legend className="bg-primary" label={CALENDAR_TYPE_LABELS.HEARING} />
+            <Legend className="border border-primary/35 bg-accent" label={CALENDAR_TYPE_LABELS.MEETING} />
+            <Legend className="border bg-secondary" label={CALENDAR_TYPE_LABELS.REMINDER} />
+            <Legend className="border border-l-3 border-l-muted-foreground bg-card" label="Échéance d'un dossier" />
+            <span className="ml-auto">
+              {!loading && !error && items.length === 0
+                ? "Rien de prévu sur cette période. Cliquez sur un jour pour ajouter un événement."
+                : "Heure du Maroc"}
+            </span>
+          </div>
+        </>
+      )}
+      {isPhone && <p className="text-xs text-muted-foreground">Heure du Maroc</p>}
 
       <EventDetailsDialog
         item={opened}

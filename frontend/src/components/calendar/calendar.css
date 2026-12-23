@@ -75,6 +75,23 @@
   text-transform: capitalize;
 }
 
+/* The colored mark of a line in the phone list (calendar-list.tsx), same colors as the grid. */
+.cal-mark.cal-hearing {
+  background: var(--primary);
+}
+.cal-mark.cal-meeting {
+  background: color-mix(in srgb, var(--primary) 35%, var(--accent));
+}
+.cal-mark:is(.cal-reminder, .cal-deadline) {
+  background: var(--border);
+}
+.cal-mark.cal-deadline-overdue {
+  background: var(--destructive);
+}
+.cal-mark.cal-deadline-soon {
+  background: var(--warning);
+}
+
 /* The popup of a busy day is drawn outside .mizan-calendar, hence the double selector. */
 /* Events. Hearings stand out; the type is also written in the tooltip and the details. */
 :is(.mizan-calendar, .rbc-overlay) :is(.rbc-event, .rbc-day-slot .rbc-background-event, .rbc-event.rbc-selected) {
