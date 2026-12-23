@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 23 Dec 2026 (Day 10: new dashboard with charts committed on `feat/dashboard-charts`, not merged yet; then rehearsal, video and submission)
+**Last updated:** 23 Dec 2026 (Day 10: new dashboard with charts merged; demo data to run again on production, then rehearsal, video and submission)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -124,7 +124,7 @@
   - 101 unit tests, build and lint in both apps
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
-- **Day 10** (PRs #23 to #29, merged and deployed 23 Dec)
+- **Day 10** (PRs #23 to #29 merged and deployed 23 Dec, then PR #31)
   - Responsive (PR #23): sidebar → drawer, compact lists, calendar as a list on phones
   - Demo data (PR #24): `npm run seed:demo`, safe to run again, tested on `mizan-dev`
   - Assistant (PR #25): reads the neighbouring passages too; 24 of 24 right answers on the demo data (18 before)
@@ -133,7 +133,7 @@
   - Public demo account (PR #29): box on the login page that fills in Imane's login, values set in Vercel
   - Production demo data seeded by Anas. Checked on the live site as Imane, in Edge: login with the box, 2 cases, her 6 documents "Analysé", `/users` refused (403)
   - 124 unit tests, build and lint in both apps
-  - **Dashboard rebuilt with charts** (branch `feat/dashboard-charts`, **not pushed or merged yet**):
+  - **Dashboard rebuilt with charts** (PR #31, approved by Anas and merged):
     - `GET /dashboard?period=`, 4 key figures with trends, "Aujourd'hui", 5 charts (workload per lawyer for admins only), latest activity, documents being analysed; every number opens its filtered list
     - demo data: a third lawyer (Maître Hicham Démo) and 16 cases over a year whose dates follow the day of the seed; run on `mizan-dev` only
     - checked on `mizan-dev`: figures recounted for the 13 active accounts and 3 periods (1,740 comparisons), each figure equal to the list it opens (633), real API sign-in as a lawyer (own cases only, 404 and 403 elsewhere), 41 browser checks in Edge as admin; full charts, empty states and other roles' pages with faked answers
@@ -141,9 +141,9 @@
   - Final checks: no secret in the whole git history, 0 known vulnerability in the production dependencies (`npm audit`), deployed API routes answer 401 without a cookie. Waking up Render took 43 s
 
 ## Current feature (in progress)
-**Goal:** merge the new dashboard, then the final production check, rehearsal, backup video and submission.
+**Goal:** new demo data on production, then the final production check, rehearsal, backup video and submission.
 
-**Exact next step:** Anas checks the dashboard in the browser, then push `feat/dashboard-charts`, open the PR and merge. After the deploy, run `npm run seed:demo` on production. Then Anas rehearses on the live site with `docs/presentation/script-demo.md` (first remove what visitors added). Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
+**Exact next step:** Anas runs `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then rehearses on the live site with `docs/presentation/script-demo.md` (first remove what visitors added). Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
 
 **Open bugs and decisions**
 - No known bug
@@ -165,7 +165,7 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 - [ ] **Clean up (for looks):** as admin, archive the test clients "Anas Amini" and "Rep 291637055" (fictional data, confirmed by Anas) and deactivate old test accounts. Archived clients stay visible with the status filter: never put real information in a client while the public demo is open
 - [x] **Demo data:** run `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then wait until the 7 documents show "Analysé"
 - [x] **Open the public demo:** in `/utilisateurs`, give Imane her own password; add `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` in Vercel, redeploy (`03-architecture.md`, "Deployment notes"). Close it the day before the presentation
-- [ ] **New dashboard:** merge `feat/dashboard-charts`, then run `npm run seed:demo` on production again (it creates Maître Hicham's account with the password typed then). Do it **before the video**, and again on the morning of the presentation
+- [ ] **New dashboard:** run `npm run seed:demo` on production again (it creates Maître Hicham's account with the password typed then). Do it **before the video**, and again on the morning of the presentation
 - [ ] **First rehearsal** with `docs/presentation/script-demo.md`. It also checks the analysis card, the hearing, the assistant in French and Arabic, and the case analysis in production
 - [ ] **Around the demo:**
   - "Lettre au client" in the lease case says "Déjà au calendrier" once the hearing exists
