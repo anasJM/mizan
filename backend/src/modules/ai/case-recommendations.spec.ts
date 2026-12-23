@@ -53,7 +53,7 @@ describe('formatCase', () => {
       TODAY,
     );
     expect(text.split('\n').filter((line) => line.startsWith('- ['))).toEqual([
-      '- [À FAIRE, EN RETARD] Payer la taxe : 22 décembre 2026 (en retard de 1 jour)',
+      '- [À FAIRE, EN RETARD] Payer la taxe : 22 décembre 2026',
       "- [à faire] Relire : 23 décembre 2026 (aujourd'hui)",
       '- [à faire] Déposer les pièces : 8 janvier 2027 (dans 16 jours)',
       '- [fait] Appeler le client : 5 décembre 2026',

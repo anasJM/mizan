@@ -138,7 +138,7 @@ export function formatCase(kase: CaseForRecommendations, today: string): Formatt
       .slice(0, MAX_PENDING_DEADLINES)
       .map(({ title, dueDate }) => {
         return dueDate < today
-          ? `- [À FAIRE, EN RETARD] ${clean(title)} : ${longDay(dueDate)} (en retard de ${countDays(dueDate, today)})`
+          ? `- [À FAIRE, EN RETARD] ${clean(title)} : ${longDay(dueDate)}`
           : `- [à faire] ${clean(title)} : ${dayWithDistance(dueDate, today)}`;
       }),
     ...sortedBy(done, (deadline) => deadline.dueDate)
@@ -302,15 +302,12 @@ function longDay(day: string): string {
 
 /**
  * "21 janvier 2027 (dans 29 jours)", "15 septembre 2026 (passé)". No number for the past: the backup
- * model turned "il y a 3247 jours" into a wrong length of service.
+ * model turned "il y a 3247 jours" into a length of service, and "en retard de 5 jours" into a
+ * 5-day time limit.
  */
 function dayWithDistance(day: string, today: string): string {
   if (day < today) return `${longDay(day)} (passé)`;
-  return `${longDay(day)} (${day === today ? "aujourd'hui" : `dans ${countDays(today, day)}`})`;
-}
-
-/** "1 jour", "16 jours" */
-function countDays(from: string, to: string): string {
-  const count = Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
-  return `${count} jour${count > 1 ? 's' : ''}`;
+  const count = Math.round((Date.parse(day) - Date.parse(today)) / DAY_MS);
+  const distance = count === 0 ? "aujourd'hui" : `dans ${count} jour${count > 1 ? 's' : ''}`;
+  return `${longDay(day)} (${distance})`;
 }
