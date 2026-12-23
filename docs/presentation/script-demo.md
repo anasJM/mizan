@@ -13,6 +13,8 @@ Les temps d'attente ci-dessous ont été mesurés le 23 décembre sur un ordinat
 - [ ] Répéter la démo une fois sur le site en ligne, puis tout remettre à zéro (voir « Remettre à zéro »)
 - [ ] Copier la vidéo de secours et le PDF sur l'ordinateur, pas seulement en ligne
 
+- [ ] Si le compte démo public est affiché sur la page de connexion : retirer les deux variables `NEXT_PUBLIC_DEMO_…` dans Vercel, redéployer, changer le mot de passe d'Imane, puis supprimer ce que les visiteurs ont ajouté
+
 **10 minutes avant**
 
 - [ ] Ouvrir https://mizan-sable-five.vercel.app et se connecter. Le serveur gratuit s'endort : la première page peut prendre environ une minute
