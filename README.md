@@ -12,6 +12,7 @@ Built for the **MNH Technologie Hack&Hire** challenge.
 - **Live app:** https://mizan-sable-five.vercel.app (the interface is in French). The free backend sleeps when idle: the first request can take about a minute.
 - **Demo accounts:** sent with the submission. There is no public sign-up.
 - **Architecture:** [docs/architecture-overview.md](docs/architecture-overview.md)
+- **Presentation (French):** [slides](docs/presentation/mizan-presentation.pptx) ([PDF](docs/presentation/mizan-presentation.pdf)) and [demo script](docs/presentation/script-demo.md)
 
 > **Use fictional documents only.** Document text is sent to free external AI services (NVIDIA and Jina).
 
@@ -185,5 +186,5 @@ Several firms on one platform · legal letter generation · OCR for scans and Ar
 ```
 backend/    NestJS API: one module per feature in src/modules
 frontend/   Next.js app
-docs/       architecture, scope, status, demo documents
+docs/       architecture, scope, status, presentation, demo documents
 ```
