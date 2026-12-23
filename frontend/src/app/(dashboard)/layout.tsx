@@ -11,7 +11,7 @@ export default function DashboardLayout({ children }: LayoutProps<"/">) {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
-          <main className="mx-auto w-full max-w-[1200px] flex-1 px-8 py-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 md:px-8 md:py-8">{children}</main>
         </div>
       </div>
     </CurrentUserProvider>

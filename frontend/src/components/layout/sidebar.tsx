@@ -8,26 +8,36 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { navItemsFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-/** Fixed left sidebar: logo, navigation for the user's role, user menu. */
+/** Fixed left sidebar, from 1024 px. Narrower screens get the same content in MobileNav's drawer. */
 export function Sidebar() {
+  return (
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-card lg:flex">
+      <SidebarContent />
+    </aside>
+  );
+}
+
+/** Logo, navigation for the user's role, user menu. `onNavigate` runs when a link is clicked. */
+export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useCurrentUser();
   const pathname = usePathname();
 
   return (
-    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r bg-card">
-      <div className="flex h-16 items-center px-5">
-        <Link href="/tableau-de-bord" aria-label="Mizan AI, tableau de bord">
+    <>
+      <div className="flex h-16 shrink-0 items-center px-5">
+        <Link href="/tableau-de-bord" aria-label="Mizan AI, tableau de bord" onClick={onNavigate}>
           <Logo variant="horizontal" />
         </Link>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1 px-3 py-2" aria-label="Navigation principale">
+      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-2" aria-label="Navigation principale">
         {navItemsFor(user.role).map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               key={href}
               href={href}
+              onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
@@ -46,6 +56,6 @@ export function Sidebar() {
       <div className="border-t p-3">
         <UserMenu />
       </div>
-    </aside>
+    </>
   );
 }
