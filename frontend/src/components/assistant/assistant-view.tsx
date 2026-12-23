@@ -44,7 +44,8 @@ export function AssistantView() {
   }
 
   return (
-    <div className="grid gap-4 md:h-[calc(100dvh-8rem)] md:grid-cols-[16rem_minmax(0,1fr)]">
+    // The page fits the screen and only the conversation scrolls: the question box stays in view.
+    <div className="grid h-[calc(100dvh-6.5rem)] min-h-[28rem] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 md:h-[calc(100dvh-8rem)] md:grid-cols-[16rem_minmax(0,1fr)] md:min-h-0 md:grid-rows-1 md:gap-4">
       <ConversationList
         version={listVersion}
         selectedId={selectedId}
