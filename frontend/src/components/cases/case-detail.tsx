@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX, Sparkles } from "lucide-react";
@@ -43,6 +43,7 @@ export function CaseDetail() {
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const recommendations = useCaseRecommendations(id);
 
   // Stable while the case's reference and title don't change (the upload dialog resets on a new object).
@@ -79,6 +80,14 @@ export function CaseDetail() {
       });
     return () => controller.abort();
   }, [id, retryKey]);
+
+  // On a phone the open tab can be outside the visible part of the bar (a link with ?tab=analysis).
+  useEffect(() => {
+    const list = tabsRef.current;
+    const active = list?.querySelector<HTMLElement>("[data-state=active]");
+    if (!list || !active) return;
+    list.scrollLeft += active.getBoundingClientRect().left - list.getBoundingClientRect().left - 48;
+  }, [tab, caseId]);
 
   const backLink = (
     <Link
@@ -189,7 +198,8 @@ export function CaseDetail() {
       )}
 
       <Tabs value={tab} onValueChange={(value) => window.history.replaceState(null, "", `?tab=${value}`)}>
-        <TabsList>
+        {/* Scrolls sideways on a phone, without a scrollbar. */}
+        <TabsList ref={tabsRef} className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
           <TabsTrigger value="overview">Aperçu</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="deadlines">
