@@ -7,8 +7,10 @@ import { AiError, AiService } from '../ai/ai.service.js';
 import { answerFromSources } from '../ai/chains/rag.chain.js';
 import { DocumentChunksService } from '../ai/document-chunks.service.js';
 import {
+  addNeighbours,
   MAX_SOURCES,
-  MAX_SOURCES_ONE_CASE,
+  MAX_SOURCES_WITH_NEIGHBOURS,
+  neighbourPositions,
   notFoundAnswer,
   searchQueries,
   selectPassages,
@@ -154,18 +156,27 @@ export class AssistantService {
       );
       const { pendingCount } = searches[0];
       const documents = new Map(searches.flatMap((search) => [...search.documents]));
-      const passages = selectPassages(
+      const selected = selectPassages(
         searches.map((search) => search.chunks),
-        caseId ? MAX_SOURCES_ONE_CASE : MAX_SOURCES,
+        MAX_SOURCES,
       ).flatMap((chunk) => {
         const found = documents.get(chunk.documentId);
         // A document without its case can't be checked again later: not used.
         return found?.case ? [{ ...chunk, found, caseId: found.case.id }] : [];
       });
       // Nothing to read: no reason to call the AI.
-      if (passages.length === 0) {
+      if (selected.length === 0) {
         return { answered: { answer: notFoundAnswer(question), sources: [], cases: [] }, pendingCount };
       }
+
+      // Same documents as the passages above, so the access check already covers them.
+      const texts = await this.chunks.findTexts(
+        neighbourPositions(selected).map(({ documentId, chunkIndex }) => ({
+          document: new Types.ObjectId(documentId),
+          chunkIndex,
+        })),
+      );
+      const passages = addNeighbours(selected, texts, MAX_SOURCES_WITH_NEIGHBOURS);
 
       const { answer, cited } = await answerFromSources(
         this.ai,

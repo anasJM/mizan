@@ -15,9 +15,10 @@ export type RagSource = {
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
-/** Passages per answer: over every case, or in one case (few documents: read more of each). */
-export const MAX_SOURCES = 8;
-export const MAX_SOURCES_ONE_CASE = 12;
+/** Passages chosen per answer, by closeness to the question. */
+export const MAX_SOURCES = 12;
+/** With their neighbours (`addNeighbours`): at most ~24,000 characters. */
+export const MAX_SOURCES_WITH_NEIGHBOURS = 24;
 
 /** The last 3 exchanges (question + answer) are given back to the model. */
 const MAX_HISTORY_TURNS = 6;
@@ -39,7 +40,7 @@ export function searchQueries(question: string, history: ChatTurn[]): string[] {
  * same passage twice, nor the same text twice (one file uploaded several times would otherwise
  * fill every place).
  */
-export function selectPassages<T extends { documentId: string; chunkIndex: number; text: string }>(
+export function selectPassages<T extends Passage>(
   lists: T[][],
   limit: number,
 ): T[] {
@@ -51,14 +52,68 @@ export function selectPassages<T extends { documentId: string; chunkIndex: numbe
       if (selected.length >= limit) return selected;
       const passage = list[rank];
       if (!passage) continue;
-      const id = `${passage.documentId}#${passage.chunkIndex}`;
-      const text = passage.text.replace(/\s+/g, ' ').trim();
+      const id = passageKey(passage.documentId, passage.chunkIndex);
+      const text = oneLine(passage.text);
       if (seen.has(id) || seen.has(text)) continue;
       seen.add(id).add(text);
       selected.push(passage);
     }
   }
   return selected;
+}
+
+type Passage = { documentId: string; chunkIndex: number; text: string };
+
+const passageKey = (documentId: string, chunkIndex: number) => `${documentId}#${chunkIndex}`;
+
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/** The passages just before and after each selected one, best first, without the selected ones. */
+export function neighbourPositions(selected: Passage[]): { documentId: string; chunkIndex: number }[] {
+  const seen = new Set(selected.map((passage) => passageKey(passage.documentId, passage.chunkIndex)));
+  const positions: { documentId: string; chunkIndex: number }[] = [];
+  for (const { documentId, chunkIndex } of selected) {
+    for (const neighbour of [chunkIndex - 1, chunkIndex + 1]) {
+      const key = passageKey(documentId, neighbour);
+      if (neighbour < 0 || seen.has(key)) continue;
+      seen.add(key);
+      positions.push({ documentId, chunkIndex: neighbour });
+    }
+  }
+  return positions;
+}
+
+/**
+ * Adds the neighbours of the selected passages, up to `limit` in all. A list cut between two
+ * passages ("90 000 DH de loyers" | "10 000 DH de dommages-intérêts") would otherwise give an
+ * answer that looks complete and isn't: the model can't know that something is missing.
+ * The best document comes first, and each document is in reading order.
+ * `texts`: by "documentId#chunkIndex" (DocumentChunksService.findTexts); a position without a text
+ * is past the end of its document.
+ */
+export function addNeighbours<T extends Passage>(
+  selected: T[],
+  texts: ReadonlyMap<string, string>,
+  limit: number,
+): T[] {
+  const byDocument = new Map<string, T[]>();
+  for (const passage of selected) {
+    byDocument.set(passage.documentId, [...(byDocument.get(passage.documentId) ?? []), passage]);
+  }
+  let count = selected.length;
+  const read = new Set(selected.map((passage) => oneLine(passage.text))); // copies of one file
+  for (const { documentId, chunkIndex } of neighbourPositions(selected)) {
+    if (count >= limit) break;
+    const passages = byDocument.get(documentId);
+    const text = texts.get(passageKey(documentId, chunkIndex));
+    if (!passages || text === undefined || read.has(oneLine(text))) continue;
+    read.add(oneLine(text));
+    passages.push({ ...passages[0], chunkIndex, text });
+    count++;
+  }
+  return [...byDocument.values()].flatMap((passages) =>
+    passages.sort((a, b) => a.chunkIndex - b.chunkIndex),
+  );
 }
 
 /** `<source …>` and `</source>` in any case. */

@@ -15,7 +15,9 @@ import { AiService } from '../src/modules/ai/ai.service.js';
 import { answerFromSources } from '../src/modules/ai/chains/rag.chain.js';
 import { splitIntoChunks } from '../src/modules/ai/document-chunks.js';
 import {
+  addNeighbours,
   MAX_SOURCES,
+  MAX_SOURCES_WITH_NEIGHBOURS,
   searchQueries,
   selectPassages,
   type ChatTurn,
@@ -58,7 +60,8 @@ for (const question of questions) {
       .sort((a, b) => b.score - a.score)
       .map(({ passage }) => passage),
   );
-  const sources = selectPassages(lists, MAX_SOURCES);
+  const texts = new Map(passages.map((p) => [`${p.documentId}#${p.chunkIndex}`, p.text]));
+  const sources = addNeighbours(selectPassages(lists, MAX_SOURCES), texts, MAX_SOURCES_WITH_NEIGHBOURS);
   const searched = Date.now();
   console.log(`\n### ${question}`);
   try {

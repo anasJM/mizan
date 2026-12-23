@@ -125,17 +125,17 @@
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
 ## Current feature (in progress)
-**Goal:** Day 10. Responsive merged (PR #23), demo seed built and tested on `mizan-dev` (`feat/demo-seed`).
+**Goal:** Day 10. Responsive merged (PR #23), demo seed merged (PR #24), incomplete assistant answers fixed (`fix/assistant-neighbour-passages`).
 
 **What's left**
 1. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
 2. Anas: run `npm run seed:demo` on production (lines in `03-architecture.md`, "Deployment notes")
 3. README + architecture overview, then slides + demo script, then rehearsal and backup video
 
-**Exact next step:** decide on the assistant bug below, then the README.
+**Exact next step:** the README and architecture overview (`docs/readme`).
 
 **Open bugs and decisions**
-- **Assistant, question over all cases: the answer can be incomplete** (23 Dec, every time on the demo data). "Quel est le montant réclamé" gives 10 000 DH and leaves out the 90 000 DH of rent: the petition is cut between the two amounts and only the second passage is read. Right with the case selected. Reading 12 passages instead of 8 fixes "ما هي طلبات المدعي؟" but not this one
+- No known bug
 - Accepted limits:
   - two people creating the same hearing at the same instant can both succeed
   - two different deadlines of one document on the same day: after adding the first, both say "Déjà dans les échéances" (add the second in the case)
@@ -154,7 +154,7 @@
   - "Relancer l'analyse" after a failure (locally: start the backend with a wrong `NVIDIA_API_KEY`)
 - [ ] Anas, in production: the Day 5 uploads show "Analysé"; upload the FR convocation and check its card; in the Render logs, "AI worker started" and "Document … analysed in … s"; after a later deploy that happens mid-run, look for "analysis interrupted, back in the queue" (the SIGTERM hook, untested so far)
 - [ ] Anas: rest of the Day 5 and Day 4 click-throughs on the deployed app, if not done yet
-- [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (over all files the search misses the petition)
+- [ ] Demo: ask "ما هي طلبات المدعي؟" with the case selected (it names nobody, so over many documents it can answer "not found")
 - [ ] **Day 9:** see "Current feature" above. Anas, in production:
   - dashboard as admin (with figures) and as a lawyer (without)
   - upload `convocation-audience.pdf`, wait for the analysis, "Créer l'audience"; then `correspondance-client.docx` in the same case: it must say "Déjà au calendrier" (first test with **real** analyses)
@@ -283,6 +283,7 @@
 | 23 Dec 2026 | 45 s per model for the case analysis (planned: the chat's 25 s) | the answer is longer; both models still fit under Vercel's 120 s |
 | 23 Dec 2026 | Badly formed model answers are repaired in `generateJson`, not refused | the main model wrote about one answer in three as text on some cases, and the weaker backup answered instead |
 | 23 Dec 2026 | The case analysis never compares amounts or counts months | it raised false alerts (90,000 DH "inconsistent" with 6 × 15,000) |
+| 23 Dec 2026 | The assistant also reads the passages just before and after the best ones (12 chosen, 24 at most) instead of only 8 | a list of claims cut between two passages gave 10,000 DH and silently left out 90,000 DH. Bigger passages would mean indexing everything again and less precise sources |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model
