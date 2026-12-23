@@ -58,16 +58,16 @@ Login → open a client → create a case and assign a lawyer and an assistant �
 
 **Delivery**
 - [ ] Deployed and working (Vercel + Render + MongoDB Atlas + Cloudinary)
-- [ ] README with installation instructions
-- [ ] Architecture overview (diagram + short text)
-- [ ] Seeded demo data: one user per role, clients, cases, and **realistic fake FR & AR documents** (clearly fictional names, generated for the demo)
+- [x] README with installation instructions
+- [x] Architecture overview (diagram + short text)
+- [x] Seeded demo data (`npm run seed:demo`): one user per role, clients, cases, and **realistic fake FR & AR documents** (clearly fictional names, generated for the demo)
 - [ ] **Presentation in French**, 5–10 min, + AI demo (and a recorded backup video in case the live demo fails)
 
 ## SHOULD (after the Must list works end to end)
 - [x] **Case recommendations**: on a case page, "Analyse IA" reads the case's document summaries, deadlines and status and suggests next steps, missing documents and risks (labelled as suggestions, not legal advice)
 - [x] **Workflow automation**: when the AI extracts a date from a document (e.g. a convocation with a hearing date), propose "Créer l'audience" → opens the event form pre-filled, to check before saving (the date comes from the AI). Hearings and deadlines are then announced automatically.
 - [x] **Notifications** (bonus): in-app bell; scheduled job creates notifications for upcoming hearings/deadlines (D-1, D-7) and when a document finishes AI processing
-- [ ] **Responsive design** (bonus): usable on mobile/tablet (sidebar → drawer, tables → cards)
+- [x] **Responsive design** (bonus): usable on mobile/tablet (sidebar → drawer, tables → cards)
 
 ## LATER (not in this MVP; present as the roadmap)
 - Multi-firm SaaS (firmId on every collection, firm sign-up)

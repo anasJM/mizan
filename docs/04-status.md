@@ -125,18 +125,19 @@
   - Production, checked with curl only: `/health` OK, `/cases/:id/events`, `/notifications` and `/cases/:id/recommendations` answer 401 without a cookie (the last one through Vercel too)
 
 ## Current feature (in progress)
-**Goal:** Day 10. Responsive merged (PR #23), demo seed merged (PR #24), incomplete assistant answers fixed (`fix/assistant-neighbour-passages`).
+**Goal:** Day 10. Responsive merged (PR #23), demo seed merged (PR #24), incomplete assistant answers fixed (PR #25), README and architecture overview written (`docs/readme`).
 
 **What's left**
 1. Anas's production check of PRs #17, #18, #19 and #21 (list in "Next")
 2. Anas: run `npm run seed:demo` on production (lines in `03-architecture.md`, "Deployment notes")
-3. README + architecture overview, then slides + demo script, then rehearsal and backup video
+3. Slides + demo script, then rehearsal and backup video
 
-**Exact next step:** the README and architecture overview (`docs/readme`).
+**Exact next step:** slides and demo script in French (`docs/presentation`).
 
 **Open bugs and decisions**
 - No known bug
 - Accepted limits:
+  - when NVIDIA's main model fails (503 twice on 23 Dec), the backup model answers less completely: it left out the 10,000 DH of damages. In the demo, ask again
   - two people creating the same hearing at the same instant can both succeed
   - two different deadlines of one document on the same day: after adding the first, both say "Déjà dans les échéances" (add the second in the case)
   - a hearing moved to another day: the document's old date is offered again while it is in the future
@@ -160,7 +161,6 @@
   - upload `convocation-audience.pdf`, wait for the analysis, "Créer l'audience"; then `correspondance-client.docx` in the same case: it must say "Déjà au calendrier" (first test with **real** analyses)
   - the bell: "analyse terminée" after the upload
   - "Analyse IA" on that case
-- [ ] Day 10: README says "PDF arabe : utilisez DOCX (OCR sur la roadmap)"; seed uploads `docs/demo-documents/` through `DocumentsService`
 - Test data added in `mizan-dev` on 20 Dec: accounts "Test IA Avocat A/B" and "Test IA Assistant" (`test-ia-…@mizan.test`), case `DOS-2026-0008` "Test pipeline IA (Day 6)" with ~10 documents. Deactivate the accounts if they get in the way. On 21 Dec "Test IA Avocat B" got a random password during the Day 7 API tests: reset it in `/utilisateurs` to use it
 
 ## Decisions log

@@ -77,7 +77,7 @@ If a user later loses access to a case, old answers built on it are hidden.
 | Atlas for data and vectors | One database, and the access filter runs inside the vector search | Needs Atlas, not a local MongoDB |
 | Worker inside the API | No extra service to host or pay for | One document at a time; a real queue (Redis) comes with more volume |
 | Access checked in one service | One rule to read and test, shared by the pages and the AI | Each query starts by looking up the user's cases |
-| LangChain.js inside NestJS | One language, no separate Python service | |
+| LangChain.js inside NestJS | One language, no separate Python service | The Python version has more examples and integrations |
 | Main and backup AI models | Free models go down without notice | The backup's answers can be less complete |
 | Private files with 5-minute links | A shared or leaked link soon stops working | Each opening asks the API for a new link |
 
