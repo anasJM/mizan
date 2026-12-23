@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { BaseMessage } from '@langchain/core/messages';
+import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { StringOutputParser } from '@langchain/core/output_parsers';
 import type { ChatPromptTemplate } from '@langchain/core/prompts';
 import { ChatOpenAI } from '@langchain/openai';
 import type { z } from 'zod';
 import type { Env } from '../../config/env.validation.js';
 import { RetrievalEmbeddings } from './retrieval-embeddings.js';
+import { parseListTexts } from './tool-call-lists.js';
 
 export type AiErrorReason = 'RATE_LIMIT' | 'TIMEOUT' | 'INVALID_OUTPUT' | 'UNAVAILABLE';
 
@@ -41,6 +42,16 @@ const CHAT_TIMEOUT_MS = 25_000;
 const CHAT_MAX_TOKENS = 1_500;
 
 /**
+ * Structured output someone is waiting for (case recommendations): longer than a chat answer, but
+ * both models must still fit under Vercel's 120 s. One try each: 2 × 45 s.
+ */
+const INTERACTIVE_JSON_TIMEOUT_MS = 45_000;
+const INTERACTIVE_JSON_MAX_TOKENS = 2_000;
+
+/** `background`: the worker, patient. `interactive`: a user is waiting for the answer. */
+export type GenerateJsonMode = 'background' | 'interactive';
+
+/**
  * The only place that talks to the AI models, via LangChain: the LLM (NVIDIA API catalog) and the
  * embeddings (NVIDIA or Jina, see EMBEDDING_PROVIDER).
  */
@@ -51,6 +62,8 @@ export class AiService {
   private readonly models: ChatOpenAI[];
   /** The same two models, with the chat's shorter limits. */
   private readonly chatModels: ChatOpenAI[];
+  /** The same two models again, for structured output a user is waiting for. */
+  private readonly interactiveJsonModels: ChatOpenAI[];
   private readonly embeddings: RetrievalEmbeddings;
   private readonly queryEmbeddings: RetrievalEmbeddings;
   private readonly dimensions: number;
@@ -87,6 +100,11 @@ export class AiService {
       timeout: CHAT_TIMEOUT_MS,
       maxRetries: 0,
       maxTokens: CHAT_MAX_TOKENS,
+    });
+    this.interactiveJsonModels = createModels({
+      timeout: INTERACTIVE_JSON_TIMEOUT_MS,
+      maxRetries: 0,
+      maxTokens: INTERACTIVE_JSON_MAX_TOKENS,
     });
     this.dimensions = config.get('EMBEDDING_DIMENSIONS', { infer: true });
     const provider = config.get('EMBEDDING_PROVIDER', { infer: true });
@@ -154,19 +172,35 @@ export class AiService {
 
   /**
    * Structured output: the prompt piped into the model, which must answer through a tool call
-   * matching `schema` (checked by zod). `name` is the tool's name the model sees.
+   * matching `schema` (checked by zod). `name` is the tool's name the model sees; `mode` sets how
+   * long we wait. Throws AiError.
    */
   async generateJson<T extends Record<string, unknown>>(
     prompt: ChatPromptTemplate,
     schema: z.ZodType<T>,
     input: Record<string, string>,
     name: string,
+    mode: GenerateJsonMode = 'background',
   ): Promise<T> {
-    return this.withFallback(this.models, (model) =>
-      prompt
-        .pipe(model.withStructuredOutput<T>(schema, { name, method: 'functionCalling' }))
-        .invoke(input),
-    );
+    const models = mode === 'interactive' ? this.interactiveJsonModels : this.models;
+    return this.withFallback(models, async (model) => {
+      // includeRaw: an answer that doesn't match the schema gives `parsed: null` instead of an
+      // error, so it can be repaired before giving up on the model.
+      const { raw, parsed } = await prompt
+        .pipe(
+          model.withStructuredOutput<T>(schema, {
+            name,
+            method: 'functionCalling',
+            includeRaw: true,
+          }),
+        )
+        .invoke(input);
+      if (parsed) return parsed;
+      const args = AIMessage.isInstance(raw) ? raw.tool_calls?.[0]?.args : undefined;
+      const repaired = args && schema.safeParse(parseListTexts(args));
+      if (!repaired?.success) throw new AiError('INVALID_OUTPUT', 'no valid tool call');
+      return repaired.data;
+    });
   }
 
   /**
@@ -215,10 +249,6 @@ function toAiError(error: unknown): AiError {
   if (status === 429) return new AiError('RATE_LIMIT', '429');
   if (error.name === 'TimeoutError' || error.name === 'AbortError') {
     return new AiError('TIMEOUT', error.name);
-  }
-  // The model answered, but not with a valid tool call (OutputParserException, ZodError).
-  if (error.name === 'OutputParserException' || error.name === 'ZodError') {
-    return new AiError('INVALID_OUTPUT', error.name);
   }
   return new AiError('UNAVAILABLE', status ? String(status) : error.name);
 }

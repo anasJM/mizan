@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
+import { ArrowLeft, Pencil, RefreshCw, SearchX, Sparkles } from "lucide-react";
 import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
 import { CaseDeadlines } from "@/components/cases/case-deadlines";
 import { CaseEvents } from "@/components/cases/case-events";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
+import { CaseRecommendations } from "@/components/cases/case-recommendations";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseStatusSelect } from "@/components/cases/case-status-select";
+import { useCaseRecommendations } from "@/components/cases/use-case-recommendations";
 import { DocumentsView } from "@/components/documents/documents-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,7 +23,7 @@ import { deadlineState, formatDate } from "@/lib/format";
 import { CASE_TYPE_LABELS } from "@/lib/labels";
 import type { Assignee, Case } from "@/lib/types";
 
-const TABS = ["overview", "documents", "deadlines", "events"];
+const TABS = ["overview", "documents", "deadlines", "events", "analysis"];
 
 type DetailState =
   | { kind: "loading" }
@@ -30,8 +32,8 @@ type DetailState =
   | { kind: "ready"; kase: Case };
 
 /**
- * /dossiers/[id]: tabs "Aperçu" (details, team), "Documents", "Échéances" and "Agenda" (hearings,
- * meetings, reminders); edit, status and archive for those allowed.
+ * /dossiers/[id]: tabs "Aperçu" (details, team), "Documents", "Échéances", "Agenda" (hearings,
+ * meetings, reminders) and "Analyse IA" (suggestions); edit, status and archive for those allowed.
  */
 export function CaseDetail() {
   const { id } = useParams<{ id: string }>();
@@ -41,6 +43,7 @@ export function CaseDetail() {
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
+  const recommendations = useCaseRecommendations(id);
 
   // Stable while the case's reference and title don't change (the upload dialog resets on a new object).
   const readyCase = state.kind === "ready" ? state.kase : null;
@@ -201,6 +204,10 @@ export function CaseDetail() {
             )}
           </TabsTrigger>
           <TabsTrigger value="events">Agenda</TabsTrigger>
+          <TabsTrigger value="analysis">
+            <Sparkles className="text-primary" aria-hidden="true" />
+            Analyse IA
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
@@ -256,6 +263,10 @@ export function CaseDetail() {
 
         <TabsContent value="events" className="mt-4">
           <CaseEvents kase={kase} />
+        </TabsContent>
+
+        <TabsContent value="analysis" className="mt-4">
+          <CaseRecommendations state={recommendations.state} archived={archived} onRun={recommendations.run} />
         </TabsContent>
       </Tabs>
 
