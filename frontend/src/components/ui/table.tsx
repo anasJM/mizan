@@ -103,7 +103,15 @@ function TableCaption({
   )
 }
 
+/**
+ * For the main cell of a list. On a phone it takes the room left by the other columns and its text
+ * wraps; the columns hidden there are written in it, in a line with `md:hidden`.
+ */
+const MAIN_CELL =
+  "w-full whitespace-normal wrap-anywhere md:w-auto md:whitespace-nowrap"
+
 export {
+  MAIN_CELL,
   Table,
   TableHeader,
   TableBody,

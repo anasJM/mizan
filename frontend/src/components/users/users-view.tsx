@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  MAIN_CELL,
   Table,
   TableBody,
   TableCell,
@@ -22,6 +23,13 @@ import { ROLE_LABELS } from "@/lib/labels";
 import type { Paginated, User } from "@/lib/types";
 
 const PAGE_SIZE = 20;
+
+// One entry per column. Narrower screens show the email under the name, and a phone the role too.
+const NAME_CELL = `pl-4 ${MAIN_CELL}`;
+const EMAIL_CELL = "hidden xl:table-cell";
+const DETAIL_CELL = "hidden md:table-cell";
+const COLUMN_CLASSES = [NAME_CELL, EMAIL_CELL, DETAIL_CELL, DETAIL_CELL, "pr-4"];
+const COLUMNS = COLUMN_CLASSES.length;
 
 type ListState =
   | { kind: "loading" }
@@ -93,7 +101,7 @@ export function UsersView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full max-w-xs">
+        <div className="relative w-full sm:max-w-xs">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -107,7 +115,7 @@ export function UsersView() {
             className="pl-8"
           />
         </div>
-        <Button onClick={openCreate}>
+        <Button className="w-full sm:w-auto" onClick={openCreate}>
           <Plus data-icon="inline-start" aria-hidden="true" />
           Nouvel utilisateur
         </Button>
@@ -117,10 +125,10 @@ export function UsersView() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Nom</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Rôle</TableHead>
-              <TableHead>Statut</TableHead>
+              <TableHead className={NAME_CELL}>Nom</TableHead>
+              <TableHead className={EMAIL_CELL}>Email</TableHead>
+              <TableHead className={DETAIL_CELL}>Rôle</TableHead>
+              <TableHead className={DETAIL_CELL}>Statut</TableHead>
               <TableHead className="pr-4 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -128,8 +136,8 @@ export function UsersView() {
             {state.kind === "loading" &&
               Array.from({ length: 4 }, (_, index) => (
                 <TableRow key={index}>
-                  {Array.from({ length: 5 }, (_, cell) => (
-                    <TableCell key={cell} className={cell === 0 ? "pl-4" : undefined}>
+                  {COLUMN_CLASSES.map((className, cell) => (
+                    <TableCell key={cell} className={className}>
                       <Skeleton className="h-4 w-full max-w-32" />
                     </TableCell>
                   ))}
@@ -138,7 +146,7 @@ export function UsersView() {
 
             {state.kind === "error" && (
               <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center">
+                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
                   <p className="mb-3 text-sm text-muted-foreground">{state.message}</p>
                   <Button variant="outline" size="sm" onClick={reload}>
                     <RefreshCw data-icon="inline-start" aria-hidden="true" />
@@ -150,7 +158,7 @@ export function UsersView() {
 
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center">
+                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
                   <Users className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
                   <p className="text-sm text-muted-foreground">
                     {query ? "Aucun utilisateur ne correspond à cette recherche." : "Aucun utilisateur"}
@@ -162,19 +170,24 @@ export function UsersView() {
             {state.kind === "ready" &&
               state.result.data.map((user) => (
                 <TableRow key={user.id} className={user.isActive ? undefined : "text-muted-foreground"}>
-                  <TableCell className="pl-4 font-medium">
+                  <TableCell className={`font-medium ${NAME_CELL}`}>
                     {user.name}
                     {user.id === currentUser.id && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">(vous)</span>
                     )}
+                    <p className="text-xs font-normal text-muted-foreground xl:hidden">{user.email}</p>
+                    <p className="text-xs font-normal text-muted-foreground md:hidden">
+                      {ROLE_LABELS[user.role]}
+                      {!user.isActive && " · désactivé"}
+                    </p>
                   </TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>
+                  <TableCell className={EMAIL_CELL}>{user.email}</TableCell>
+                  <TableCell className={DETAIL_CELL}>
                     <Badge variant={user.role === "ADMIN" ? "default" : "outline"}>
                       {ROLE_LABELS[user.role]}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={DETAIL_CELL}>
                     <Badge variant={user.isActive ? "success" : "secondary"}>
                       {user.isActive ? "Actif" : "Désactivé"}
                     </Badge>

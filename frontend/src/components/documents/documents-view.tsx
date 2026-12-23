@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import {
@@ -26,6 +26,11 @@ import type { DocumentCategory, DocumentListItem, Paginated, ProcessingStatus } 
 const PAGE_SIZE = 20;
 const ALL = "ALL";
 const TAGS_CELL = "hidden xl:table-cell";
+// A phone shows the case and the category under the title instead.
+const TITLE_CELL = `pl-4 ${MAIN_CELL}`;
+const DETAIL_CELL = "hidden md:table-cell";
+const STATUS_CELL = "pr-4 xl:pr-2";
+const DATE_CELL = "hidden pr-4 xl:table-cell";
 const LIST_POLL_INTERVAL_MS = 5_000;
 /** 36 × 5 s = 3 minutes of visible polling. */
 const LIST_POLL_MAX_TRIES = 36;
@@ -150,7 +155,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <div className="relative w-full sm:w-72">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -173,7 +178,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
               setPage(1);
             }}
           >
-            <SelectTrigger aria-label="Filtrer par catégorie" className="w-48">
+            <SelectTrigger aria-label="Filtrer par catégorie" className="min-w-0 flex-1 sm:w-48 sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -192,7 +197,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
               setPage(1);
             }}
           >
-            <SelectTrigger aria-label="Filtrer par statut" className="w-40">
+            <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-40 sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -222,7 +227,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
           )}
         </div>
         {canUpload && (
-          <Button onClick={() => setUploadOpen(true)}>
+          <Button className="w-full sm:w-auto" onClick={() => setUploadOpen(true)}>
             <Upload data-icon="inline-start" aria-hidden="true" />
             Téléverser
           </Button>
@@ -233,20 +238,20 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Document</TableHead>
-              {!fixedCase && <TableHead>Dossier</TableHead>}
-              <TableHead>Catégorie</TableHead>
+              <TableHead className={TITLE_CELL}>Document</TableHead>
+              {!fixedCase && <TableHead className={DETAIL_CELL}>Dossier</TableHead>}
+              <TableHead className={DETAIL_CELL}>Catégorie</TableHead>
               <TableHead className={TAGS_CELL}>Tags</TableHead>
-              <TableHead>Statut</TableHead>
-              <TableHead className="pr-4">Ajouté le</TableHead>
+              <TableHead className={STATUS_CELL}>Statut</TableHead>
+              <TableHead className={DATE_CELL}>Ajouté le</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {state.kind === "loading" &&
               Array.from({ length: fixedCase ? 3 : 5 }, (_, index) => (
                 <TableRow key={index}>
-                  {Array.from({ length: columns }, (_, cell) => (
-                    <TableCell key={cell} className={cell === 0 ? "pl-4" : cell === 2 ? TAGS_CELL : undefined}>
+                  {[TITLE_CELL, ...(fixedCase ? [] : [DETAIL_CELL]), DETAIL_CELL, TAGS_CELL, STATUS_CELL, DATE_CELL].map((className, cell) => (
+                    <TableCell key={cell} className={className}>
                       <Skeleton className="h-4 w-full max-w-32" />
                     </TableCell>
                   ))}
@@ -255,7 +260,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
 
             {state.kind === "error" && (
               <TableRow>
-                <TableCell colSpan={columns} className="py-12 text-center">
+                <TableCell colSpan={columns} className="py-12 text-center whitespace-normal">
                   <p className="mb-3 text-sm text-muted-foreground">{state.message}</p>
                   <Button variant="outline" size="sm" onClick={reload}>
                     <RefreshCw data-icon="inline-start" aria-hidden="true" />
@@ -267,7 +272,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
 
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={columns} className="py-12 text-center">
+                <TableCell colSpan={columns} className="py-12 text-center whitespace-normal">
                   <FileText className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
                   <p className="text-sm text-muted-foreground">
                     {filtered
@@ -287,7 +292,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                   className="cursor-pointer"
                   onClick={() => router.push(`/documents/${document.id}`)}
                 >
-                  <TableCell className="max-w-56 pl-4 xl:max-w-72">
+                  <TableCell className={`${TITLE_CELL} md:max-w-56 xl:max-w-72`}>
                     <div className="flex items-center gap-2.5">
                       <FileType2
                         className={document.fileType === "PDF" ? "size-5 shrink-0 text-destructive/70" : "size-5 shrink-0 text-primary/70"}
@@ -296,20 +301,29 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                       <div className="min-w-0">
                         <Link
                           href={`/documents/${document.id}`}
-                          className="block truncate font-medium hover:underline"
+                          className="block font-medium hover:underline md:truncate"
                           dir="auto"
                           onClick={(event) => event.stopPropagation()}
                         >
                           {document.title}
                         </Link>
-                        <p className="truncate text-xs text-muted-foreground" dir="auto">
+                        <p className="hidden truncate text-xs text-muted-foreground md:block" dir="auto">
                           {document.originalName}
+                        </p>
+                        <p className="text-xs text-muted-foreground md:hidden">
+                          {[
+                            !fixedCase && document.case?.reference,
+                            document.category && DOCUMENT_CATEGORY_LABELS[document.category],
+                            formatDate(document.createdAt),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
                       </div>
                     </div>
                   </TableCell>
                   {!fixedCase && (
-                    <TableCell className="max-w-44">
+                    <TableCell className={`max-w-44 ${DETAIL_CELL}`}>
                       {document.case ? (
                         <>
                           <Link
@@ -328,7 +342,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                       )}
                     </TableCell>
                   )}
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className={DETAIL_CELL}>
                     {document.category ? (
                       DOCUMENT_CATEGORY_LABELS[document.category]
                     ) : (
@@ -355,10 +369,10 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={STATUS_CELL}>
                     <DocumentStatusBadge status={document.processingStatus} />
                   </TableCell>
-                  <TableCell className="pr-4 whitespace-nowrap text-muted-foreground">
+                  <TableCell className={`text-muted-foreground ${DATE_CELL}`}>
                     {formatDate(document.createdAt)}
                   </TableCell>
                 </TableRow>

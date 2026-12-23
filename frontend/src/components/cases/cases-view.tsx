@@ -11,19 +11,32 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import { deadlineState, formatDate, formatDay } from "@/lib/format";
 import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS } from "@/lib/labels";
 import type { CaseListItem, CaseStatus, Paginated } from "@/lib/types";
 
 const PAGE_SIZE = 20;
-// One entry per column. Narrower screens drop the least useful ones so the table fits.
+// One entry per column. Narrower screens drop the least useful ones so the table fits; what a phone
+// drops is written under the title instead.
+const REFERENCE_CELL = "hidden pl-4 md:table-cell";
+const TITLE_CELL = `px-4 md:px-2 ${MAIN_CELL}`;
+const CLIENT_CELL = "hidden xl:table-cell";
+const STATUS_CELL = "hidden md:table-cell";
 const LAWYERS_CELL = "hidden 2xl:table-cell";
 const UPDATED_CELL = "hidden 2xl:table-cell";
 // "Prochaine échéance" is the last column shown below 2xl, so it gets the right padding there.
-const NEXT_CELL = "pr-4 2xl:pr-2";
-const COLUMN_CLASSES = ["pl-4", "", "", "", LAWYERS_CELL, NEXT_CELL, `pr-4 ${UPDATED_CELL}`];
+const NEXT_CELL = "hidden pr-4 md:table-cell 2xl:pr-2";
+const COLUMN_CLASSES = [
+  REFERENCE_CELL,
+  TITLE_CELL,
+  CLIENT_CELL,
+  STATUS_CELL,
+  LAWYERS_CELL,
+  NEXT_CELL,
+  `pr-4 ${UPDATED_CELL}`,
+];
 const COLUMNS = COLUMN_CLASSES.length;
 
 type StatusFilter = CaseStatus | "ONGOING" | "ALL";
@@ -86,7 +99,7 @@ export function CasesView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <div className="relative w-full sm:w-72">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -109,7 +122,7 @@ export function CasesView() {
               setPage(1);
             }}
           >
-            <SelectTrigger aria-label="Filtrer par statut" className="w-52">
+            <SelectTrigger aria-label="Filtrer par statut" className="w-full sm:w-52">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -122,7 +135,7 @@ export function CasesView() {
           </Select>
         </div>
         {canCreate && (
-          <Button onClick={() => setDialogOpen(true)}>
+          <Button className="w-full sm:w-auto" onClick={() => setDialogOpen(true)}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             Nouveau dossier
           </Button>
@@ -133,10 +146,10 @@ export function CasesView() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Référence</TableHead>
-              <TableHead>Intitulé</TableHead>
-              <TableHead>Client</TableHead>
-              <TableHead>Statut</TableHead>
+              <TableHead className={REFERENCE_CELL}>Référence</TableHead>
+              <TableHead className={TITLE_CELL}>Intitulé</TableHead>
+              <TableHead className={CLIENT_CELL}>Client</TableHead>
+              <TableHead className={STATUS_CELL}>Statut</TableHead>
               <TableHead className={LAWYERS_CELL}>Avocats</TableHead>
               <TableHead className={NEXT_CELL}>Prochaine échéance</TableHead>
               <TableHead className={`pr-4 ${UPDATED_CELL}`}>Mis à jour</TableHead>
@@ -147,7 +160,7 @@ export function CasesView() {
               Array.from({ length: 5 }, (_, index) => (
                 <TableRow key={index}>
                   {COLUMN_CLASSES.map((className, cell) => (
-                    <TableCell key={cell} className={className || undefined}>
+                    <TableCell key={cell} className={className}>
                       <Skeleton className="h-4 w-full max-w-32" />
                     </TableCell>
                   ))}
@@ -156,7 +169,7 @@ export function CasesView() {
 
             {state.kind === "error" && (
               <TableRow>
-                <TableCell colSpan={COLUMNS} className="py-12 text-center">
+                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
                   <p className="mb-3 text-sm text-muted-foreground">{state.message}</p>
                   <Button variant="outline" size="sm" onClick={reload}>
                     <RefreshCw data-icon="inline-start" aria-hidden="true" />
@@ -168,7 +181,7 @@ export function CasesView() {
 
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={COLUMNS} className="py-12 text-center">
+                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
                   <FolderOpen className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
                   <p className="text-sm text-muted-foreground">
                     {filtered
@@ -184,7 +197,7 @@ export function CasesView() {
             {state.kind === "ready" &&
               state.result.data.map((kase) => (
                 <TableRow key={kase.id} className="cursor-pointer" onClick={() => router.push(`/dossiers/${kase.id}`)}>
-                  <TableCell className="pl-4">
+                  <TableCell className={REFERENCE_CELL}>
                     <Link
                       href={`/dossiers/${kase.id}`}
                       className="font-medium whitespace-nowrap hover:underline"
@@ -193,16 +206,32 @@ export function CasesView() {
                       {kase.reference}
                     </Link>
                   </TableCell>
-                  <TableCell className="max-w-44 xl:max-w-64">
-                    <p className="truncate" dir="auto">
+                  <TableCell className={`${TITLE_CELL} md:max-w-44 xl:max-w-64`}>
+                    <Link
+                      href={`/dossiers/${kase.id}`}
+                      className="font-medium md:hidden"
+                      dir="auto"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {kase.title}
+                    </Link>
+                    <p className="hidden truncate md:block" dir="auto">
                       {kase.title}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground" dir="auto">
+                    <p className="hidden truncate text-xs text-muted-foreground xl:block" dir="auto">
                       {kase.court ?? CASE_TYPE_LABELS[kase.type]}
                     </p>
+                    <p className="text-xs text-muted-foreground md:truncate xl:hidden">
+                      <span className="md:hidden">{kase.reference} · </span>
+                      <bdi>{kase.client?.displayName ?? "—"}</bdi>
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs md:hidden">
+                      <CaseStatusBadge status={kase.status} />
+                      {kase.nextDeadline && <NextDeadline kase={kase} />}
+                    </div>
                   </TableCell>
-                  <TableCell dir="auto">{kase.client?.displayName ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                  <TableCell>
+                  <TableCell className={CLIENT_CELL} dir="auto">{kase.client?.displayName ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                  <TableCell className={STATUS_CELL}>
                     <CaseStatusBadge status={kase.status} />
                   </TableCell>
                   <TableCell className={`max-w-48 truncate ${LAWYERS_CELL}`}>
@@ -273,7 +302,7 @@ function NextDeadline({ kase }: { kase: CaseListItem }) {
         {formatDay(next.dueDate)}
         {moreOverdue > 0 && <span className="text-xs text-destructive"> +{moreOverdue} en retard</span>}
       </p>
-      <p className="truncate text-xs text-muted-foreground" dir="auto" title={next.title}>
+      <p className="text-xs text-muted-foreground md:truncate" dir="auto" title={next.title}>
         {next.title}
       </p>
     </div>
