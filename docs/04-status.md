@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 24 Dec 2026 (UX fixes: the 5 batches are done; Anas's rehearsal, video and submission left)
+**Last updated:** 24 Dec 2026 (new login page live; Anas's rehearsal, video and submission left)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -151,7 +151,7 @@
 
 - **UX fixes, batch 5 "Last details"** (PR #37, merged and deployed 24 Dec, checked on the live site with the demo account): upload of up to 10 files with drag and drop and a result per file, 40 px buttons and fields on touch screens, darker muted text, red and amber, faster dashboard. Checks and limits in `docs/06-ux-fixes.md`
 
-- **Login page redesigned** (PR #39, merged 24 Dec): two columns, green side with the logo and what Mizan does, form with a button to show the password, demo account in one click. Details in the `/login` row of `03-architecture.md`. New browser tests in `frontend/e2e/ux-login.spec.ts`
+- **Login page redesigned** (PR #39, merged and deployed 24 Dec, checked on the live site with the demo account): two columns, green side with the logo and what Mizan does, form with a button to show the password, demo account in one click. Details in the `/login` row of `03-architecture.md`. New browser tests in `frontend/e2e/ux-login.spec.ts`. Last full `ux` run: 96 passed, 2 failed because of the tests themselves; both fixed (20 of 20 each), the full run not repeated since
 
 ## Current feature (in progress)
 **UX fixes:** the 5 batches are merged and live. Waiting for Anas's answer, nothing built yet:
@@ -193,7 +193,7 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
   - the bell says the analysis is finished (Imane's account)
   - the dashboard shows "Charge par avocat" as admin only; a lawyer's figures cover their own cases
   - Maître Yassine sees 6 cases: the accident case and 5 of the new ones
-  - the app on a real phone
+  - the app on a real phone, the new login page included
 - [ ] **Reset** (end of the script), second rehearsal with a timer, then record the backup video and reset again
 - [ ] **The day before the presentation:** close the public demo account (steps in `docs/presentation/script-demo.md`)
 - [ ] **Submission:** GitHub link, live URL, presentation, video; the lawyer's login sent privately, never in the repo (the assistant's is on the login page)
