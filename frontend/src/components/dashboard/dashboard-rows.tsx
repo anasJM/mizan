@@ -11,13 +11,13 @@ export function RowTitle({ children }: { children: string }) {
   );
 }
 
-/** "DOS-2026-0008 · Titre", in one truncated line. */
+/** "DOS-2026-0008 · Titre", on as many lines as it needs: a name cut short names nothing. */
 export function CaseLine({ kase }: { kase: { reference: string; title: string } | null }) {
   if (!kase) return null;
   return (
-    <div className="text-xs text-muted-foreground">
-      <CaseName truncate kase={kase} />
-    </div>
+    <p className="text-xs break-words text-muted-foreground">
+      <CaseName kase={kase} />
+    </p>
   );
 }
 

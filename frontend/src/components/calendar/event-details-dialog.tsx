@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Bell, Clock, FileText, FolderOpen, Loader2, MapPin, Pencil, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { BidiText, CaseName } from "@/components/bidi-text";
-import type { CalendarItem } from "@/components/calendar/calendar-items";
+import { eventPlaces, type CalendarItem } from "@/components/calendar/calendar-items";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -63,6 +63,7 @@ export function EventDetailsDialog({ item, onClose, onEdit, onDeleted }: EventDe
   if (!shown) return null;
   const event = shown.kind === "event" ? shown.event : null;
   const kase = shown.kind === "event" ? shown.event.case : shown.deadline.case;
+  const places = event ? eventPlaces(event) : [];
   const type = event ? CALENDAR_TYPE_LABELS[event.type] : CALENDAR_TYPE_LABELS.DEADLINE;
 
   return (
@@ -87,11 +88,13 @@ export function EventDetailsDialog({ item, onClose, onEdit, onDeleted }: EventDe
                 </>
               )}
             </Row>
-            {event?.location && (
+            {places.length > 0 && (
               <Row icon={<MapPin />}>
-                <p className="break-words">
-                  <BidiText>{event.location}</BidiText>
-                </p>
+                {places.map((place) => (
+                  <p key={place} className="break-words">
+                    <BidiText>{place}</BidiText>
+                  </p>
+                ))}
               </Row>
             )}
             {kase && (

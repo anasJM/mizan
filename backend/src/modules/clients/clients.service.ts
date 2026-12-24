@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, QueryFilter } from 'mongoose';
 import type { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { duplicateKeyField, escapeRegex, isDuplicateKeyError } from '../../common/utils/mongo.js';
+import { phonePattern } from '../../common/utils/phone.js';
 import {
   inOrderOf,
   parseSort,
@@ -82,19 +83,27 @@ export class ClientsService {
     private readonly caseAccess: CaseAccessService,
   ) {}
 
-  async list({ page, limit, q, sort, status, type }: ListClientsQueryDto): Promise<Paginated<ClientView>> {
+  async list(query: ListClientsQueryDto): Promise<Paginated<ClientView>> {
+    const { page, limit, q, sort, status, type, cin, ice } = query;
     const filter: QueryFilter<Client> = {};
     if (status !== 'ALL') filter.status = status;
     if (type) filter.type = type;
+    if (cin) filter.cin = cin;
+    if (ice) filter.ice = ice;
 
     // "Ahmed Benali" and "Benali Ahmed" both match, though the name is in two fields.
     const words = (q ?? '').split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_WORDS);
     if (words.length > 0) {
-      filter.$and = words.map((word) => ({
-        $or: SEARCH_FIELDS.map((field) => ({
-          [field]: { $regex: escapeRegex(word), $options: 'i' },
+      const byWords: QueryFilter<Client> = {
+        $and: words.map((word) => ({
+          $or: SEARCH_FIELDS.map((field) => ({
+            [field]: { $regex: escapeRegex(word), $options: 'i' },
+          })),
         })),
-      }));
+      };
+      // "0612345678" also finds "+212 6 12 34 56 78".
+      const phone = phonePattern(q ?? '');
+      filter.$or = phone ? [byWords, { phone: { $regex: phone } }] : [byWords];
     }
 
     const [clients, total] = await Promise.all([

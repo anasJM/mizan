@@ -13,9 +13,9 @@ import type { EventDraft } from "@/components/calendar/event-draft";
 import { AssigneeChecklist, type AssigneeOption } from "@/components/cases/assignee-checklist";
 import { AiDateNotice } from "@/components/documents/ai-date-notice";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
+import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -32,6 +32,11 @@ import { CALENDAR_TYPE_LABELS, EVENT_TYPES, reminderLabel } from "@/lib/labels";
 import type { AssignableUser, CalendarEvent, Case, EventType } from "@/lib/types";
 
 const NO_REMINDER = "none";
+const ADD_LABELS: Record<EventType, string> = {
+  HEARING: "Ajouter l'audience",
+  MEETING: "Ajouter le rendez-vous",
+  REMINDER: "Ajouter le rappel",
+};
 /** At the time, 1 hour, 1 day, 2 days and 7 days before. */
 const REMINDERS = [0, 60, 1440, 2880, 10_080];
 
@@ -83,7 +88,7 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
   const [type, day, extraDays] = useWatch({ control, name: ["type", "day", "extraDays"] });
 
@@ -174,12 +179,15 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
     }
   }
 
+  // The case is picked outside the form's own fields.
+  const casePicked = !event && kase?.id !== draft.case?.id;
+
   // Keep a saved value that isn't one of our choices (set through the API).
   const saved = event?.reminderMinutesBefore;
   const reminders = saved === undefined || REMINDERS.includes(saved) ? REMINDERS : [...REMINDERS, saved];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={isDirty || casePicked} saving={isSubmitting}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{event ? "Modifier l'événement" : "Nouvel événement"}</DialogTitle>
@@ -359,11 +367,11 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
           </Button>
           <Button type="submit" form="event-form" disabled={isSubmitting || people.kind !== "ready"}>
             {isSubmitting && <Loader2 data-icon="inline-start" className="animate-spin" aria-hidden="true" />}
-            {event ? "Enregistrer" : "Ajouter"}
+            {event ? "Enregistrer" : ADD_LABELS[type ?? "HEARING"]}
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
 

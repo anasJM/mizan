@@ -6,9 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -72,7 +72,7 @@ export function UserFormDialog({
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(editing ? editSchema : createSchema) });
 
   // Fill the form each time the dialog opens.
@@ -111,7 +111,7 @@ export function UserFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={isDirty} saving={isSubmitting}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{editing ? "Modifier l'utilisateur" : "Nouvel utilisateur"}</DialogTitle>
@@ -197,10 +197,10 @@ export function UserFormDialog({
             {isSubmitting && (
               <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" />
             )}
-            {editing ? "Enregistrer" : "Créer"}
+            {editing ? "Enregistrer" : "Créer le compte"}
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

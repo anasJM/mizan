@@ -10,9 +10,9 @@ import { BidiText } from "@/components/bidi-text";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { AssigneeChecklist, type AssigneeOption } from "@/components/cases/assignee-checklist";
 import { ClientPicker, type PickedClient } from "@/components/cases/client-picker";
+import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -71,7 +71,7 @@ export function CaseFormDialog({ open, onOpenChange, kase, presetClient, onSaved
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   // Fill the form each time the dialog opens.
@@ -163,7 +163,7 @@ export function CaseFormDialog({ open, onOpenChange, kase, presetClient, onSaved
       : [];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={isDirty} saving={isSubmitting}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? `Modifier le dossier ${kase.reference}` : "Nouveau dossier"}</DialogTitle>
@@ -333,7 +333,7 @@ export function CaseFormDialog({ open, onOpenChange, kase, presetClient, onSaved
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
 

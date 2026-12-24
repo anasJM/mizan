@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Link from "next/link";
 import { CircleCheck, History } from "lucide-react";
 import { ActivityTimeline } from "@/components/activity-timeline";
@@ -7,9 +8,17 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Dashboard } from "@/lib/types";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { cn } from "@/lib/utils";
+
+/** On a phone, before "Voir les … dernières actions". */
+const PHONE_ENTRIES = 3;
 
 /** What happened lately, and what the AI is still working on. */
 export function DashboardActivity({ data: { activity, pendingDocuments } }: { data: Dashboard }) {
+  const isPhone = useMediaQuery("(max-width: 767px)");
+  const [allShown, setAllShown] = useState(false);
+  const entries = isPhone && !allShown ? activity.slice(0, PHONE_ENTRIES) : activity;
   const hidden = pendingDocuments.total - pendingDocuments.items.length;
   return (
     <section aria-labelledby="dashboard-activity" className="flex flex-col gap-3">
@@ -36,12 +45,19 @@ export function DashboardActivity({ data: { activity, pendingDocuments } }: { da
                 Les créations et modifications s&apos;affichent ici.
               </EmptyState>
             ) : (
-              <ActivityTimeline entries={activity} />
+              <>
+                <ActivityTimeline entries={entries} />
+                {entries.length < activity.length && (
+                  <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => setAllShown(true)}>
+                    Voir les {activity.length} dernières actions
+                  </Button>
+                )}
+              </>
             )}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={cn(pendingDocuments.total === 0 && "max-md:hidden")}>
           <CardHeader>
             <CardTitle>Documents en cours d&apos;analyse</CardTitle>
             <CardDescription>

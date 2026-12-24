@@ -123,9 +123,9 @@ test("Arabic values start at the left of their column, extension after the file 
 });
 
 for (const [url, button, submit] of [
-  ["/clients", "Nouveau client", "Créer"],
+  ["/clients", "Nouveau client", "Créer le client"],
   ["/dossiers", "Nouveau dossier", "Créer le dossier"],
-  ["/calendrier", "Nouvel événement", "Ajouter"],
+  ["/calendrier", "Nouvel événement", "Ajouter l'audience"],
   ["/documents", "Téléverser", "Téléverser"],
 ] as const) {
   test(`phone: "${submit}" is on screen as soon as the ${url} form opens`, async ({ page }) => {

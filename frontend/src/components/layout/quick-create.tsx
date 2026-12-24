@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CalendarPlus, ChevronDown, FileUp, FolderPlus, Plus, UserPlus, type LucideIcon } from "lucide-react";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { newDraft } from "@/components/calendar/event-draft";
+import type { PickedClient } from "@/components/cases/client-picker";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -47,7 +48,8 @@ export function createActionsFor(role: Role): CreateAction[] {
 }
 
 type QuickCreateValue = {
-  openForm: (form: CreateForm) => void;
+  /** `client`: a new case for this client, who can't be changed in the form. */
+  openForm: (form: CreateForm, client?: PickedClient) => void;
   openPalette: () => void;
   /** Goes up when an event was added from the top bar: pages that show events load them again. */
   eventsVersion: number;
@@ -66,10 +68,12 @@ export function QuickCreateProvider({ children }: { children: ReactNode }) {
   const [used, setUsed] = useState<CreateForm[]>([]);
   // One object per opening: the event form starts again when it changes.
   const [draft, setDraft] = useState(newDraft);
+  const [caseClient, setCaseClient] = useState<PickedClient>();
   const [palette, setPalette] = useState({ open: false, used: false });
   const [eventsVersion, setEventsVersion] = useState(0);
 
-  const openForm = useCallback((next: CreateForm) => {
+  const openForm = useCallback((next: CreateForm, client?: PickedClient) => {
+    setCaseClient(client);
     if (next === "event") setDraft(newDraft());
     setUsed((current) => (current.includes(next) ? current : [...current, next]));
     setForm(next);
@@ -98,7 +102,12 @@ export function QuickCreateProvider({ children }: { children: ReactNode }) {
     <QuickCreateContext.Provider value={value}>
       {children}
       {used.includes("case") && (
-        <CaseFormDialog {...dialog("case")} kase={null} onSaved={({ id }) => router.push(`/dossiers/${id}`)} />
+        <CaseFormDialog
+          {...dialog("case")}
+          kase={null}
+          presetClient={caseClient}
+          onSaved={({ id }) => router.push(`/dossiers/${id}`)}
+        />
       )}
       {used.includes("client") && (
         <ClientFormDialog {...dialog("client")} client={null} onSaved={({ id }) => router.push(`/clients/${id}`)} />

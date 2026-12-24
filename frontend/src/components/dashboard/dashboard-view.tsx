@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { firmDay, formatLongDay } from "@/lib/firm-time";
 import { oneOf, useFilterParams } from "@/lib/use-filter-params";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
 const PERIOD_OPTIONS = DASHBOARD_PERIODS.map((value) => ({ value, label: PERIOD_TEXTS[value].label }));
@@ -32,6 +33,9 @@ export function DashboardView() {
   const [params, setParams] = useFilterParams();
   const period = oneOf(params.get("period"), DASHBOARD_PERIODS) ?? DEFAULT_PERIOD;
   const { data, error, changing, refresh, retry } = useDashboard(period);
+
+  // On a phone the figures would push the day's hearings off the screen.
+  const isPhone = useMediaQuery("(max-width: 767px)");
 
   // An event added with the top bar's "Nouveau" may be one of today's.
   const { eventsVersion } = useQuickCreate();
@@ -86,8 +90,10 @@ export function DashboardView() {
 
       {data && (
         <div className={cn("flex flex-col gap-6 transition-opacity", changing && "opacity-60")} aria-busy={changing}>
-          <DashboardKpis data={data} />
+          {/* Moved in the page, not with CSS: the keyboard and screen readers follow the same order. */}
+          {!isPhone && <DashboardKpis data={data} />}
           <DashboardToday data={data} onChanged={refresh} />
+          {isPhone && <DashboardKpis data={data} />}
           <DashboardCharts charts={data.charts} />
           <DashboardActivity data={data} />
         </div>
@@ -99,7 +105,7 @@ export function DashboardView() {
 function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Chargement du tableau de bord">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-md:hidden sm:gap-4 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
           <StatCardSkeleton key={index} />
         ))}

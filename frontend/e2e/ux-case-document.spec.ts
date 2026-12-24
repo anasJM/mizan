@@ -126,7 +126,13 @@ test.describe("case page", () => {
     const bar = page.getByRole("tablist");
     await expect(bar).toHaveAttribute("data-more-end", "");
     await expect(bar).not.toHaveAttribute("data-more-start", "");
+    // The counts arrive after the page, and make the tabs before the open one wider.
+    await page.route("**/api/cases/*/overview", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
     await page.goto(`/dossiers/${kase.id}?tab=analysis`);
+    await expect(tab(page, /^Agenda/)).toContainText("à venir");
     await expect(tab(page, /^Analyse IA/)).toBeInViewport({ ratio: 1 });
     await expect(bar).toHaveAttribute("data-more-start", "");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);

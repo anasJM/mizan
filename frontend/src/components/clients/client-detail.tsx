@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatPhone } from "@/lib/phone";
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { CLIENT_STATUS_LABELS, CLIENT_TYPE_LABELS } from "@/lib/labels";
@@ -122,7 +123,7 @@ export function ClientDetail() {
           { label: "CIN", value: client.cin },
         ]),
     { label: "Email", value: client.email },
-    { label: "Téléphone", value: client.phone },
+    { label: "Téléphone", value: client.phone && formatPhone(client.phone) },
     { label: "Adresse", value: client.address },
     { label: "Ville", value: client.city },
     {

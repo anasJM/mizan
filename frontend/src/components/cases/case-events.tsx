@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CalendarDays, Plus, RefreshCw } from "lucide-react";
 import { BidiText } from "@/components/bidi-text";
-import { toCalendarItems, type CalendarItem } from "@/components/calendar/calendar-items";
+import { eventPlaces, toCalendarItems, type CalendarItem } from "@/components/calendar/calendar-items";
 import { EventDetailsDialog } from "@/components/calendar/event-details-dialog";
 import { newDraft, type EventDraft } from "@/components/calendar/event-draft";
 import { EventFormDialog } from "@/components/calendar/event-form-dialog";
@@ -16,6 +16,7 @@ import { firmDay, firmTime, formatLongDay } from "@/lib/firm-time";
 import { relativeDay } from "@/lib/format";
 import { CALENDAR_TYPE_LABELS } from "@/lib/labels";
 import type { CalendarEvent, Case } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type EventsState =
   | { kind: "loading" }
@@ -87,11 +88,11 @@ export function CaseEvents({ kase, version, onChanged }: { kase: Case; version: 
                 </span>
               )}
             </span>
-            {event.location && (
-              <span className="block text-xs break-words text-muted-foreground">
-                <BidiText>{event.location}</BidiText>
+            {eventPlaces(event).map((place) => (
+              <span key={place} className="block text-xs break-words text-muted-foreground">
+                <BidiText>{place}</BidiText>
               </span>
-            )}
+            ))}
           </span>
           <Badge variant={event.type === "HEARING" ? "default" : event.type === "MEETING" ? "success" : "outline"}>
             {CALENDAR_TYPE_LABELS[event.type]}
@@ -103,13 +104,13 @@ export function CaseEvents({ kase, version, onChanged }: { kase: Case; version: 
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Agenda</CardTitle>
+      <CardHeader className={cn(!canManage && events.length === 0 && "hidden")}>
+        {events.length > 0 && <CardTitle>À venir ({upcoming.length})</CardTitle>}
         {canManage && (
           <CardAction>
             <Button size="sm" onClick={() => openForm(null)}>
               <Plus data-icon="inline-start" aria-hidden="true" />
-              Ajouter
+              Ajouter un événement
             </Button>
           </CardAction>
         )}
