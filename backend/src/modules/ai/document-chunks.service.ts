@@ -179,6 +179,19 @@ export class DocumentChunksService implements OnApplicationBootstrap {
     return new Map(found.map((chunk) => [`${chunk.document.toString()}#${chunk.chunkIndex}`, chunk.text]));
   }
 
+  /**
+   * The texts of a document's passages 0 to `lastIndex`, in order; empty when that one doesn't exist.
+   * No access check here either.
+   */
+  async textsUpTo(document: Types.ObjectId, lastIndex: number): Promise<string[]> {
+    const found = await this.chunkModel
+      .find({ document, chunkIndex: { $lte: lastIndex } })
+      .sort({ chunkIndex: 1 })
+      .select('chunkIndex text')
+      .lean();
+    return found.at(-1)?.chunkIndex === lastIndex ? found.map((chunk) => chunk.text) : [];
+  }
+
   /** The documents that have chunks (some may not exist any more). */
   documentIds(): Promise<Types.ObjectId[]> {
     return this.chunkModel.distinct('document');

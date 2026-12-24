@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink, FileSearch, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { BidiText, CaseName, FileName, isolate } from "@/components/bidi-text";
@@ -10,6 +10,7 @@ import { DeleteDocumentButton } from "@/components/documents/delete-document-but
 import { DocumentAnalysisCard } from "@/components/documents/document-analysis-card";
 import { DocumentEditDialog } from "@/components/documents/document-edit-dialog";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
+import { DocumentViewer } from "@/components/documents/document-viewer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,12 +31,15 @@ type DetailState =
   | { kind: "ready"; document: DocumentView };
 
 /**
- * /documents/[id]: the file (open, download), its case and client, category and tags, the
- * extracted text, and the "Analyse IA" card (polled while the analysis is pending).
+ * /documents/[id]: the document (file or extracted text) next to its "Analyse IA" card, polled while
+ * the analysis is pending, and its case, client, category and tags. On a phone the analysis comes
+ * first. `?passage=N`: opened from a citation, on that passage of the text.
  */
 export function DocumentDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const wantedPassage = useSearchParams().get("passage");
+  const passage = wantedPassage && /^\d{1,3}$/.test(wantedPassage) ? Number(wantedPassage) : null;
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
@@ -273,70 +277,59 @@ export function DocumentDetail() {
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Informations</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                {info.map((item) => (
-                  <div key={item.label} className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">{item.label}</dt>
-                    <dd className="text-sm break-words">
-                      {item.value ?? <span className="text-muted-foreground">—</span>}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </CardContent>
-          </Card>
+      {/* The analysis, the document, then its details; from 1280 px the document is on the left. */}
+      <div className="grid items-start gap-6 xl:grid-cols-5 xl:grid-rows-[auto_1fr]">
+        <div className="min-w-0 xl:col-span-2 xl:col-start-4">
+          <DocumentAnalysisCard
+            document={document}
+            archived={archived}
+            stalled={stalled && analysing}
+            onRefresh={() => {
+              setStalled(false);
+              setPollKey((key) => key + 1);
+            }}
+            onUpdated={(updated) => setState({ kind: "ready", document: updated })}
+          />
+        </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Texte extrait</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {document.textLength === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun texte n&apos;a pu être lu dans ce fichier.</p>
-              ) : (
-                <details>
-                  <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
-                    Afficher le début du texte ({document.textLength.toLocaleString("fr-FR")} caractères)
-                  </summary>
-                  <p className="mt-3 max-h-96 overflow-y-auto text-sm whitespace-pre-line" dir="auto">
-                    {document.textPreview}
-                    {document.textLength > document.textPreview.length && " …"}
-                  </p>
-                </details>
-              )}
-              {document.textLength > 0 && (
-                <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <FileSearch className="size-3.5 shrink-0" aria-hidden="true" />
-                  {document.searchIndex
+        <div className="min-w-0 xl:sticky xl:top-20 xl:col-span-3 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <DocumentViewer
+            document={document}
+            passage={passage}
+            footer={
+              <p className="flex items-center gap-1.5">
+                <FileSearch className="size-3.5 shrink-0" aria-hidden="true" />
+                {document.textLength === 0
+                  ? "Aucun texte n'a pu être lu dans ce fichier."
+                  : document.searchIndex
                     ? `Indexé pour la recherche · ${document.searchIndex.chunkCount} passage${document.searchIndex.chunkCount > 1 ? "s" : ""}${document.searchIndex.truncated ? " (début du texte seulement : document très long)" : ""}`
                     : analysing
                       ? "Pas encore indexé pour la recherche (après l'analyse IA)"
                       : stalled
                         ? "Pas encore indexé : la recherche et l'assistant ne trouvent pas encore ce document"
                         : "Indexation en cours : la recherche et l'assistant trouveront ce document dans quelques secondes"}
-                </p>
-              )}
-            </CardContent>
-          </Card>
+              </p>
+            }
+          />
         </div>
 
-        <DocumentAnalysisCard
-          document={document}
-          archived={archived}
-          stalled={stalled && analysing}
-          onRefresh={() => {
-            setStalled(false);
-            setPollKey((key) => key + 1);
-          }}
-          onUpdated={(updated) => setState({ kind: "ready", document: updated })}
-        />
+        <Card className="xl:col-span-2 xl:col-start-4">
+          <CardHeader>
+            <CardTitle>Informations</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              {info.map((item) => (
+                <div key={item.label} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                  <dd className="text-sm break-words">
+                    {item.value ?? <span className="text-muted-foreground">—</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
       </div>
 
       {document.permissions.edit && (

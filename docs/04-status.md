@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 24 Dec 2026 (UX fixes: batch 1 merged and deployed, batch 2 done on `fix/ux-navigation`, not merged; Anas's rehearsal, video and submission left)
+**Last updated:** 24 Dec 2026 (UX fixes: batches 1 and 2 merged and deployed, batch 3 done on `fix/ux-case-document`, not merged; Anas's rehearsal, video and submission left)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -145,10 +145,11 @@
   - Playwright smoke tests for the three roles (25 pass), screenshot and layout script, local volume data (`npm run seed:volume`, run on `mizan-dev`)
   - The review's 15 items checked (2 partly done already), 13 more problems found
 - **UX fixes, batch 1 "Trust"** (PR #33, merged and deployed 24 Dec; on the live site only the login page was checked: it wakes the server, no error): waking server notice, lists without cut columns, Arabic text and font, form buttons on a phone, documents marked "Indexé" only once they can be found. Details and checks at the end of `docs/06-ux-fixes.md`
-- **UX fixes, batch 2 "Finding your way"** (24 Dec, branch `fix/ux-navigation`, not merged): search and "Nouveau" on every page (Ctrl + K), one page for the two AI searches, lists with sorting, count, URL and actions on several rows, message when the session expired. 59 browser tests, 124 unit tests, build and lint pass. Also fixed: a crafted login link could lead to another site
+- **UX fixes, batch 2 "Finding your way"** (PR #34, merged and deployed 24 Dec, checked on the live site with the demo account): search and "Nouveau" on every page (Ctrl + K), one page for the two AI searches, lists with sorting, count, URL and actions on several rows, message when the session expired. 59 browser tests, 124 unit tests, build and lint pass. Also fixed: a crafted login link could lead to another site
+- **UX fixes, batch 3 "Case and document"** (24 Dec, branch `fix/ux-case-document`, not merged): case page with next hearing, deadline, team and quick actions on every tab; document shown next to its analysis, French summary of Arabic documents; passages and sources open the document at the highlighted passage; assistant with copy, rating and a foldable column. Checks and limits at the end of `docs/06-ux-fixes.md`
 
 ## Current feature (in progress)
-**UX fixes:** batch 2 is ready for Anas's browser check, then to merge. Next is batch 3 (case and document pages). Batch 2 changes no click of the demo script, but the top bar and the menu differ from the pictures in the slides and the README. Suggested order: rehearsal and video before batch 3, which changes the case and document pages of the demo.
+**UX fixes:** batch 3 is ready for Anas's browser check, then to merge. Next is batch 4 (calendar and polish). Batch 3 changes one click of the demo script (step 4, already updated): a source now opens the document. The pictures in the slides and the README show the old top bar, case and document pages: take them again after the last batch, before the video.
 
 **Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
@@ -171,7 +172,7 @@
 
 ## Next
 All for Anas, on the deployed app, in this order (replaces the older lists of Days 4 to 9):
-- [ ] **Keep-alive ping:** `/health` every 10 minutes from an outside monitor ("Deployment notes" in `03-architecture.md`)
+- [x] **Keep-alive ping:** `/health` every 10 minutes from an outside monitor, set up by Anas (24 Dec)
 - [ ] **Clean up (for looks):** as admin, archive the test clients "Anas Amini" and "Rep 291637055" (fictional data, confirmed by Anas) and deactivate old test accounts. Archived clients stay visible with the status filter: never put real information in a client while the public demo is open
 - [x] **Demo data:** run `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then wait until the 7 documents show "Analysé"
 - [x] **Open the public demo:** in `/utilisateurs`, give Imane her own password; add `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` in Vercel, redeploy (`03-architecture.md`, "Deployment notes"). Close it the day before the presentation
@@ -325,6 +326,11 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 24 Dec 2026 | Actions on several rows call the ordinary route once per row, no bulk route | each record keeps its own access check, history entry and refusal; 20 rows at most |
 | 24 Dec 2026 | Lists sort by a fixed list of columns, French alphabetical order | anything else is refused (400), and accents don't push names to the end |
 | 24 Dec 2026 | Words typed in a list are in the URL, questions to the AI never | reload and "Back" keep the list; a question can hold confidential facts |
+| 24 Dec 2026 | Citations and passages open the extracted text, not the page of the PDF | works for PDF and Word, without a new library; the browser's PDF viewer can't highlight |
+| 24 Dec 2026 | Word files are converted by the backend (`mammoth`) and shown in a frame that can run and load nothing | the file comes from an upload: it must never act inside the app |
+| 24 Dec 2026 | "Résumé en français" translates the summary, on demand, and is stored | same content as the original, one AI call per document; a missing key point is refused |
+| 24 Dec 2026 | What to highlight in a passage is found by plain code, not by the AI | instant and free; between French and Arabic it finds only dates and amounts |
+| 24 Dec 2026 | Ratings of answers are private, like the conversation | nobody, the admin included, reads a colleague's questions |
 | 24 Dec 2026 | Arabic font as a file in the repo, limited to Arabic letters | Google's Arabic fonts also bring Latin letters, which would mix with Inter |
 
 ## Open questions / blockers

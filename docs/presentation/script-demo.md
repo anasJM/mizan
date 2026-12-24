@@ -65,7 +65,8 @@ Les temps d'attente ci-dessous ont été mesurés le 23 décembre sur un ordinat
 | **Assistant IA** | « Maintenant, je suis l'avocate du dossier. Je n'ai rien ouvert. » |
 | Écrire : `Quand a lieu l'audience contre le Café Les Arcades et quel est le montant réclamé ?` | « Je pose ma question comme à un collègue. » |
 | **Attente : 4 à 5 s**, puis lire la réponse | « Le 21 janvier à 9 h 30 ; 90 000 dirhams de loyers et 10 000 de dommages-intérêts. » |
-| Cliquer sur une source « Requête introductive d'instance » | « Chaque réponse montre le passage utilisé. L'avocat peut contrôler. » |
+| Sous la réponse, cliquer sur une source « Requête introductive d'instance » : le document s'ouvre, le passage est surligné | « Chaque source ouvre le document au bon passage. L'avocat peut contrôler. » |
+| Revenir avec la flèche **Précédent** du navigateur | |
 
 ### 5. La même chose en arabe (4:25 – 5:05)
 

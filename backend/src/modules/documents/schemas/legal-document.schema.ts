@@ -35,6 +35,16 @@ export class ExtractedDateEntry {
 }
 const ExtractedDateEntrySchema = SchemaFactory.createForClass(ExtractedDateEntry);
 
+@Schema({ _id: false })
+export class FrenchSummaryEntry {
+  @Prop({ required: true })
+  summary: string;
+
+  @Prop({ type: [String], default: [] })
+  keyPoints: string[];
+}
+const FrenchSummaryEntrySchema = SchemaFactory.createForClass(FrenchSummaryEntry);
+
 /**
  * An uploaded PDF/DOCX. It always belongs to a case, so the case's access rule covers it.
  * Named LegalDocument because `Document` clashes with Mongoose's and the DOM's types;
@@ -118,6 +128,10 @@ export class LegalDocument {
 
   @Prop({ type: [String], default: [] })
   keyPoints: string[];
+
+  // The two fields above in French, kept after the first request (a READY analysis never changes).
+  @Prop({ type: FrenchSummaryEntrySchema })
+  frenchSummary?: FrenchSummaryEntry;
 
   @Prop({ type: [ExtractedDateEntrySchema], default: [] })
   extractedDates: ExtractedDateEntry[];

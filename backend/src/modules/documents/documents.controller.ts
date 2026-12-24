@@ -20,8 +20,18 @@ import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe.js';
 import { userTracker } from '../../common/utils/user-tracker.js';
 import type { AuthUser, Paginated } from '../users/users.types.js';
 import { DocumentsService, type UploadedFileData } from './documents.service.js';
-import { MAX_UPLOAD_BYTES, type DocumentListItem, type DocumentView } from './documents.types.js';
-import { FileLinkQueryDto, ListDocumentsQueryDto } from './dto/list-documents-query.dto.js';
+import {
+  MAX_UPLOAD_BYTES,
+  type DocumentListItem,
+  type DocumentText,
+  type DocumentView,
+  type FrenchSummary,
+} from './documents.types.js';
+import {
+  DocumentTextQueryDto,
+  FileLinkQueryDto,
+  ListDocumentsQueryDto,
+} from './dto/list-documents-query.dto.js';
 import { UpdateDocumentDto } from './dto/update-document.dto.js';
 import { UploadDocumentDto } from './dto/upload-document.dto.js';
 
@@ -79,6 +89,42 @@ export class DocumentsController {
     @Query() query: FileLinkQueryDto,
   ): Promise<{ url: string }> {
     return this.documentsService.fileLink(actor, id, query.download);
+  }
+
+  /** `{ text, passage }`: all the extracted text, and where `?passage=` is in it. */
+  @Get(':id/text')
+  @Can.Anyone()
+  readText(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: DocumentTextQueryDto,
+  ): Promise<DocumentText> {
+    return this.documentsService.readText(actor, id, query.passage);
+  }
+
+  /** `{ html }` of a DOCX, converted at each request: 30 per minute per user. Untrusted content. */
+  @Get(':id/preview')
+  @Can.Anyone()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000, getTracker: userTracker } })
+  docxPreview(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<{ html: string }> {
+    return this.documentsService.docxPreview(actor, id);
+  }
+
+  /** "Résumé en français": one AI call the first time, then the stored text. 10 per minute per user. */
+  @Post(':id/french-summary')
+  @Can.Anyone()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: userTracker } })
+  @HttpCode(200)
+  frenchSummary(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<FrenchSummary> {
+    return this.documentsService.frenchSummary(actor, id);
   }
 
   @Patch(':id')

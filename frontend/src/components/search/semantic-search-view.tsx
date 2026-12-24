@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { FileSearch, FileType2, Info, Loader2, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { BidiText } from "@/components/bidi-text";
+import { MarkedText } from "@/components/marked-text";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -302,30 +303,39 @@ function ResultCard({ hit }: { hit: SemanticSearchHit }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
         {hit.excerpts.map((excerpt) => (
-          <Excerpt key={excerpt.chunkIndex} excerpt={excerpt} />
+          <Excerpt key={excerpt.chunkIndex} documentId={document.id} excerpt={excerpt} />
         ))}
       </CardContent>
     </Card>
   );
 }
 
-/** A matching passage, 4 lines, then the whole passage on demand. Plain text (React escapes it). */
-function Excerpt({ excerpt }: { excerpt: SearchExcerpt }) {
+/**
+ * A matching passage: the part that answers best, the question's words highlighted; the whole passage
+ * on demand. Without such a part (often another language), its first lines. Plain text.
+ */
+function Excerpt({ documentId, excerpt }: { documentId: string; excerpt: SearchExcerpt }) {
   const [expanded, setExpanded] = useState(false);
-  const long = excerpt.text.length > 320;
+  const { text, focus, matches } = excerpt;
+  const long = focus ? focus.start > 0 || focus.end < text.length : text.length > 320;
+  const part = !expanded && focus;
   return (
     <div className="rounded-md border-primary/30 bg-accent/40 px-3 py-2 text-sm ltr:border-l-2 rtl:border-r-2" dir="auto">
-      <p className={`whitespace-pre-line ${expanded ? "" : "line-clamp-4"}`}>{excerpt.text}</p>
-      {long && (
-        <button
-          type="button"
-          className="mt-1 text-xs font-medium text-primary hover:underline"
-          dir="ltr"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? "Réduire" : "Voir tout le passage"}
-        </button>
-      )}
+      <p className={`break-words whitespace-pre-line ${expanded || focus ? "" : "line-clamp-4"}`}>
+        {part && part.start > 0 && "… "}
+        <MarkedText text={text} ranges={matches} from={part ? part.start : 0} to={part ? part.end : text.length} />
+        {part && part.end < text.length && " …"}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-primary" dir="ltr">
+        <Link href={`/documents/${documentId}?passage=${excerpt.chunkIndex}`} className="hover:underline">
+          Ouvrir au passage {excerpt.chunkIndex + 1}
+        </Link>
+        {long && (
+          <button type="button" className="hover:underline" onClick={() => setExpanded(!expanded)}>
+            {expanded ? "Réduire" : "Voir tout le passage"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

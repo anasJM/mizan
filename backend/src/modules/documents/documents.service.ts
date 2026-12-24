@@ -17,8 +17,10 @@ import {
   type SortRule,
 } from '../../common/utils/sorting.js';
 import { CaseAccessService } from '../access/case-access.service.js';
+import { toAiHttpException } from '../ai/ai-http-error.js';
+import { AiError, AiService } from '../ai/ai.service.js';
+import { translateSummary } from '../ai/chains/french-summary.chain.js';
 import { DocumentAnalysisWorker } from '../ai/document-analysis.worker.js';
-import { AiService } from '../ai/ai.service.js';
 import { DocumentChunksService } from '../ai/document-chunks.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { CasePolicy } from '../cases/cases.policy.js';
@@ -37,7 +39,9 @@ import {
   type DocumentAnalysis,
   type DocumentFileType,
   type DocumentListItem,
+  type DocumentText,
   type DocumentView,
+  type FrenchSummary,
   type PendingDocuments,
 } from './documents.types.js';
 import {
@@ -47,6 +51,8 @@ import {
 } from './dto/list-documents-query.dto.js';
 import type { UpdateDocumentDto } from './dto/update-document.dto.js';
 import type { UploadDocumentDto } from './dto/upload-document.dto.js';
+import { docxToHtml } from './docx-preview.js';
+import { locatePassage } from './passage-location.js';
 import { LegalDocument, type LegalDocumentDocument } from './schemas/legal-document.schema.js';
 import { extractText, TextExtractionError } from './text-extraction.js';
 
@@ -58,6 +64,10 @@ const PASSWORD_PROTECTED = 'Ce PDF est protégé par un mot de passe : retirez l
 const NO_TEXT = 'Aucun texte lisible (PDF scanné ?) : l’OCR n’est pas pris en charge';
 const STORAGE_FAILED = 'Le fichier n’a pas pu être enregistré. Réessayez dans un instant.';
 const NOT_REANALYZABLE = 'Ce document ne peut pas être réanalysé';
+const PREVIEW_IS_DOCX = 'Seuls les documents Word ont besoin de cet aperçu';
+const PREVIEW_FAILED = 'L’aperçu est indisponible pour le moment. Réessayez dans un instant.';
+const NO_FRENCH_SUMMARY = 'Ce document n’a pas de résumé à traduire en français';
+const TRANSLATION_UNAVAILABLE = 'La traduction IA est indisponible pour le moment. Réessayez dans un instant.';
 
 const MIME_TYPES: Record<DocumentFileType, string> = {
   PDF: 'application/pdf',
@@ -71,7 +81,6 @@ const SORT_RULES: Record<DocumentSort, SortRule> = {
   title: { keys: (direction) => ({ title: direction }) },
   createdAt: { keys: (direction) => ({ createdAt: direction }) },
 };
-const PREVIEW_LENGTH = 1500;
 /** The most documents of one case read for its recommendations. */
 const MAX_CASE_ANALYSES = 200;
 
@@ -296,10 +305,7 @@ export class DocumentsService {
   /** 404 when the document doesn't exist or its case isn't the user's. */
   async findOne(actor: AuthUser, id: string): Promise<DocumentView> {
     const { kase } = await this.accessibleDocument(actor, id);
-    const found = await this.documentModel
-      .findById(id)
-      .select('+extractedText')
-      .populate<PopulatedPaths>(POPULATE);
+    const found = await this.documentModel.findById(id).populate<PopulatedPaths>(POPULATE);
     if (!found) throw new NotFoundException(DOCUMENT_NOT_FOUND);
 
     const assignment = assignmentOf(kase);
@@ -310,7 +316,6 @@ export class DocumentsService {
     return {
       ...toListItem(found),
       textLength: found.textLength,
-      textPreview: found.extractedText.slice(0, PREVIEW_LENGTH),
       analysis: toAnalysis(found),
       // Indexed with another model = not searchable: it is waiting to be indexed again.
       searchIndex: found.indexedAt && found.indexModel === this.ai.embeddingId
@@ -371,6 +376,51 @@ export class DocumentsService {
   async fileLink(actor: AuthUser, id: string, download: boolean): Promise<{ url: string }> {
     const { doc } = await this.accessibleDocument(actor, id);
     return { url: this.storage.signedUrl(doc.storageId, download) };
+  }
+
+  /** All the extracted text; `passage`: where that passage of the search is in it. */
+  async readText(actor: AuthUser, id: string, passage?: number): Promise<DocumentText> {
+    const { doc } = await this.accessibleDocument(actor, id);
+    const [found, passages] = await Promise.all([
+      this.documentModel.findById(doc._id).select('+extractedText').lean(),
+      passage === undefined ? [] : this.chunks.textsUpTo(doc._id, passage),
+    ]);
+    if (!found) throw new NotFoundException(DOCUMENT_NOT_FOUND); // deleted meanwhile
+    const text = found.extractedText ?? '';
+    return { text, passage: locatePassage(text, passages) };
+  }
+
+  /** A DOCX as HTML, to show in a sandboxed frame (see `docxToHtml`). Browsers show PDFs themselves. */
+  async docxPreview(actor: AuthUser, id: string): Promise<{ html: string }> {
+    const { doc } = await this.accessibleDocument(actor, id);
+    if (doc.fileType !== 'DOCX') throw new BadRequestException(PREVIEW_IS_DOCX);
+    try {
+      return { html: await docxToHtml(await this.storage.download(doc.storageId)) };
+    } catch (error) {
+      this.logger.warn(`No preview for ${id}: ${error instanceof Error ? error.message : 'unknown error'}`);
+      throw new ServiceUnavailableException(PREVIEW_FAILED);
+    }
+  }
+
+  /**
+   * "Résumé en français" of a document in another language: translated once, then kept. Everyone who
+   * can read the document may ask for it, on an archived case too: it changes nothing in the case.
+   */
+  async frenchSummary(actor: AuthUser, id: string): Promise<FrenchSummary> {
+    const { doc } = await this.accessibleDocument(actor, id);
+    const analysis = toAnalysis(doc);
+    if (!analysis || analysis.language === 'fr') throw new BadRequestException(NO_FRENCH_SUMMARY);
+    if (analysis.french) return analysis.french;
+    try {
+      const french = await translateSummary(this.ai, analysis);
+      await this.documentModel.updateOne({ _id: id }, { $set: { frenchSummary: french } }, { timestamps: false });
+      return french;
+    } catch (error) {
+      if (!(error instanceof AiError)) throw error;
+      // The reason only: never the summary.
+      this.logger.warn(`Document ${id}: no French summary, ${error.message}`);
+      throw toAiHttpException(error, TRANSLATION_UNAVAILABLE);
+    }
   }
 
   /** Removed for good: the record, then the file. Admin or an assigned lawyer. */
@@ -503,6 +553,9 @@ function toAnalysis(found: LegalDocumentDocument | PopulatedDocument): DocumentA
     categoryConfidence: found.categoryConfidence ?? 0,
     summary: found.summary,
     keyPoints: found.keyPoints,
+    french: found.frenchSummary
+      ? { summary: found.frenchSummary.summary, keyPoints: found.frenchSummary.keyPoints }
+      : null,
     extractedDates: found.extractedDates.map(({ date, time, label, suggestedEventType }) => ({
       date,
       ...(time && { time }),

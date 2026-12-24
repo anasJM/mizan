@@ -61,6 +61,10 @@ type DocumentsViewProps = {
   fixedCase?: PickedCase;
   /** Show the upload button (on a case: `permissions.manageDocuments` and not archived). */
   canUpload: boolean;
+  /** On a case: changes when a document was added from the page's header. */
+  version?: string;
+  /** On a case: after an upload from this list; must change `version`. */
+  onUploaded?: () => void;
 };
 
 /**
@@ -68,7 +72,7 @@ type DocumentsViewProps = {
  * title, tags and text, category / status / tag filters, upload. Used by /documents (filters in the
  * URL) and the "Documents" tab of a case (filters in memory: the URL is the case's).
  */
-export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
+export function DocumentsView({ fixedCase, canUpload, version, onUploaded }: DocumentsViewProps) {
   const router = useRouter();
   const { filters, setFilters, search, setSearch, query, page, setPage, sort, setSort } = useListParams({
     inUrl: !fixedCase,
@@ -109,7 +113,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
         });
       });
     return () => controller.abort();
-  }, [listQuery, reloadKey]);
+  }, [listQuery, reloadKey, version]);
 
   // A document on screen is still waiting for, or going through, its AI analysis.
   const analysing =
@@ -410,7 +414,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
           onOpenChange={setUploadOpen}
           fixedCase={fixedCase}
           // From /documents: open the new document. From a case: stay and show it in the list.
-          onUploaded={(document) => (fixedCase ? reload() : router.push(`/documents/${document.id}`))}
+          onUploaded={(document) => (fixedCase ? onUploaded?.() : router.push(`/documents/${document.id}`))}
         />
       )}
     </div>

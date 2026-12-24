@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema, type HydratedDocument, type Types } from 'mongoose';
 import { Case } from '../../cases/schemas/case.schema.js';
 import { User } from '../../users/schemas/user.schema.js';
+import { FEEDBACKS, type Feedback } from '../assistant.types.js';
 
 const ObjectId = MongooseSchema.Types.ObjectId;
 
@@ -43,6 +44,9 @@ export class ChatExchange {
   // loses access to one of them (the AI sometimes uses a passage without citing it).
   @Prop({ type: [{ type: ObjectId }], default: [] })
   cases: Types.ObjectId[];
+
+  @Prop({ enum: FEEDBACKS, type: String })
+  feedback?: Feedback;
 
   @Prop({ required: true })
   askedAt: Date;

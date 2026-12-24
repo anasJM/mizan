@@ -131,7 +131,16 @@ test("asks the assistant a question", async ({ page }) => {
   await expect(page).toHaveURL(/\?c=[0-9a-f]{24}/);
   created.conversation = new URL(page.url()).searchParams.get("c") ?? undefined;
   await expect(page.getByRole("article")).toContainText("21 janvier 2027");
-  await expect(page.getByRole("group", { name: "Sources" })).toBeVisible();
+
+  // Rated, and still rated after a reload; then the source opens the document at the passage.
+  await page.getByRole("button", { name: "Réponse utile" }).click();
+  await expect(page.getByRole("button", { name: "Réponse utile" })).toHaveAttribute("aria-pressed", "true");
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Réponse utile" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("group", { name: "Sources" }).getByRole("link").first().click();
+  await expect(page).toHaveURL(new RegExp(`/documents/${created.document}\\?passage=\\d+$`));
+  await expect(page.locator("mark")).toBeInViewport();
   expect(consoleErrors).toEqual([]);
 });
 

@@ -1,8 +1,9 @@
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsMongoId, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsMongoId, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { IsDay } from '../../../common/utils/is-day.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { sortValues, type Sort } from '../../../common/utils/sorting.js';
+import { MAX_CHUNKS } from '../../ai/document-chunks.js';
 import {
   DOCUMENT_CATEGORIES,
   MAX_TAG_LENGTH,
@@ -48,6 +49,16 @@ export class ListDocumentsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsDay()
   analyzedFrom?: string;
+}
+
+/** `GET /documents/:id/text?passage=3`: the position of a passage found by the search, from 0. */
+export class DocumentTextQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_CHUNKS - 1)
+  passage?: number;
 }
 
 /** `GET /documents/:id/file?download=true|false`. */

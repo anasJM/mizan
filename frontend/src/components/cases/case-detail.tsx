@@ -1,30 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX, Sparkles } from "lucide-react";
-import { BidiText, isolate } from "@/components/bidi-text";
+import { BidiText } from "@/components/bidi-text";
 import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
 import { CaseDeadlines } from "@/components/cases/case-deadlines";
 import { CaseEvents } from "@/components/cases/case-events";
+import { CaseFacts } from "@/components/cases/case-facts";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
+import { CaseOverviewTab } from "@/components/cases/case-overview-tab";
+import { CaseQuickActions } from "@/components/cases/case-quick-actions";
 import { CaseRecommendations } from "@/components/cases/case-recommendations";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseStatusSelect } from "@/components/cases/case-status-select";
+import { useCaseOverview } from "@/components/cases/use-case-overview";
 import { useCaseRecommendations } from "@/components/cases/use-case-recommendations";
 import { DocumentsView } from "@/components/documents/documents-view";
+import { useQuickCreate } from "@/components/layout/quick-create";
+import { ScrollTabsList, TabCount } from "@/components/scroll-tabs-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { api, ApiError } from "@/lib/api";
-import { deadlineState, formatDate } from "@/lib/format";
+import { deadlineState } from "@/lib/format";
 import { CASE_TYPE_LABELS } from "@/lib/labels";
-import type { Assignee, Case } from "@/lib/types";
+import type { Case } from "@/lib/types";
 
-const TABS = ["overview", "documents", "deadlines", "events", "analysis"];
+const TABS = ["overview", "documents", "deadlines", "events", "analysis"] as const;
+type Tab = (typeof TABS)[number];
 
 type DetailState =
   | { kind: "loading" }
@@ -33,19 +39,24 @@ type DetailState =
   | { kind: "ready"; kase: Case };
 
 /**
- * /dossiers/[id]: tabs "Aperçu" (details, team), "Documents", "Échéances", "Agenda" (hearings,
- * meetings, reminders) and "Analyse IA" (suggestions); edit, status and archive for those allowed.
+ * /dossiers/[id]. On every tab: client, status, next hearing and deadline, team, last activity, and
+ * what can be added. Tabs "Aperçu" (dates to come, latest documents and activity, details),
+ * "Documents", "Échéances", "Agenda" (hearings, meetings, reminders) and "Analyse IA" (suggestions).
  */
 export function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   // The open tab is in the URL (?tab=), so other pages can link to it and a reload keeps it.
   const wantedTab = useSearchParams().get("tab");
-  const tab = wantedTab && TABS.includes(wantedTab) ? wantedTab : "overview";
+  const tab = TABS.find((value) => value === wantedTab) ?? "overview";
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
-  const tabsRef = useRef<HTMLDivElement>(null);
   const recommendations = useCaseRecommendations(id);
+  // Goes up when something was added to the case or changed; with the events added from the top bar.
+  const [changes, setChanges] = useState(0);
+  const { eventsVersion } = useQuickCreate();
+  const version = `${changes}-${eventsVersion}`;
+  const overview = useCaseOverview(id, version);
 
   // Stable while the case's reference and title don't change (the upload dialog resets on a new object).
   const readyCase = state.kind === "ready" ? state.kase : null;
@@ -81,14 +92,6 @@ export function CaseDetail() {
       });
     return () => controller.abort();
   }, [id, retryKey]);
-
-  // On a phone the open tab can be outside the visible part of the bar (a link with ?tab=analysis).
-  useEffect(() => {
-    const list = tabsRef.current;
-    const active = list?.querySelector<HTMLElement>("[data-state=active]");
-    if (!list || !active) return;
-    list.scrollLeft += active.getBoundingClientRect().left - list.getBoundingClientRect().left - 48;
-  }, [tab, caseId]);
 
   const backLink = (
     <Link
@@ -138,17 +141,20 @@ export function CaseDetail() {
 
   const { kase } = state;
   const archived = kase.status === "ARCHIVED";
-  const onChanged = (updated: Case) => setState({ kind: "ready", kase: updated });
-  const overdue = kase.deadlines.filter((deadline) => deadlineState(deadline) === "overdue").length;
-  const info: { label: string; value?: string }[] = [
-    { label: "Type", value: CASE_TYPE_LABELS[kase.type] },
-    { label: "Juridiction", value: kase.court },
-    { label: "Partie adverse", value: kase.opposingParty },
-    {
-      label: "Ouvert",
-      value: `le ${formatDate(kase.createdAt)}${kase.createdBy ? ` par ${isolate(kase.createdBy.name)}` : ""}`,
-    },
-  ];
+  const refresh = () => setChanges((count) => count + 1);
+  const onChanged = (updated: Case) => {
+    setState({ kind: "ready", kase: updated });
+    refresh();
+  };
+  const openTab = (next: Tab) => {
+    window.history.replaceState(null, "", `?tab=${next}`);
+    // A document read by the AI meanwhile, a colleague's change.
+    if (next === "overview") refresh();
+  };
+  const todo = kase.deadlines.filter((deadline) => !deadline.done);
+  const overdue = todo.filter((deadline) => deadlineState(deadline) === "overdue").length;
+  const counts = overview.kind === "ready" ? overview.overview.counts : null;
+  const canChangeStatus = kase.permissions.changeStatus && !archived;
 
   return (
     <div className="flex flex-col gap-6">
@@ -161,7 +167,8 @@ export function CaseDetail() {
             <BidiText>{kase.title}</BidiText>
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <CaseStatusBadge status={kase.status} />
+            {/* The menu on the right already shows it to those who can change it. */}
+            {!canChangeStatus && <CaseStatusBadge status={kase.status} />}
             <Badge variant="outline">{CASE_TYPE_LABELS[kase.type]}</Badge>
             {kase.client && (
               <span className="text-muted-foreground">
@@ -174,9 +181,7 @@ export function CaseDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {kase.permissions.changeStatus && !archived && (
-            <CaseStatusSelect kase={kase} onDone={onChanged} />
-          )}
+          {canChangeStatus && <CaseStatusSelect kase={kase} onDone={onChanged} />}
           {kase.permissions.edit && !archived && (
             <Button variant="outline" onClick={() => setEditOpen(true)}>
               <Pencil data-icon="inline-start" aria-hidden="true" />
@@ -194,73 +199,59 @@ export function CaseDetail() {
         </p>
       )}
 
-      <Tabs value={tab} onValueChange={(value) => window.history.replaceState(null, "", `?tab=${value}`)}>
-        {/* Scrolls sideways on a phone, without a scrollbar. */}
-        <TabsList ref={tabsRef} className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
-          <TabsTrigger value="overview">Aperçu</TabsTrigger>
-          <TabsTrigger value="documents">Documents</TabsTrigger>
-          <TabsTrigger value="deadlines">
-            Échéances
-            {overdue > 0 && (
-              <span
-                className="ml-1 rounded-full bg-destructive px-1.5 text-xs font-medium text-white"
-                aria-label={`${overdue} en retard`}
-              >
-                {overdue}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="events">Agenda</TabsTrigger>
-          <TabsTrigger value="analysis">
-            <Sparkles className="text-primary" aria-hidden="true" />
-            Analyse IA
-          </TabsTrigger>
-        </TabsList>
+      <CaseFacts kase={kase} overview={overview} onOpenTab={openTab} />
+
+      <Tabs value={tab} onValueChange={(value) => openTab(value as Tab)}>
+        {/* One line when it fits; otherwise the actions go above the tabs. */}
+        <div className="flex flex-wrap-reverse items-center justify-between gap-3">
+          <ScrollTabsList active={tab}>
+            <TabsTrigger value="overview">Aperçu</TabsTrigger>
+            <TabsTrigger value="documents">
+              Documents
+              {counts && <TabCount count={counts.documents} />}
+            </TabsTrigger>
+            <TabsTrigger value="deadlines">
+              Échéances
+              <TabCount
+                count={todo.length}
+                label={overdue > 0 ? `${todo.length} à faire, dont ${overdue} en retard` : `${todo.length} à faire`}
+                urgent={overdue > 0}
+              />
+            </TabsTrigger>
+            <TabsTrigger value="events">
+              Agenda
+              {counts && <TabCount count={counts.upcomingEvents} label={`${counts.upcomingEvents} à venir`} />}
+            </TabsTrigger>
+            <TabsTrigger value="analysis">
+              <Sparkles className="text-primary" aria-hidden="true" />
+              Analyse IA
+            </TabsTrigger>
+          </ScrollTabsList>
+          {documentsCase && (
+            <CaseQuickActions
+              kase={kase}
+              picked={documentsCase}
+              onCase={onChanged}
+              // Shown in the list, where its status follows the analysis.
+              onDocument={() => {
+                refresh();
+                openTab("documents");
+              }}
+              onHearing={refresh}
+            />
+          )}
+        </div>
 
         <TabsContent value="overview" className="mt-4">
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Aperçu</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                  {info.map((item) => (
-                    <div key={item.label} className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">{item.label}</dt>
-                      <dd className="text-sm break-words">
-                        {item.value ? <BidiText>{item.value}</BidiText> : <span className="text-muted-foreground">—</span>}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {kase.description && (
-                  <div className="mt-4 border-t pt-4">
-                    <p className="text-xs text-muted-foreground">Description</p>
-                    <p className="text-sm whitespace-pre-line" dir="auto">
-                      {kase.description}
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Équipe</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                <TeamList title="Avocats" people={kase.assignedLawyers} />
-                <TeamList title="Assistants" people={kase.assignedAssistants} />
-              </CardContent>
-            </Card>
-          </div>
+          <CaseOverviewTab kase={kase} overview={overview} onOpenTab={openTab} onRetry={refresh} />
         </TabsContent>
 
         <TabsContent value="documents" className="mt-4">
           <DocumentsView
             fixedCase={documentsCase}
             canUpload={kase.permissions.manageDocuments && !archived}
+            version={version}
+            onUploaded={refresh}
           />
         </TabsContent>
 
@@ -269,7 +260,7 @@ export function CaseDetail() {
         </TabsContent>
 
         <TabsContent value="events" className="mt-4">
-          <CaseEvents kase={kase} />
+          <CaseEvents kase={kase} version={version} onChanged={refresh} />
         </TabsContent>
 
         <TabsContent value="analysis" className="mt-4">
@@ -284,26 +275,6 @@ export function CaseDetail() {
           kase={kase}
           onSaved={onChanged}
         />
-      )}
-    </div>
-  );
-}
-
-function TeamList({ title, people }: { title: string; people: Assignee[] }) {
-  return (
-    <div>
-      <p className="mb-1.5 text-xs text-muted-foreground">{title}</p>
-      {people.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucun</p>
-      ) : (
-        <ul className="flex flex-col gap-1 text-sm">
-          {people.map((person) => (
-            <li key={person.id}>
-              <BidiText>{person.name}</BidiText>
-              {!person.isActive && <span className="text-muted-foreground"> (inactif)</span>}
-            </li>
-          ))}
-        </ul>
       )}
     </div>
   );
