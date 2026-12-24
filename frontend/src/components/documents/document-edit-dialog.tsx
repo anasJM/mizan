@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { FileName } from "@/components/bidi-text";
 import { MAX_TAGS, TagsInput } from "@/components/documents/tags-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -79,7 +80,9 @@ export function DocumentEditDialog({ open, onOpenChange, document, onSaved }: Do
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Modifier le document</DialogTitle>
-          <DialogDescription dir="auto">{document.originalName}</DialogDescription>
+          <DialogDescription>
+            <FileName name={document.originalName} />
+          </DialogDescription>
         </DialogHeader>
 
         <form id="document-form" onSubmit={handleSubmit(onSubmit)} noValidate>

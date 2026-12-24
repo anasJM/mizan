@@ -1,0 +1,146 @@
+# 06 — UX fixes for production
+
+> **Source of truth for the UX work** (branch `fix/ux-production`). Every session starts by reading this file. Tick a box when the item is done and checked. The verified findings, estimates and batch plan are at the end ("Verification").
+
+Mizan AI is finished and deployed (https://mizan-sable-five.vercel.app). A senior UX review found the issues below. Goal: fix them so the app is ready for real Moroccan law firms. Improve what exists; don't rebuild what already works (the brand, design tokens, accessible forms, empty states, mobile agenda and AI labels are good, keep them). Read CLAUDE.md and docs/ first.
+
+## Step 0: Setup (one session)
+- [x] 1. Create a branch `fix/ux-production`.
+- [x] 2. Copy this whole message into docs/06-ux-fixes.md as a checklist. It is the source of truth: tick items as you finish them, so any session can resume after /clear.
+- [x] 3. Add Playwright smoke tests for the core flows, run for each role (admin, lawyer, assistant): log in, dashboard loads, create a client, create a case, upload a document and wait until it's analyzed, ask the assistant a question, create a calendar event, and check that a lawyer can't open an unassigned case. They must pass before and after every batch.
+- [x] 4. Extend the seed for realistic volume: 200 cases, 50 clients, long French names, Arabic titles, clients and file names, cases without documents, overdue deadlines.
+- [x] 5. Verify each issue below at 1440, 1024 and 375 px (use subagents for screenshots to keep this context small). Mark any that are already fixed, and add anything else you find in the admin and lawyer views and the upload flow, which the review couldn't test.
+- [x] 6. Show me the verified list with an effort estimate per item and the batch plan, then wait for my OK.
+
+## P0: blocks trust or daily use
+- [x] **1. Cold start:** login takes about 13 s with only a spinner (backend waking up). Propose hosting options (no-sleep instance, keep-alive ping, other host) and wait for my choice. Meanwhile: call a /health endpoint when the login page loads, and show "Démarrage du serveur…" with a progress hint if a request takes more than 3 s.
+- [x] **2. Tables cut off** at about 1000 px: last column of Dossiers ("Prochaine échéance") and Clients ("Ville") is clipped, titles truncated. Define column priority per table; hide or merge low-priority columns as width shrinks; full text in a tooltip; no clipped content at 1024, 1280 and 1440 px.
+- [x] **3. Mixed Arabic/French text:**
+  - [x] Arabic file names show the extension first ("docx.name"): render the name and extension separately.
+  - [x] Mixed lines such as "DOS-2026-0013 · <Arabic title>" display out of order: wrap every user- or AI-supplied value in `<bdi>` or give it `dir="auto"`, and isolate separators.
+  - [x] Arabic values right-align inside French tables and one city is clipped: keep column alignment at the start, isolate the direction per value.
+  - [x] Make a reusable `<BidiText>` component and use it everywhere user or AI text is shown.
+
+## P1: daily efficiency
+- [ ] **4. Top bar:** remove the repeated page title (it shows in the top bar, the back link and the page title). Replace it with global search plus a command palette (Ctrl/⌘+K: jump to any client, case, document or page; actions such as "Nouveau dossier"), the "Nouveau" quick-create menu on every page, and notifications.
+- [ ] **5. Search features overlap** (Documents keyword search, Recherche, Assistant IA). Propose one clear model, for example the assistant returning an answer plus passages with Recherche as a mode inside it, or at least a "Demander à l'assistant" button on search results. Wait for my choice.
+- [ ] **6. Case page as a cockpit.** The header on every tab shows: client (as a link), status, next hearing (date, court, room), next deadline, team, last activity, and quick actions ("Ajouter un document", "Nouvelle échéance", "Planifier une audience", when the role allows). Tabs show counts ("Documents (2)"). Fill Aperçu with useful content: key dates, recent documents, recent activity.
+- [ ] **7. Document page:** an inline preview (PDF viewer; DOCX rendered or converted), with a wider AI panel beside it. Add a "Résumé en français" option for non-French documents, plus copy buttons. On mobile, the AI analysis comes before the metadata.
+- [ ] **8. Lists that scale:** column sorting, result count, server-side pagination, filters kept in the URL, an "Ajouté le" column for documents, and bulk actions where useful (archive, change status).
+- [ ] **9. Search results:** best-matching passage first, matched terms highlighted, short citations, a link that opens the document at the passage.
+- [ ] **10. Calendar:** readable month chips (time + short label, full details on hover or click), an Agenda/list view on desktop like the one on mobile, and court/room shown on hearings.
+- [ ] **11. Assistant:** the conversation list updates immediately (no "Aucune conversation" next to an answered conversation); a collapsible conversation column; copy and feedback buttons on answers; clicking a source opens the document at the cited passage.
+
+## P2: polish and consistency
+- [ ] **12.** The main action is always top right in the page header (Clients, Dossiers, Documents, Calendrier, Dashboard).
+- [ ] **13.** Specific button labels ("Créer le client", "Créer le dossier"). Remove titles that repeat the tab name. Deleting a deadline offers "Annuler" (undo) instead of deleting immediately.
+- [ ] **14. Dashboard:** on mobile, "Aujourd'hui" comes before the stat cards. Deadline items don't truncate the case name awkwardly. Reduce the scroll length.
+- [ ] **15. Client form:** warn when the CIN already exists, format phone numbers, add a "Créer et ouvrir un dossier" shortcut.
+
+## Production readiness (propose, then wait for my OK)
+- [ ] First-time setup for a new firm (create users, import clients, open the first case).
+- [ ] A help/support link, a clear message when the session expires, and a privacy page (Moroccan law 09-08).
+
+## How to work
+- Batches of up to 5 items, in order P0 → P1 → P2, one batch per session. Start each session by reading docs/06-ux-fixes.md.
+- Backend changes are allowed only where an item needs them (health check, pagination, search ranking, French summary, case header data). Don't change access rules. Ask before adding any library.
+- Reuse the existing components and tokens. New shared components go in components/ and are documented in docs/03-architecture.md.
+- After each batch: Playwright tests, build and lint pass; after-screenshots of the pages you touched; tick the boxes in docs/06-ux-fixes.md; update docs/04-status.md; commit "fix(ux): <batch>"; then tell me exactly what to check in the browser.
+
+## Definition of done
+- [ ] No clipped text or horizontal overflow at 375, 768, 1024 and 1440 px, with long names and Arabic text.
+- [ ] Arabic and French display correctly everywhere: file names, tables, mixed lines, AI output.
+- [ ] Every data view has loading, empty and error states; every action gives feedback; reversible actions can be undone.
+- [ ] Usable by keyboard throughout; Lighthouse accessibility ≥ 95 and performance ≥ 85 on the dashboard, case list and case detail.
+- [ ] Pages load in under 2 s on a warm server; a cold start never leaves a bare spinner.
+- [ ] No console errors; each role sees only what it is allowed to see.
+
+---
+
+## Verification
+Checked on 24 Dec 2026 on local production builds with the volume data: 47 page/role captures at 1440, 1024 and 375 px, layout measured at 1280 and 768 px too, and a script for behaviour (upload errors, expired session, keyboard, slow login). `npm run screens` in `frontend/` does the captures again.
+
+**Baseline**
+- Smoke tests: 25 of 25 pass (3 roles, 1 min 15 s). No console error on any page.
+- Pages load in 0.5 to 1.8 s (local server and browser, remote Atlas). Not measured on the deployed app.
+- Lighthouse, desktop settings, one run each: dashboard performance **83** (target 85) / accessibility 100; case list 98 / 96; case page 98 / 97.
+- No page scrolls sideways at any width.
+
+**Estimates** are Claude Code's working time, tests and captures included, not Anas's review time. Measured on step 0 (about 35 minutes in all). S = about 5 min, M = 10 to 15 min, L = 20 to 30 min.
+
+### The review's items
+| # | Verdict | What was found | Effort |
+|---|---|---|---|
+| 1 | Confirmed | The login page calls nothing when it opens; a 9 s login shows only the spinner in the button. The live server was awake during this check; waking up took 43 s on 23 Dec | S (screen), hosting: decision A |
+| 2 | Confirmed, worse than reported | Dossiers: "Prochaine échéance" cut at **1440** (152 px) and, with "Statut", at **1280** (312 px); it fits at 1024. The Client column has no maximum width. Clients: "Ville" and "Statut" cut at 1024 and 768. Utilisateurs: "Actions" cut by a few pixels at 1280 and 768. Up to 33 cut texts without a tooltip on one page | M |
+| 3 | Confirmed | Extension first on the document page, in the list and in the upload form. Arabic values pushed to the right in Dossiers, Documents, Clients (city) and the client page. "DOS-… · Arabic title" reads in the right order in the places seen, but 22 places join values with "·" and few isolate them. **New:** in the calendar, a long Arabic title loses its *first* word. **New:** Inter has no Arabic letters, so Arabic shows in a small, thin system font: add an Arabic font with `next/font` (no library) | L |
+| 4 | Confirmed | Section name in the top bar, the back link and the menu. Main lists have no page title of their own. "Nouveau" only on the dashboard. `cmdk` is already installed | L |
+| 5 | Confirmed | Three separate searches, no link between them | S to M: decision B |
+| 6 | Confirmed | Header: client and status only. Aperçu about half empty at 1440. Tabs have no counts. Status shown twice (badge and menu) | L |
+| 7 | Confirmed | No preview; the AI panel is a quarter of the screen; no copy button; on a phone the analysis starts about 65 % down the page | L: decision C |
+| 8 | **Partly done already** | Server pagination: done. Filters in the URL: done for Dossiers and Documents, not Clients. "Ajouté le": done, hidden below 1280 px. Missing: sorting, count at the top, search words and page number in the URL, bulk actions | L |
+| 9 | Confirmed, other cause | Passages are already sorted best first. But the 4 lines shown are the *start* of the passage: the letterhead, not the sentence that answers. Show the part that matches, highlighted | M |
+| 10 | Confirmed | Times shown, titles cut ("09:30 Audience de plai…"), no case, court or room. No list on desktop. In week view at 1024 px some events show only their time | M |
+| 11 | **Partly done already** | The list updates at once (12 ms after the answer). "Aucune conversation" can only show while the *first* answer is being written. Missing: folding the column, copy, feedback, opening the document at the passage | M |
+| 12 | Partly | Right-aligned at 1440, but in the filter row. At 1024 it drops to the left on Clients, Dossiers and Documents | S, with item 4 |
+| 13 | Partly | "Créer le dossier" is already right; "Créer" (client) and "Ajouter" (event, deadline) are vague. Titles repeat the tab in Aperçu, Échéances, Agenda, Analyse IA. Deleting a deadline **already asks** first; "Annuler" would replace the question | S |
+| 14 | Confirmed | Phone: 4 figures first; page of 4,400 to 5,500 px. Case names cut from 1280 px down | M |
+| 15 | Partly | A CIN already used is refused with a message on the field, but only after "Créer". No phone formatting, no shortcut to a case | S |
+
+### Found during the check (not in the review)
+| # | Problem | Severity | Effort |
+|---|---|---|---|
+| N1 | For 5 to 8 s after a document says "Indexé", the search and the assistant can't see it: the assistant answers "Je ne trouve pas cette information" with no warning. Atlas updates its vector index with a delay | High | S |
+| N2 | Phone: the client, case and event forms are taller than the screen, and the submit button is hidden with nothing to say so | High | S |
+| N3 | Phone calendar: the month list starts on the 1st. For a busy lawyer it is 4,900 to 12,500 px long, with today far down | High | S, with item 10 |
+| N4 | Session expired: sent to the login page with **no message** | Medium | S |
+| N5 | Phone: many buttons are 26 to 32 px high, some links 16 to 18 px (40 px is comfortable) | Medium | M |
+| N6 | Phone: the case's "Analyse IA" tab is cut, with nothing to show that the tabs scroll | Medium | S, with item 6 |
+| N7 | Dashboard: with many late deadlines, the 8 shown are all late; the "7 prochains jours" never appear | Medium | S, with item 14 |
+| N8 | Escape or a click outside closes a filled form without asking (read in the code, not tested) | Medium | S |
+| N9 | Upload: one file at a time, no drag and drop. Errors are clear (type, size, unreadable file) | Medium | M |
+| N10 | Calendar: finished deadlines hide what is left to do; identical titles have no case reference | Medium | S, with item 10 |
+| N11 | Contrast slightly too low on inactive tabs and one disabled button; the bell's number covers the bell | Low | S |
+| N12 | Assistant: two passages of the same document have the same source label | Low | S, with item 11 |
+| N13 | Keyboard: no "Aller au contenu" link, so 10 presses of Tab before each page's content | Low | S, with item 4 |
+
+### Decisions (approved by Anas on 24 Dec: A1, B1, C and the batch plan)
+**A. Cold start.** Render's free service sleeps after 15 minutes without traffic and takes about a minute to wake up ([Render, free plan](https://render.com/docs/free)).
+| Option | Cost | Result |
+|---|---|---|
+| 1. Ping `/health` every 10 minutes from an outside service (free account to create) | $0 | Almost never asleep. The free plan gives 750 hours a month and a full month is 744, so only with **one** free service. Render says not to use it in production |
+| 2. Render's paid instance | $7 a month ([prices](https://render.com/pricing)) | Never sleeps, nothing to change in the code |
+| 3. Another host (Fly.io, Railway, Koyeb) | A few dollars a month, prices to confirm | Never sleeps, but a migration and new things to learn |
+
+Recommended: option 1 now, option 2 on the day a real firm uses it. The waiting message is built in both cases.
+
+**B. One search model.**
+| Option | Result | Effort |
+|---|---|---|
+| 1. "Assistant IA" with two modes, **Réponse** and **Passages**; "Recherche" leaves the menu and its links redirect | One place to ask. The Documents field stays a simple filter by words | M |
+| 2. Keep the pages, add "Demander à l'assistant" on the results | Quick, but still three places | S |
+
+Recommended: option 1.
+
+**C. Document preview, without a new library.** PDF: the browser's own viewer. DOCX: converted by `mammoth` (already installed) and shown in a sandboxed frame. "Open at the passage" goes to the passage highlighted in the extracted text, not inside the PDF page: that would need a PDF library. Assumed unless you say otherwise.
+
+### Batch plan
+| Batch (one session) | Items | Claude's time |
+|---|---|---|
+| 1. Trust | 1 (screen), 2, 3, N1, N2 | about 60 min |
+| 2. Finding your way | 4 + N13, 5, 8, 12, N4 | about 75 min |
+| 3. Case and document | 6 + N6, 7, 9, 11 + N12 | about 85 min |
+| 4. Calendar and polish | 10 + N3 + N10, 13, 14 + N7, 15, N8 | about 60 min |
+| 5. Last details, production | N5, N9, N11, dashboard performance, then the production-readiness proposals | about 45 min, without the proposals |
+
+12 moves from P2 to batch 2, because it is the same code as item 4. 9 and 11 come with 7, because they open the document at a passage.
+
+**Presentation:** everything stays on `fix/ux-production` until it is merged, so the live demo doesn't change. Batches 2 to 4 move buttons that `docs/presentation/script-demo.md`, the slides and the screenshots show.
+
+### Batch 1, done on 24 Dec
+- **1.** The login page wakes the server when it opens; "Démarrage du serveur…" with a progress bar after 3 s, there and on every page. **Left for Anas:** create the 10-minute ping ("Deployment notes" in `docs/03-architecture.md`). Not seen on a real Render start yet, only simulated
+- **2.** Fixed column widths in the four lists. Dossiers: the reference joins the title below 1280 px and the client below 1400 px; lawyers are under the client; "Mis à jour" is gone (it never fitted; the list is still sorted by it). Documents: category and date under the title below 1280 px, tags from 1400 px
+- **3.** `BidiText`, `FileName`, `CaseName` everywhere; Arabic font; calendar titles keep their first word
+- **N1.** "Indexé" now means that the search and the assistant really find the document (10 to 12 s after its text is stored); before that they say it isn't indexed yet, and the document page updates by itself
+- **N2.** The buttons of every form stay visible on a phone
+- **Checks:** 41 browser tests (25 smoke, 16 new), 124 unit tests, build and lint in both apps. 235 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. No console error

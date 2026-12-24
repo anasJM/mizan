@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
+import { ServerStatusNotice } from "@/components/server-status-notice";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api, ApiError } from "@/lib/api";
+import { checkServer, serverReady } from "@/lib/server-status";
 import type { User } from "@/lib/types";
 
 const loginSchema = z.object({
@@ -41,9 +43,15 @@ export function LoginForm() {
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
 
+  // Wake the server up while the user types, instead of when they click.
+  useEffect(() => {
+    void checkServer({ noticeAfterMs: 3_000 });
+  }, []);
+
   async function onSubmit(values: LoginValues) {
     setFormError(null);
     try {
+      await serverReady();
       await api<User>("/auth/login", { method: "POST", body: values });
       router.replace(safeNext(searchParams.get("next")));
     } catch (error) {
@@ -90,11 +98,13 @@ export function LoginForm() {
           </p>
         )}
 
+        <ServerStatusNotice className="bg-muted/50" />
+
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting && (
             <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" />
           )}
-          Se connecter
+          {isSubmitting ? "Connexion…" : "Se connecter"}
         </Button>
 
         {DEMO_EMAIL && DEMO_PASSWORD && (

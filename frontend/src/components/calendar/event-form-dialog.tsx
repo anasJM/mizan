@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
+import { CaseName } from "@/components/bidi-text";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import type { EventDraft } from "@/components/calendar/event-draft";
 import { AssigneeChecklist, type AssigneeOption } from "@/components/cases/assignee-checklist";
@@ -251,8 +252,8 @@ export function EventFormDialog({ open, onOpenChange, event, draft, onSaved }: E
             <Field>
               <FieldLabel htmlFor="event-case">Dossier</FieldLabel>
               {event || draft.case ? (
-                <p id="event-case" className="rounded-lg border bg-muted px-3 py-2 text-sm" dir="auto">
-                  {kase ? `${kase.reference} · ${kase.title}` : "Sans dossier"}
+                <p id="event-case" className="rounded-lg border bg-muted px-3 py-2 text-sm">
+                  {kase ? <CaseName kase={kase} /> : "Sans dossier"}
                 </p>
               ) : (
                 <div className="flex gap-2">

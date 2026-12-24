@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { FolderOpen, Info, Loader2, RefreshCw, SearchX, SendHorizontal, Sparkles, X } from "lucide-react";
+import { CaseName } from "@/components/bidi-text";
 import { ChatExchange, QuestionBubble } from "@/components/assistant/chat-exchange";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
 import { Button } from "@/components/ui/button";
@@ -265,9 +266,7 @@ function CaseLabel({ conversation, picked }: { conversation: ConversationListIte
   if (conversation?.caseLost) return <span className="text-muted-foreground">Dossier non accessible</span>;
   const kase = conversation ? conversation.case : picked;
   return (
-    <span className="min-w-0 flex-1 truncate" dir="auto">
-      {kase ? `${kase.reference} · ${kase.title}` : "Tous mes dossiers"}
-    </span>
+    <div className="min-w-0 flex-1">{kase ? <CaseName truncate kase={kase} /> : "Tous mes dossiers"}</div>
   );
 }
 

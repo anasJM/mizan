@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronsUpDown, LogOut } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -35,7 +36,9 @@ export function UserMenu() {
           </AvatarFallback>
         </Avatar>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium">{user.name}</span>
+          <BidiText truncate className="text-sm font-medium">
+            {user.name}
+          </BidiText>
           <span className="truncate text-xs text-muted-foreground">
             {ROLE_LABELS[user.role]}
           </span>
@@ -44,7 +47,7 @@ export function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-56">
         <DropdownMenuLabel className="flex flex-col">
-          <span className="truncate">{user.name}</span>
+          <BidiText truncate>{user.name}</BidiText>
           <span className="truncate text-xs font-normal text-muted-foreground">
             {user.email}
           </span>

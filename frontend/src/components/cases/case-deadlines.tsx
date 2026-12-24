@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { BidiText } from "@/components/bidi-text";
 import { DeadlineFormDialog } from "@/components/cases/deadline-form-dialog";
 import {
   AlertDialog,
@@ -81,11 +82,8 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
           aria-label={deadline.done ? `Rouvrir « ${deadline.title} »` : `Marquer « ${deadline.title} » comme terminée`}
         />
         <div className="min-w-0 flex-1">
-          <p
-            className={cn("text-sm break-words", deadline.done && "text-muted-foreground line-through")}
-            dir="auto"
-          >
-            {deadline.title}
+          <p className={cn("text-sm break-words", deadline.done && "text-muted-foreground line-through")}>
+            <BidiText>{deadline.title}</BidiText>
           </p>
           <p className={cn("text-xs", DEADLINE_STATE_STYLES[state])}>
             {formatDay(deadline.dueDate)}
@@ -185,7 +183,7 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer cette échéance ?</AlertDialogTitle>
             <AlertDialogDescription>
-              « {toDelete?.title} » sera définitivement retirée du dossier. Pour garder une trace d&apos;une
+              « <BidiText>{toDelete?.title ?? ""}</BidiText> » sera définitivement retirée du dossier. Pour garder une trace d&apos;une
               échéance traitée, cochez-la plutôt comme terminée.
             </AlertDialogDescription>
           </AlertDialogHeader>

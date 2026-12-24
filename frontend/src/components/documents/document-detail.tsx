@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink, FileSearch, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { toast } from "sonner";
+import { BidiText, CaseName, FileName, isolate } from "@/components/bidi-text";
 import { DeleteDocumentButton } from "@/components/documents/delete-document-button";
 import { DocumentAnalysisCard } from "@/components/documents/document-analysis-card";
 import { DocumentEditDialog } from "@/components/documents/document-edit-dialog";
@@ -43,9 +44,13 @@ export function DocumentDetail() {
   const [stalled, setStalled] = useState(false);
   const [pollKey, setPollKey] = useState(0);
 
-  const pending =
+  const analysing =
     state.kind === "ready" &&
     (state.document.processingStatus === "UPLOADED" || state.document.processingStatus === "PROCESSING");
+  // After the analysis, a few seconds more before the search and the assistant can find it.
+  const indexing =
+    state.kind === "ready" && !analysing && state.document.textLength > 0 && state.document.searchIndex === null;
+  const pending = analysing || indexing;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -72,7 +77,7 @@ export function DocumentDetail() {
   /**
    * While the AI analysis is waiting or running, reload the document every 3 s, quietly (no
    * loading state; an error keeps what is shown). Paused while the tab is hidden; gives up after
-   * ~3 minutes of visible polling ("Actualiser" starts again). Stops as soon as it is READY or FAILED.
+   * ~3 minutes of visible polling ("Actualiser" starts again). Stops once the analysis is over and the text is indexed.
    */
   useEffect(() => {
     if (!pending) return;
@@ -188,23 +193,23 @@ export function DocumentDetail() {
     {
       label: "Dossier",
       value: document.case ? (
-        <Link href={`/dossiers/${document.case.id}`} className="hover:underline" dir="auto">
-          {document.case.reference} · {document.case.title}
+        <Link href={`/dossiers/${document.case.id}`} className="hover:underline">
+          <CaseName kase={document.case} />
         </Link>
       ) : null,
     },
     {
       label: "Client",
       value: document.client ? (
-        <Link href={`/clients/${document.client.id}`} className="hover:underline" dir="auto">
-          {document.client.displayName}
+        <Link href={`/clients/${document.client.id}`} className="hover:underline">
+          <BidiText>{document.client.displayName}</BidiText>
         </Link>
       ) : null,
     },
     { label: "Fichier", value: `${document.fileType} · ${formatFileSize(document.size)}` },
     {
       label: "Ajouté",
-      value: `le ${formatDateTime(document.createdAt)}${document.uploadedBy ? ` par ${document.uploadedBy.name}` : ""}`,
+      value: `le ${formatDateTime(document.createdAt)}${document.uploadedBy ? ` par ${isolate(document.uploadedBy.name)}` : ""}`,
     },
     {
       label: "Catégorie",
@@ -216,8 +221,8 @@ export function DocumentDetail() {
         document.tags.length > 0 ? (
           <span className="flex flex-wrap gap-1">
             {document.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" dir="auto">
-                {tag}
+              <Badge key={tag} variant="secondary">
+                <BidiText>{tag}</BidiText>
               </Badge>
             ))}
           </span>
@@ -231,14 +236,12 @@ export function DocumentDetail() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h2 className="text-2xl font-semibold break-words" dir="auto">
-            {document.title}
+          <h2 className="text-2xl font-semibold wrap-anywhere">
+            <BidiText>{document.title}</BidiText>
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <DocumentStatusBadge status={document.processingStatus} />
-            <span className="text-muted-foreground" dir="auto">
-              {document.originalName}
-            </span>
+            <FileName name={document.originalName} className="text-muted-foreground" />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -313,7 +316,11 @@ export function DocumentDetail() {
                   <FileSearch className="size-3.5 shrink-0" aria-hidden="true" />
                   {document.searchIndex
                     ? `Indexé pour la recherche · ${document.searchIndex.chunkCount} passage${document.searchIndex.chunkCount > 1 ? "s" : ""}${document.searchIndex.truncated ? " (début du texte seulement : document très long)" : ""}`
-                    : "Pas encore indexé pour la recherche (après l'analyse IA)"}
+                    : analysing
+                      ? "Pas encore indexé pour la recherche (après l'analyse IA)"
+                      : stalled
+                        ? "Pas encore indexé : la recherche et l'assistant ne trouvent pas encore ce document"
+                        : "Indexation en cours : la recherche et l'assistant trouveront ce document dans quelques secondes"}
                 </p>
               )}
             </CardContent>
@@ -323,7 +330,7 @@ export function DocumentDetail() {
         <DocumentAnalysisCard
           document={document}
           archived={archived}
-          stalled={stalled && pending}
+          stalled={stalled && analysing}
           onRefresh={() => {
             setStalled(false);
             setPollKey((key) => key + 1);

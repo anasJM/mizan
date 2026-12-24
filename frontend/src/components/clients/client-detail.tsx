@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
+import { BidiText, isolate } from "@/components/bidi-text";
 import { ArchiveClientButton } from "@/components/clients/archive-client-button";
 import { ClientCases } from "@/components/clients/client-cases";
 import { ClientFormDialog } from "@/components/clients/client-form-dialog";
@@ -108,25 +109,25 @@ export function ClientDetail() {
   const isCompany = client.type === "COMPANY";
   const representative = [client.firstName, client.lastName].filter(Boolean).join(" ");
 
-  const info: { label: string; value?: string; dir?: "auto" }[] = [
+  const info: { label: string; value?: string }[] = [
     ...(isCompany
       ? [
-          { label: "Raison sociale", value: client.companyName, dir: "auto" as const },
+          { label: "Raison sociale", value: client.companyName },
           { label: "ICE", value: client.ice },
-          { label: "Représentant légal", value: representative || undefined, dir: "auto" as const },
+          { label: "Représentant légal", value: representative || undefined },
         ]
       : [
-          { label: "Prénom", value: client.firstName, dir: "auto" as const },
-          { label: "Nom", value: client.lastName, dir: "auto" as const },
+          { label: "Prénom", value: client.firstName },
+          { label: "Nom", value: client.lastName },
           { label: "CIN", value: client.cin },
         ]),
     { label: "Email", value: client.email },
     { label: "Téléphone", value: client.phone },
-    { label: "Adresse", value: client.address, dir: "auto" },
-    { label: "Ville", value: client.city, dir: "auto" },
+    { label: "Adresse", value: client.address },
+    { label: "Ville", value: client.city },
     {
       label: "Créé",
-      value: `le ${formatDate(client.createdAt)}${client.createdBy ? ` par ${client.createdBy.name}` : ""}`,
+      value: `le ${formatDate(client.createdAt)}${client.createdBy ? ` par ${isolate(client.createdBy.name)}` : ""}`,
     },
   ];
 
@@ -136,8 +137,8 @@ export function ClientDetail() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h2 className="text-2xl font-semibold" dir="auto">
-            {client.displayName}
+          <h2 className="text-2xl font-semibold wrap-anywhere">
+            <BidiText>{client.displayName}</BidiText>
           </h2>
           <div className="flex gap-2">
             <Badge variant="outline">{CLIENT_TYPE_LABELS[client.type]}</Badge>
@@ -172,8 +173,8 @@ export function ClientDetail() {
                 {info.map((item) => (
                   <div key={item.label} className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{item.label}</dt>
-                    <dd className="text-sm break-words" dir={item.value ? item.dir : undefined}>
-                      {item.value ?? <span className="text-muted-foreground">—</span>}
+                    <dd className="text-sm break-words">
+                      {item.value ? <BidiText>{item.value}</BidiText> : <span className="text-muted-foreground">—</span>}
                     </dd>
                   </div>
                 ))}

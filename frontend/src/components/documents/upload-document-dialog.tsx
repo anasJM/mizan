@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { FileUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { FileName } from "@/components/bidi-text";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
 import { MAX_TAGS, TagsInput } from "@/components/documents/tags-input";
 import { Button } from "@/components/ui/button";
@@ -142,9 +143,7 @@ export function UploadDocumentDialog({ open, onOpenChange, fixedCase, onUploaded
                 <FileUp className="size-6 text-muted-foreground" aria-hidden="true" />
                 {file instanceof File ? (
                   <>
-                    <span className="max-w-full truncate font-medium" dir="auto">
-                      {file.name}
-                    </span>
+                    <FileName truncate name={file.name} className="font-medium" />
                     <span className="text-xs text-muted-foreground">{formatFileSize(file.size)} · Changer de fichier</span>
                   </>
                 ) : (

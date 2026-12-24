@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FolderOpen, Plus, RefreshCw } from "lucide-react";
+import { CaseName } from "@/components/bidi-text";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
@@ -114,9 +115,7 @@ export function ClientCases({ client }: { client: Client }) {
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-sm">
-                        <span className="font-medium">{kase.reference}</span>
-                        <span className="text-muted-foreground"> · </span>
-                        <span dir="auto">{kase.title}</span>
+                        <CaseName kase={kase} />
                       </p>
                       <NextDeadline kase={kase} />
                     </div>

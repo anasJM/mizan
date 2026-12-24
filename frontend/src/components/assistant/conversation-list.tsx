@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, MessageSquarePlus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { BidiText } from "@/components/bidi-text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -150,9 +151,9 @@ export function ConversationList({ version, selectedId, onNew, onSelect, onDelet
                       active ? "bg-accent text-accent-foreground" : "hover:bg-muted",
                     )}
                   >
-                    <span className="w-full truncate text-sm font-medium" dir="auto">
+                    <BidiText truncate className="w-full text-sm font-medium">
                       {conversation.title}
-                    </span>
+                    </BidiText>
                     <span className="w-full truncate text-xs text-muted-foreground">
                       {conversation.case && `${conversation.case.reference} · `}
                       {formatRelative(conversation.updatedAt)}

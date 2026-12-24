@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Pencil, RefreshCw, SearchX, Sparkles } from "lucide-react";
+import { BidiText, isolate } from "@/components/bidi-text";
 import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
 import { CaseDeadlines } from "@/components/cases/case-deadlines";
 import { CaseEvents } from "@/components/cases/case-events";
@@ -139,13 +140,13 @@ export function CaseDetail() {
   const archived = kase.status === "ARCHIVED";
   const onChanged = (updated: Case) => setState({ kind: "ready", kase: updated });
   const overdue = kase.deadlines.filter((deadline) => deadlineState(deadline) === "overdue").length;
-  const info: { label: string; value?: string; dir?: "auto" }[] = [
+  const info: { label: string; value?: string }[] = [
     { label: "Type", value: CASE_TYPE_LABELS[kase.type] },
-    { label: "Juridiction", value: kase.court, dir: "auto" },
-    { label: "Partie adverse", value: kase.opposingParty, dir: "auto" },
+    { label: "Juridiction", value: kase.court },
+    { label: "Partie adverse", value: kase.opposingParty },
     {
       label: "Ouvert",
-      value: `le ${formatDate(kase.createdAt)}${kase.createdBy ? ` par ${kase.createdBy.name}` : ""}`,
+      value: `le ${formatDate(kase.createdAt)}${kase.createdBy ? ` par ${isolate(kase.createdBy.name)}` : ""}`,
     },
   ];
 
@@ -156,8 +157,8 @@ export function CaseDetail() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium text-muted-foreground">{kase.reference}</p>
-          <h2 className="text-2xl font-semibold" dir="auto">
-            {kase.title}
+          <h2 className="text-2xl font-semibold wrap-anywhere">
+            <BidiText>{kase.title}</BidiText>
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <CaseStatusBadge status={kase.status} />
@@ -165,12 +166,8 @@ export function CaseDetail() {
             {kase.client && (
               <span className="text-muted-foreground">
                 Client :{" "}
-                <Link
-                  href={`/clients/${kase.client.id}`}
-                  className="text-foreground hover:underline"
-                  dir="auto"
-                >
-                  {kase.client.displayName}
+                <Link href={`/clients/${kase.client.id}`} className="text-foreground hover:underline">
+                  <BidiText>{kase.client.displayName}</BidiText>
                 </Link>
               </span>
             )}
@@ -231,8 +228,8 @@ export function CaseDetail() {
                   {info.map((item) => (
                     <div key={item.label} className="min-w-0">
                       <dt className="text-xs text-muted-foreground">{item.label}</dt>
-                      <dd className="text-sm break-words" dir={item.value ? item.dir : undefined}>
-                        {item.value ?? <span className="text-muted-foreground">—</span>}
+                      <dd className="text-sm break-words">
+                        {item.value ? <BidiText>{item.value}</BidiText> : <span className="text-muted-foreground">—</span>}
                       </dd>
                     </div>
                   ))}
@@ -301,8 +298,8 @@ function TeamList({ title, people }: { title: string; people: Assignee[] }) {
       ) : (
         <ul className="flex flex-col gap-1 text-sm">
           {people.map((person) => (
-            <li key={person.id} dir="auto">
-              {person.name}
+            <li key={person.id}>
+              <BidiText>{person.name}</BidiText>
               {!person.isActive && <span className="text-muted-foreground"> (inactif)</span>}
             </li>
           ))}

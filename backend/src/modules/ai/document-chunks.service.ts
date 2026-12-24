@@ -14,6 +14,14 @@ export type ChunkHit = {
   score: number;
 };
 
+/** Atlas adds new chunks to the vector index a few seconds after they are written. */
+const SEARCHABLE_POLL_MS = 1_000;
+const SEARCHABLE_TIMEOUT_MS = 45_000;
+/** Other documents of the case with exactly the same text can come before this one. */
+const SEARCHABLE_CANDIDATES = 20;
+/** (1 + cosine) / 2 of a vector with itself is 1; a passage indexed with another model isn't close. */
+const SAME_VECTOR_SCORE = 0.999;
+
 /** Candidates the index compares per result (Atlas recommends 10–20× the limit). */
 const CANDIDATES_PER_RESULT = 10;
 
@@ -123,6 +131,34 @@ export class DocumentChunksService implements OnApplicationBootstrap {
       );
     }
     await this.chunkModel.deleteMany({ document: documentId, chunkIndex: { $gte: chunks.length } });
+  }
+
+  /**
+   * Waits until the vector search finds the chunks written by `replace`. Until then the search and
+   * the assistant would say that the document has no answer. Looks for the last chunk with its own
+   * vector: the index follows the order of the writes, so the others are there too. False when it
+   * isn't there after 45 s, or when `stopped` says to leave.
+   */
+  async waitUntilSearchable(
+    documentId: Types.ObjectId,
+    caseId: Types.ObjectId,
+    vectors: number[][],
+    stopped: () => boolean,
+  ): Promise<boolean> {
+    const last = vectors.length - 1;
+    if (last < 0) return true;
+    const deadline = Date.now() + SEARCHABLE_TIMEOUT_MS;
+    while (!stopped()) {
+      const hits = await this.search(vectors[last], [caseId], SEARCHABLE_CANDIDATES);
+      const found = hits.some(
+        (hit) =>
+          hit.document.equals(documentId) && hit.chunkIndex === last && hit.score >= SAME_VECTOR_SCORE,
+      );
+      if (found) return true;
+      if (Date.now() >= deadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, SEARCHABLE_POLL_MS));
+    }
+    return false;
   }
 
   /**

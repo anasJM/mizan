@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { BidiText, CaseName } from "@/components/bidi-text";
 
 /** An Arabic title reads right to left but stays on the left, next to the rest of its row. */
 export function RowTitle({ children }: { children: string }) {
   return (
     <p className="text-sm font-medium break-words">
-      <bdi>{children}</bdi>
+      <BidiText>{children}</BidiText>
     </p>
   );
 }
@@ -14,9 +15,9 @@ export function RowTitle({ children }: { children: string }) {
 export function CaseLine({ kase }: { kase: { reference: string; title: string } | null }) {
   if (!kase) return null;
   return (
-    <p className="truncate text-xs text-muted-foreground">
-      {kase.reference} · <bdi>{kase.title}</bdi>
-    </p>
+    <div className="text-xs text-muted-foreground">
+      <CaseName truncate kase={kase} />
+    </div>
   );
 }
 

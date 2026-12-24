@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CalendarClock, CalendarDays, FileCheck2, FileWarning, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { BidiText } from "@/components/bidi-text";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -199,8 +200,8 @@ function Row({ item, onOpen }: { item: AppNotification; onOpen: () => void }) {
         />
         <span className="min-w-0 flex-1">
           <span className={cn("block", !item.read && "font-semibold")}>{headline}</span>
-          <span className="block break-words" dir="auto">
-            {item.details.title}
+          <span className="block break-words">
+            <BidiText>{item.details.title}</BidiText>
           </span>
           <span className="block text-xs text-muted-foreground">
             {[meta, item.case?.reference].filter(Boolean).join(" · ")}

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Bell, Clock, FileText, FolderOpen, Loader2, MapPin, Pencil, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
+import { BidiText, CaseName } from "@/components/bidi-text";
 import type { CalendarItem } from "@/components/calendar/calendar-items";
 import {
   AlertDialog,
@@ -70,8 +71,8 @@ export function EventDetailsDialog({ item, onClose, onEdit, onDeleted }: EventDe
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogDescription>{type}</DialogDescription>
-            <DialogTitle className="break-words" dir="auto">
-              {shown.title}
+            <DialogTitle className="leading-snug break-words">
+              <BidiText>{shown.title}</BidiText>
             </DialogTitle>
           </DialogHeader>
 
@@ -88,15 +89,15 @@ export function EventDetailsDialog({ item, onClose, onEdit, onDeleted }: EventDe
             </Row>
             {event?.location && (
               <Row icon={<MapPin />}>
-                <p className="break-words" dir="auto">
-                  {event.location}
+                <p className="break-words">
+                  <BidiText>{event.location}</BidiText>
                 </p>
               </Row>
             )}
             {kase && (
               <Row icon={<FolderOpen />}>
                 <Link href={`/dossiers/${kase.id}`} className="hover:underline">
-                  {kase.reference} · <bdi>{kase.title}</bdi>
+                  <CaseName kase={kase} />
                 </Link>
                 {kase.status === "ARCHIVED" && (
                   <p className="text-xs text-muted-foreground">Dossier archivé : lecture seule</p>
@@ -108,7 +109,7 @@ export function EventDetailsDialog({ item, onClose, onEdit, onDeleted }: EventDe
                 <p className="break-words">
                   Créé depuis :{" "}
                   <Link href={`/documents/${event.sourceDocument.id}`} className="hover:underline">
-                    <bdi>{event.sourceDocument.title}</bdi>
+                    <BidiText>{event.sourceDocument.title}</BidiText>
                   </Link>
                 </p>
               </Row>
@@ -166,7 +167,7 @@ export function EventDetailsDialog({ item, onClose, onEdit, onDeleted }: EventDe
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer cet événement ?</AlertDialogTitle>
             <AlertDialogDescription>
-              « <bdi>{shown.title}</bdi> » sera retiré du calendrier de toutes les personnes qui le voient.
+              « <BidiText>{shown.title}</BidiText> » sera retiré du calendrier de toutes les personnes qui le voient.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

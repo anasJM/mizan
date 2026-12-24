@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck2, CalendarPlus } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import type { EventDraft } from "@/components/calendar/event-draft";
 import { EventFormDialog } from "@/components/calendar/event-form-dialog";
 import { DeadlineFormDialog, type DeadlineDraft } from "@/components/cases/deadline-form-dialog";
@@ -156,8 +157,8 @@ export function DocumentDates({ document, dates, archived }: DocumentDatesProps)
                   {item.time && ` à ${item.time}`}
                 </span>
               </span>
-              <span className="text-muted-foreground" dir="auto">
-                {item.label}
+              <span className="text-muted-foreground">
+                <BidiText>{item.label}</BidiText>
               </span>
               {action(item)}
             </li>

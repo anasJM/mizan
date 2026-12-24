@@ -1,5 +1,6 @@
 "use client";
 
+import { BidiText } from "@/components/bidi-text";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 
@@ -46,7 +47,7 @@ export function AssigneeChecklist({ idPrefix, options, selected, onChange, empty
               }
             />
             <FieldLabel htmlFor={id} className="font-normal">
-              <span dir="auto">{option.name}</span>
+              <BidiText>{option.name}</BidiText>
               {option.note && <span className="text-muted-foreground"> ({option.note})</span>}
             </FieldLabel>
           </Field>

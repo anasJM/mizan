@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { DashboardActivity } from "@/components/dashboard/dashboard-activity";
 import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
@@ -34,7 +35,7 @@ export function DashboardView() {
       <PageHeader
         title={
           <>
-            Bonjour, <bdi>{firstName(user.name)}</bdi>
+            Bonjour, <BidiText>{firstName(user.name)}</BidiText>
           </>
         }
         description={
