@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -9,6 +20,7 @@ import type { AuthUser, Paginated } from '../users/users.types.js';
 import { AssistantService } from './assistant.service.js';
 import type { ChatResponse, ConversationListItem, ConversationView } from './assistant.types.js';
 import { ChatDto } from './dto/chat.dto.js';
+import { FeedbackDto } from './dto/feedback.dto.js';
 
 // Every role: answers come only from the cases the user can access, and a conversation only
 // exists for its author (404 for anyone else, admin included). The service checks both.
@@ -42,6 +54,19 @@ export class AssistantController {
     @Param('id', ParseObjectIdPipe) id: string,
   ): Promise<ConversationView> {
     return this.assistantService.findOne(actor, id);
+  }
+
+  /** "Utile" / "Pas utile" under an answer. */
+  @Patch('conversations/:id/exchanges/:exchangeId')
+  @Can.Anyone()
+  @HttpCode(204)
+  setFeedback(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('exchangeId', ParseObjectIdPipe) exchangeId: string,
+    @Body() dto: FeedbackDto,
+  ): Promise<void> {
+    return this.assistantService.setFeedback(actor, id, exchangeId, dto.feedback);
   }
 
   // A real delete: a conversation is personal, and nothing else depends on it.

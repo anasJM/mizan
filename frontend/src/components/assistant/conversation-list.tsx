@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, MessageSquarePlus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { BidiText } from "@/components/bidi-text";
 import {
@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import type { ConversationListItem, Paginated } from "@/lib/types";
+import { useStoredFlag } from "@/lib/use-stored-flag";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 30;
@@ -30,7 +31,12 @@ type ListState =
   | { kind: "error"; message: string }
   | { kind: "ready"; conversations: ConversationListItem[]; total: number };
 
+/** A conversation whose first answer is being written (`id` null), or was just saved. */
+export type StartedConversation = { key: number; id: string | null; title: string; reference: string | null };
+
 type ConversationListProps = {
+  /** Listed first, until the list itself has them. */
+  started: StartedConversation[];
   /** Changes when a conversation was created or continued: the list reloads quietly. */
   version: number;
   selectedId: string | null;
@@ -39,13 +45,17 @@ type ConversationListProps = {
   onDeleted: (id: string) => void;
 };
 
-/** The user's own conversations, last used first. Folded behind a button on a phone. */
-export function ConversationList({ version, selectedId, onNew, onSelect, onDeleted }: ConversationListProps) {
+/**
+ * The user's own conversations, last used first. Folded behind a button on a phone; on a computer the
+ * column can be folded to give its width to the answers (remembered in this browser).
+ */
+export function ConversationList({ started, version, selectedId, onNew, onSelect, onDeleted }: ConversationListProps) {
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [reloadKey, setReloadKey] = useState(0);
   /** On a phone only: the list is always shown from 768 px. */
   const [unfolded, setUnfolded] = useState(false);
+  const [folded, setFolded] = useStoredFlag("mizan.assistant.conversations-folded");
   const [toDelete, setToDelete] = useState<ConversationListItem | null>(null);
 
   useEffect(() => {
@@ -72,8 +82,30 @@ export function ConversationList({ version, selectedId, onNew, onSelect, onDelet
     setReloadKey((key) => key + 1);
   }
 
+  const listed = state.kind === "ready" ? state.conversations : [];
+  const starting = started.filter(({ id }) => id === null || !listed.some((conversation) => conversation.id === id));
+
   return (
-    <aside className="flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-3" aria-label="Conversations">
+    <aside
+      className={cn(
+        "flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-3",
+        folded ? "md:w-14 md:items-center md:px-2" : "md:w-64",
+      )}
+      aria-label="Conversations"
+    >
+      <Button
+        variant="ghost"
+        size={folded ? "icon-sm" : "sm"}
+        className={cn("hidden text-muted-foreground md:inline-flex", !folded && "-mb-1 justify-between")}
+        aria-expanded={!folded}
+        aria-controls="conversation-list"
+        aria-label={folded ? "Afficher les conversations" : "Masquer les conversations"}
+        title={folded ? "Afficher les conversations" : "Masquer les conversations"}
+        onClick={() => setFolded(!folded)}
+      >
+        {!folded && "Conversations"}
+        {folded ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+      </Button>
       <div className="flex gap-2">
         <Button
           variant="outline"
@@ -90,17 +122,19 @@ export function ConversationList({ version, selectedId, onNew, onSelect, onDelet
             setUnfolded(false);
             onNew();
           }}
-          className="md:w-full"
+          className={folded ? "md:size-8 md:p-0" : "md:w-full"}
           aria-label="Nouvelle conversation"
         >
           <MessageSquarePlus data-icon="inline-start" aria-hidden="true" />
-          Nouvelle<span className="hidden md:inline">conversation</span>
+          <span className={cn(folded && "md:hidden")}>
+            Nouvelle<span className="hidden md:inline"> conversation</span>
+          </span>
         </Button>
       </div>
 
       <div
         id="conversation-list"
-        className={cn("max-h-56 min-h-0 flex-1 overflow-y-auto md:block md:max-h-none", !unfolded && "hidden")}
+        className={cn("max-h-56 min-h-0 flex-1 overflow-y-auto md:max-h-none", folded ? "md:hidden" : "md:block", !unfolded && "hidden")}
       >
         {state.kind === "loading" && (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label="Chargement des conversations">
@@ -127,7 +161,29 @@ export function ConversationList({ version, selectedId, onNew, onSelect, onDelet
           </div>
         )}
 
-        {state.kind === "ready" && state.conversations.length === 0 && (
+        {starting.length > 0 && (
+          <ul className="flex flex-col gap-1 pb-1">
+            {starting.map(({ key, id, title, reference }) => (
+              <li
+                key={key}
+                className={cn("flex flex-col gap-0.5 rounded-lg px-2.5 py-2", id !== null && id === selectedId && "bg-accent")}
+              >
+                <BidiText truncate className="w-full text-sm font-medium">
+                  {title}
+                </BidiText>
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {id === null && <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />}
+                  <span className="truncate">
+                    {reference && `${reference} · `}
+                    {id === null ? "réponse en cours…" : "à l'instant"}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {state.kind === "ready" && state.conversations.length === 0 && starting.length === 0 && (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">
             Aucune conversation. Vos questions et leurs réponses seront gardées ici, visibles par vous seul.
           </p>

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FileSearch, MessageSquareText } from "lucide-react";
 import { ChatPanel, type FirstQuestion } from "@/components/assistant/chat-panel";
-import { ConversationList } from "@/components/assistant/conversation-list";
+import { ConversationList, type StartedConversation } from "@/components/assistant/conversation-list";
 import { PageHeader } from "@/components/page-header";
 import { SemanticSearchView } from "@/components/search/semantic-search-view";
 import { SegmentedControl } from "@/components/segmented-control";
@@ -42,6 +42,8 @@ export function AssistantView() {
   // The latest `fresh.key`, readable from a request started by an older panel.
   const latestKey = useRef(0);
   const [listVersion, setListVersion] = useState(0);
+  // Listed as soon as their first question is sent, even if the user looks at another one meanwhile.
+  const [started, setStarted] = useState<StartedConversation[]>([]);
 
   // ChatPanel starts from zero when its key changes. A new conversation keeps its key once saved:
   // the answer on screen stays there instead of being loaded again.
@@ -54,7 +56,20 @@ export function AssistantView() {
     window.history.pushState(null, "", PATH);
   }
 
+  function handleStarting(start: { question: string; reference: string | null } | null) {
+    const { key } = fresh;
+    setStarted((current) => [
+      ...(start ? [{ key, id: null, title: start.question, reference: start.reference }] : []),
+      ...current.filter((item) => item.key !== key),
+    ]);
+  }
+
   function handleAnswered(conversationId: string, startedHere: boolean) {
+    if (startedHere) {
+      setStarted((current) =>
+        current.map((item) => (item.key === fresh.key ? { ...item, id: conversationId } : item)),
+      );
+    }
     setListVersion((version) => version + 1);
     if (!startedHere) return;
     // The answer can arrive after the user moved on: to another new conversation (key), another
@@ -88,14 +103,16 @@ export function AssistantView() {
 
       <div
         hidden={mode !== "answer"}
-        className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-1 md:gap-4"
+        className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-1 md:gap-4"
       >
         <ConversationList
+          started={started}
           version={listVersion}
           selectedId={selectedId}
           onNew={() => startNew()}
           onSelect={(id) => window.history.pushState(null, "", urlOf({ conversation: id, mode }))}
           onDeleted={(id) => {
+            setStarted((current) => current.filter((item) => item.id !== id));
             if (id === selectedId) startNew();
           }}
         />
@@ -104,6 +121,7 @@ export function AssistantView() {
           conversationId={selectedId}
           first={isFresh ? fresh.first : undefined}
           onAnswered={handleAnswered}
+          onStarting={handleStarting}
           onNew={() => startNew()}
         />
       </div>

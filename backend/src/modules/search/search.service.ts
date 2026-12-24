@@ -4,6 +4,7 @@ import { AiError } from '../ai/ai.service.js';
 import type { AuthUser } from '../users/users.types.js';
 import type { SemanticSearchDto } from './dto/semantic-search.dto.js';
 import { RetrievalService, type Retrieval } from './retrieval.service.js';
+import { focusPassage } from './passage-focus.js';
 import { groupSearchResults } from './search-results.js';
 import {
   CHUNKS_PER_SEARCH,
@@ -41,7 +42,12 @@ export class SearchService {
     const results: SemanticSearchHit[] = [];
     for (const { documentId, score, excerpts } of grouped) {
       const found = documents.get(documentId);
-      if (found) results.push({ ...found, score, excerpts });
+      if (!found) continue;
+      results.push({
+        ...found,
+        score,
+        excerpts: excerpts.map((excerpt) => ({ ...excerpt, ...focusPassage(dto.q, excerpt.text) })),
+      });
     }
     const weakMatch = results.length > 0 && results[0].score < WEAK_SCORE;
     return { results, weakMatch, pendingCount };

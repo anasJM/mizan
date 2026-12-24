@@ -100,13 +100,9 @@ export function prepareDocumentText(
  * (nothing worth showing).
  */
 export function sanitizeAnalysis(raw: DocumentAnalysisModelOutput): DocumentAnalysisResult | null {
-  const summary = cleanText(raw.summary, MAX_SUMMARY_CHARS);
+  const summary = cleanSummary(raw.summary);
   if (!summary) return null;
-
-  const keyPoints = (raw.keyPoints ?? [])
-    .map((point) => cleanText(point, MAX_KEY_POINT_CHARS))
-    .filter(Boolean)
-    .slice(0, MAX_KEY_POINTS);
+  const keyPoints = cleanKeyPoints(raw.keyPoints);
 
   const seen = new Set<string>();
   const extractedDates: ExtractedDate[] = [];
@@ -132,6 +128,17 @@ export function sanitizeAnalysis(raw: DocumentAnalysisModelOutput): DocumentAnal
     keyPoints,
     extractedDates,
   };
+}
+
+export function cleanSummary(value: string): string {
+  return cleanText(value, MAX_SUMMARY_CHARS);
+}
+
+export function cleanKeyPoints(values: string[] | null | undefined): string[] {
+  return (values ?? [])
+    .map((point) => cleanText(point, MAX_KEY_POINT_CHARS))
+    .filter(Boolean)
+    .slice(0, MAX_KEY_POINTS);
 }
 
 function cleanText(value: string | null | undefined, max: number): string {

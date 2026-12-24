@@ -59,6 +59,8 @@ export class ActivityLog {
 export type ActivityLogDocument = HydratedDocument<ActivityLog>;
 export const ActivityLogSchema = SchemaFactory.createForClass(ActivityLog);
 ActivityLogSchema.index({ client: 1, createdAt: -1 });
+// The latest entries of one case (case page).
+ActivityLogSchema.index({ case: 1, createdAt: -1 });
 // The latest entries, all clients together (dashboard).
 ActivityLogSchema.index({ createdAt: -1 });
 ActivityLogSchema.index({ entityType: 1, entityId: 1, createdAt: -1 });

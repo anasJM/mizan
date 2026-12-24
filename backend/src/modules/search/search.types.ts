@@ -5,6 +5,8 @@ import type {
   DocumentLanguage,
 } from '../documents/documents.types.js';
 
+import type { PassageFocus } from './passage-focus.js';
+
 /** At most this many documents per search, each with its best excerpts. */
 export const MAX_RESULT_DOCUMENTS = 10;
 export const MAX_EXCERPTS_PER_DOCUMENT = 3;
@@ -47,11 +49,11 @@ export type RetrievedDocument = {
   client: { id: string; displayName: string } | null;
 };
 
-/** One document in the results, with its best passages (best first). */
+/** One document in the results, with its best passages (best first) and what to show of each. */
 export type SemanticSearchHit = RetrievedDocument & {
   /** Its best passage's score: results are sorted by it. */
   score: number;
-  excerpts: SearchExcerpt[];
+  excerpts: (SearchExcerpt & PassageFocus)[];
 };
 
 /** `POST /search/semantic`. */

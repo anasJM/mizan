@@ -150,6 +150,36 @@ export class EventsService {
     return Promise.all(found.map((event) => this.toView(actor, event)));
   }
 
+  /**
+   * What is coming in one case (case page): the next hearing, the first `limit` events and how many
+   * there are. From the start of today, like `upcoming`. 404 when the case isn't the user's.
+   */
+  async upcomingForCase(
+    actor: AuthUser,
+    caseId: string,
+    limit: number,
+  ): Promise<{ nextHearing: EventView | null; events: EventView[]; total: number }> {
+    const kase = await this.caseAccess.findAccessible(actor, caseId);
+    const today = new Date(`${todayDay()}T00:00:00.000Z`);
+    const coming: QueryFilter<CalendarEvent> = {
+      case: kase._id,
+      $or: [{ start: { $gte: today } }, { end: { $gte: today } }],
+    };
+    const find = (filter: QueryFilter<CalendarEvent>, count: number) =>
+      this.eventModel
+        .find(filter)
+        .sort({ start: 1, _id: 1 })
+        .limit(count)
+        .populate<PopulatedPaths>(POPULATE);
+    const [hearings, events, total] = await Promise.all([
+      find({ ...coming, type: 'HEARING' }, 1),
+      find(coming, limit),
+      this.eventModel.countDocuments(coming),
+    ]);
+    const [nextHearing = null] = await Promise.all(hearings.map((event) => this.toView(actor, event)));
+    return { nextHearing, events: await Promise.all(events.map((event) => this.toView(actor, event))), total };
+  }
+
   async findOne(actor: AuthUser, id: string): Promise<EventView> {
     return this.toView(actor, await this.findVisible(actor, id));
   }

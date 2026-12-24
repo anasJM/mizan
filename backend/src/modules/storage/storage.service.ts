@@ -5,6 +5,8 @@ import type { Env } from '../../config/env.validation.js';
 
 /** How long a download link stays valid. */
 const LINK_TTL_SECONDS = 5 * 60;
+/** Someone is waiting for the preview: 10 MB at most, from Cloudinary to Render. */
+const DOWNLOAD_TIMEOUT_MS = 20_000;
 
 /**
  * Files on Cloudinary, stored as PRIVATE raw resources: nobody can open them by URL.
@@ -46,6 +48,16 @@ export class StorageService {
       );
       stream.end(buffer);
     });
+  }
+
+  /** The file itself, for the server's own use (DOCX preview). Throws when it can't be read. */
+  async download(publicId: string): Promise<Buffer> {
+    const response = await fetch(this.signedUrl(publicId, false), {
+      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    });
+    // The status only: the link in the error would give access to the file.
+    if (!response.ok) throw new Error(`Cloudinary answered ${response.status}`);
+    return Buffer.from(await response.arrayBuffer());
   }
 
   /** Best effort: a file left behind is only wasted space, so failures are logged, never thrown. */

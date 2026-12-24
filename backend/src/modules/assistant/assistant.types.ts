@@ -4,6 +4,10 @@ export const MIN_QUESTION_LENGTH = 2;
 export const MAX_QUESTION_LENGTH = 1_000;
 export const MAX_CONVERSATION_TITLE_LENGTH = 80;
 
+/** What the user thought of an answer. Private like the conversation: to count, not to show. */
+export const FEEDBACKS = ['UP', 'DOWN'] as const;
+export type Feedback = (typeof FEEDBACKS)[number];
+
 /** A source cited in an answer, looked up again each time the conversation is read. */
 export type SourceView = {
   /** The number used in the answer: [1]. */
@@ -11,6 +15,8 @@ export type SourceView = {
   documentId: string;
   title: string;
   case: { id: string; reference: string } | null;
+  /** Position of the passage in the document, from 0 (`GET /documents/:id/text?passage=`). */
+  chunkIndex: number;
   /** The passage the AI read. Null when the document was deleted. */
   excerpt: string | null;
   deleted: boolean;
@@ -25,6 +31,7 @@ export type ExchangeView = {
   sources: SourceView[];
   /** The answer was written from a case the user can no longer access. */
   hidden: boolean;
+  feedback: Feedback | null;
   askedAt: Date;
 };
 

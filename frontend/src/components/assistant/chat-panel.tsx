@@ -8,8 +8,9 @@ import { CasePicker, type PickedCase } from "@/components/documents/case-picker"
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
-import type { ChatResponse, ConversationListItem, ConversationView, Exchange } from "@/lib/types";
+import type { ChatResponse, ConversationListItem, ConversationView, Exchange, Feedback } from "@/lib/types";
 
 const MIN_QUESTION_LENGTH = 2;
 const MAX_QUESTION_LENGTH = 1000;
@@ -43,6 +44,8 @@ type ChatPanelProps = {
   first?: FirstQuestion;
   /** `startedHere`: this panel's first answer, so its conversation has just been created. */
   onAnswered: (conversationId: string, startedHere: boolean) => void;
+  /** A new conversation's first question was sent (null: it failed, nothing was saved). */
+  onStarting: (start: { question: string; reference: string | null } | null) => void;
   onNew: () => void;
 };
 
@@ -50,7 +53,7 @@ type ChatPanelProps = {
  * One conversation: questions, answers with their sources, and the question box. A new
  * conversation can be limited to one case before its first question, not after.
  */
-export function ChatPanel({ conversationId, first, onAnswered, onNew }: ChatPanelProps) {
+export function ChatPanel({ conversationId, first, onAnswered, onStarting, onNew }: ChatPanelProps) {
   const [openedId] = useState(conversationId);
   const [state, setState] = useState<PanelState>(
     openedId ? { kind: "loading" } : { kind: "ready", conversation: null, exchanges: [] },
@@ -102,6 +105,7 @@ export function ChatPanel({ conversationId, first, onAnswered, onNew }: ChatPane
     if (state.kind !== "ready" || answering) return;
     const { conversation } = state;
     setAsking({ question: text, error: null });
+    if (!conversation) onStarting({ question: text, reference: kase?.reference ?? null });
     try {
       const response = await api<ChatResponse>("/assistant/chat", {
         method: "POST",
@@ -123,7 +127,32 @@ export function ChatPanel({ conversationId, first, onAnswered, onNew }: ChatPane
       setAsking(null);
       onAnswered(response.conversation.id, conversation === null);
     } catch (error) {
+      if (!conversation) onStarting(null);
       setAsking({ question: text, error: error instanceof ApiError ? error.message : "Une erreur est survenue." });
+    }
+  }
+
+  /** Shown at once; put back as it was when it couldn't be saved. */
+  async function rate({ id, feedback: before }: Exchange, feedback: Feedback | null) {
+    if (state.kind !== "ready" || !state.conversation) return;
+    const show = (value: Feedback | null) =>
+      setState((current) =>
+        current.kind === "ready"
+          ? {
+              ...current,
+              exchanges: current.exchanges.map((item) => (item.id === id ? { ...item, feedback: value } : item)),
+            }
+          : current,
+      );
+    show(feedback);
+    try {
+      await api<void>(`/assistant/conversations/${state.conversation.id}/exchanges/${id}`, {
+        method: "PATCH",
+        body: { feedback },
+      });
+    } catch (error) {
+      show(before);
+      toast.error(error instanceof ApiError ? error.message : "Une erreur est survenue.");
     }
   }
 
@@ -208,7 +237,11 @@ export function ChatPanel({ conversationId, first, onAnswered, onNew }: ChatPane
         {isEmpty && <Welcome onExample={(example) => void ask(example)} />}
         <div className="flex flex-col gap-6" aria-live="polite">
           {exchanges.map((exchange) => (
-            <ChatExchange key={exchange.id} exchange={exchange} />
+            <ChatExchange
+              key={exchange.id}
+              exchange={exchange}
+              onFeedback={(feedback) => void rate(exchange, feedback)}
+            />
           ))}
           {asking && (
             <div className="flex flex-col gap-3">

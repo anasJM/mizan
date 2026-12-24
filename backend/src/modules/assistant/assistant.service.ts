@@ -29,6 +29,7 @@ import {
   type ConversationListItem,
   type ConversationView,
   type ExchangeView,
+  type Feedback,
 } from './assistant.types.js';
 import { conversationTitle, isAnswerVisible, visibleHistory } from './conversation-access.js';
 import type { ChatDto } from './dto/chat.dto.js';
@@ -136,6 +137,23 @@ export class AssistantService {
   async remove(actor: AuthUser, id: string): Promise<void> {
     const { deletedCount } = await this.conversationModel.deleteOne({ _id: id, user: actor.id });
     if (deletedCount === 0) throw new NotFoundException(CONVERSATION_NOT_FOUND);
+  }
+
+  /** "Utile" / "Pas utile" on one of the user's own answers; `null` takes it back. */
+  async setFeedback(
+    actor: AuthUser,
+    id: string,
+    exchangeId: string,
+    feedback: Feedback | null,
+  ): Promise<void> {
+    const { matchedCount } = await this.conversationModel.updateOne(
+      { _id: id, user: actor.id, 'exchanges._id': new Types.ObjectId(exchangeId) },
+      feedback
+        ? { $set: { 'exchanges.$.feedback': feedback } }
+        : { $unset: { 'exchanges.$.feedback': 1 } },
+      { timestamps: false }, // an opinion doesn't move the conversation to the top of the list
+    );
+    if (matchedCount === 0) throw new NotFoundException(CONVERSATION_NOT_FOUND);
   }
 
   /** Search → choose passages → answer. AI errors become French 429 / 503 messages. */
@@ -293,6 +311,7 @@ export class AssistantService {
         question: exchange.question,
         answer: visible ? exchange.answer : null,
         hidden: !visible,
+        feedback: exchange.feedback ?? null,
         askedAt: exchange.askedAt,
         sources: !visible
           ? []
@@ -304,6 +323,7 @@ export class AssistantService {
                 documentId,
                 title: found?.title ?? source.title,
                 case: found?.case ?? null,
+                chunkIndex: source.chunkIndex,
                 excerpt: found ? (texts.get(`${documentId}#${source.chunkIndex}`) ?? null) : null,
                 deleted: !found,
               };

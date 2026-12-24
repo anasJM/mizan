@@ -38,11 +38,11 @@ const ACTION_ICONS: Record<ActivityAction, LucideIcon> = {
 const statusLabel = (status: string) => CASE_STATUS_LABELS[status as CaseStatus] ?? status;
 
 /** Where the entry's label links: the document (if it still may exist), else its case. */
-function labelHref(entry: ActivityEntry): string | undefined {
+function labelHref(entry: ActivityEntry, caseId?: string): string | undefined {
   if (entry.entityType === "DOCUMENT") {
     return entry.action === "DELETED" ? undefined : `/documents/${entry.entityId}`;
   }
-  return entry.caseId ? `/dossiers/${entry.caseId}` : undefined;
+  return entry.caseId && entry.caseId !== caseId ? `/dossiers/${entry.caseId}` : undefined;
 }
 
 /** Title, changed fields and status change of an entry, in French, by what it is about. */
@@ -63,15 +63,23 @@ function describe(entry: ActivityEntry): { title: string; fields: string[]; chan
   return { title, fields, change };
 }
 
-/** Entries of the activity journal, newest first: a client's history, or the dashboard's latest ones. */
-export function ActivityTimeline({ entries }: { entries: ActivityEntry[] }) {
+/** "Document ajouté": what happened, without its details. */
+export function activityTitle(entry: ActivityEntry): string {
+  return describe(entry).title;
+}
+
+/**
+ * Entries of the activity journal, newest first: a client's history, a case's or the dashboard's
+ * latest ones. `caseId`: shown on that case's page, where its own name would only repeat the title.
+ */
+export function ActivityTimeline({ entries, caseId }: { entries: ActivityEntry[]; caseId?: string }) {
   return (
     <ol className="relative flex flex-col gap-5 before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-px before:bg-border">
       {entries.map((entry) => {
         const Icon = ACTION_ICONS[entry.action];
         const { title, fields, change } = describe(entry);
-        const label = entry.details?.label;
-        const href = labelHref(entry);
+        const label = entry.entityType === "CASE" && entry.entityId === caseId ? undefined : entry.details?.label;
+        const href = labelHref(entry, caseId);
         return (
           <li key={entry.id} className="relative flex gap-3">
             <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground">

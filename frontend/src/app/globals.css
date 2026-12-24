@@ -28,6 +28,7 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
+  --color-highlight: var(--highlight);
   --color-success: var(--success);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -66,6 +67,7 @@
   --primary-foreground: #ffffff;
   --accent: #ecfdf5; /* light emerald tint */
   --accent-foreground: #065f46;
+  --highlight: #a7f3d0; /* words found by a search, cited passage */
 
   /* Neutrals */
   --secondary: #f5f5f4;

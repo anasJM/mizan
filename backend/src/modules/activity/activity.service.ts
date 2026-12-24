@@ -76,6 +76,16 @@ export class ActivityService {
     return { data: entries.map(toEntry), total, page, limit };
   }
 
+  /** The latest entries about one case. The caller must have checked that the reader can open it. */
+  async listForCase(caseId: string, limit: number): Promise<ActivityEntry[]> {
+    const entries = await this.activityModel
+      .find({ case: caseId })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit)
+      .populate<{ user: PopulatedUser }>('user', 'name');
+    return entries.map(toEntry);
+  }
+
   /** The latest entries, all clients together, each with its client. Same rule as `listForClient`. */
   async listRecent(accessibleCaseIds: string[], limit: number): Promise<ActivityEntry[]> {
     const entries = await this.activityModel

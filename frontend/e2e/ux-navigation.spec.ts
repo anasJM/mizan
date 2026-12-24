@@ -325,7 +325,7 @@ test.describe("assistant", () => {
               case: null,
               client: null,
               score: 0.8,
-              excerpts: [{ chunkIndex: 0, text: "Le loyer mensuel est de 15 000 DH." }],
+              excerpts: [{ chunkIndex: 0, text: "Le loyer mensuel est de 15 000 DH.", focus: null, matches: [] }],
             },
           ],
           weakMatch: false,
