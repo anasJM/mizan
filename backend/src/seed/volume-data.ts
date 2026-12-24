@@ -207,11 +207,12 @@ export function volumeCase(index: number): VolumeCase {
         Math.floor(index / 3),
       ),
     }),
-    // Half for the tests' lawyer, the rest for the other one: what the access tests need.
+    // Half for the tests' lawyer, the rest for the other one: what the access tests need. By pairs,
+    // because the Arabic titles are all on odd numbers: both lawyers get some.
     lawyers:
       index % 10 === 0
         ? ['lawyer', 'otherLawyer']
-        : [index % 2 === 0 ? 'lawyer' : 'otherLawyer'],
+        : [Math.floor(index / 2) % 2 === 0 ? 'lawyer' : 'otherLawyer'],
     assistants: index % 3 === 0 ? ['assistant'] : [],
     openedDaysAgo: Math.round(((CASE_COUNT - index) * 540) / CASE_COUNT) + 1,
     deadlines: deadlinesOf(index, active, arabic),

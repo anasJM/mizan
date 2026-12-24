@@ -140,6 +140,14 @@ async function insertVolume(
   const references = new Map(
     previous.map(({ _id, reference }) => [_id.toString(), reference]),
   );
+  // Their files are kept on Cloudinary: only the missing ones are sent.
+  const stored = new Set(
+    (
+      await modelOf<LegalDocument>(app, LegalDocument.name)
+        .find({ _id: { $in: documentIds() } })
+        .select('storageId')
+    ).map(({ storageId }) => storageId),
+  );
   await removeVolume(app, { files: 'others' });
   await modelOf<Client>(app, Client.name).deleteMany({
     _id: { $in: clientIds() },
@@ -312,7 +320,11 @@ async function insertVolume(
   await insert(app, Case.name, rows.cases);
   await insert(app, CalendarEvent.name, rows.events);
   await insert(app, ActivityLog.name, rows.activity);
-  await uploadFiles(app, uploads, sources);
+  await uploadFiles(
+    app,
+    uploads.filter(({ storageId }) => !stored.has(storageId)),
+    sources,
+  );
   await insert(app, LegalDocument.name, rows.documents);
 }
 

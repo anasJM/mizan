@@ -658,6 +658,11 @@ sequenceDiagram
 - Git: `main` always deployable; one branch per feature (`feat/clients`, `feat/ai-pipeline`…); Conventional Commits (`feat:`, `fix:`, `chore:`); small commits; merge only when it works on the deployed version
 - When giving code, always state the file path
 
+## Browser tests (Playwright, local only)
+In `frontend/`, after `npm run seed:volume` in `backend/`:
+- `npm run test:e2e` (about 1 min 15): the core flows once per role (`e2e/core-flows.spec.ts`), with a real upload, analysis and assistant answer. Starts both apps from a production build, or uses the ones on ports 3000 and 3001 (after a code change, stop them first, or the old build is tested). It archives or deletes what it creates
+- `npm run screens` (about 1 min 10): screenshots at 1440, 1024 and 375 px and layout measures (cut tables, cut text, overflow, load time) in `frontend/screens/` (git-ignored). Needs the apps running and the sessions saved by `test:e2e`
+
 ## Deployment notes
 - **Vercel:** root directory `frontend`, env `BACKEND_URL`
   - **Public demo account (optional):** `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` add a box to `/login` that fills in the form. Both are public by design and read at build time: a change needs a redeploy. Use the assistant `imane.demo@mizan.test` (can't delete documents, change a status or archive a case), with **her own password**, set by the admin in `/utilisateurs`: the seed gives all the demo accounts the same one
@@ -678,4 +683,8 @@ sequenceDiagram
     $env:SEED_DEMO_PASSWORD = Read-Host "Demo password (12+ characters)"
     npm run seed:demo
     ```
+- **Local volume data:** `npm run seed:volume` (`seed/seed-volume.ts`, about 30 s, 1 min 45 the first time) adds 50 clients, 200 cases, 168 documents, 102 events and the four `e2e-…@mizan.test` accounts (password `E2E_PASSWORD`, in `backend/.env`)
+  - It stops unless the database name ends in `-dev`: never on production
+  - Run again: the same items with the same links, dates that follow today; changes made to them are lost. `npm run seed:volume -- --remove` takes them away (the accounts stay)
+  - No AI call: the analyses are written in the seed, and the documents never show in the semantic search or the assistant
 - **Cloudinary:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` are required (the backend won't start without them); `CLOUDINARY_FOLDER` = `mizan` on Render, `mizan-dev` locally (default), so test files never mix with production. Files are uploaded as private `raw` resources and only reached through signed links. The environment uses **dynamic folders**: the path in a public id doesn't place a file in a Media Library folder, so uploads also set `asset_folder` to the same path (`mizan/documents`); files uploaded before that fix (19 Dec) sit at the Media Library root, find them by searching their id

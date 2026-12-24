@@ -31,7 +31,7 @@ export default defineConfig({
     { name: "login", testMatch: "login.setup.ts" },
     ...ROLES.map((role) => ({
       name: role,
-      testMatch: "*.spec.ts",
+      testMatch: "core-flows.spec.ts",
       dependencies: ["login"],
       use: { storageState: authFile(role) },
     })),

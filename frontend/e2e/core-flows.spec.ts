@@ -137,10 +137,11 @@ test("asks the assistant a question", async ({ page }) => {
   await page.getByRole("button", { name: "Envoyer" }).click();
 
   await expect(page.getByText("Généré par IA, à vérifier")).toBeVisible({ timeout: 70_000 });
-  await expect(page.getByRole("article")).toContainText("21 janvier 2027");
-  await expect(page.getByRole("group", { name: "Sources" })).toBeVisible();
+  // Before looking at the answer: a wrong one must be cleaned up too.
   await expect(page).toHaveURL(/\?c=[0-9a-f]{24}/);
   created.conversation = new URL(page.url()).searchParams.get("c") ?? undefined;
+  await expect(page.getByRole("article")).toContainText("21 janvier 2027");
+  await expect(page.getByRole("group", { name: "Sources" })).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 

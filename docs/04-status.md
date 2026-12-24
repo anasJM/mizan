@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 23 Dec 2026 (Day 10: new dashboard live, with its demo data; Anas's rehearsal, video and submission left)
+**Last updated:** 24 Dec 2026 (UX fixes started on `fix/ux-production`: step 0 done, waiting for Anas's OK on the plan; his rehearsal, video and submission left)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -141,7 +141,14 @@
     - new pictures in the README and on slide 3 (PDF exported again)
   - Final checks: no secret in the whole git history, 0 known vulnerability in the production dependencies (`npm audit`), deployed API routes answer 401 without a cookie. Waking up Render took 43 s
 
+- **UX fixes, step 0** (24 Dec, branch `fix/ux-production`, not merged; plan and findings in `docs/06-ux-fixes.md`)
+  - Playwright smoke tests for the three roles (25 pass), screenshot and layout script, local volume data (`npm run seed:volume`, run on `mizan-dev`)
+  - The review's 15 items checked (2 partly done already), 13 more problems found
+  - No change to the app itself yet
+
 ## Current feature (in progress)
+**UX fixes:** next is batch 1 of `docs/06-ux-fixes.md`, after Anas's OK and his choice for the hosting and the search model.
+
 **Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
 **Exact next step:** Anas rehearses on the live site with `docs/presentation/script-demo.md` (first remove what visitors added). Claude Code fixes what it finds, then ticks "Deployed and working" and "Presentation" in `02-scope.md`.
@@ -309,6 +316,7 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 23 Dec 2026 | Trends as differences, not percentages | "+200 %" for 1 → 3 cases says nothing |
 | 23 Dec 2026 | Dashboard filters live in the URL of the lists | a number opens exactly what it counts, and "Back" works |
 | 23 Dec 2026 | The 16 ordinary demo cases have no documents, and their dates follow the day of the seed | the assistant's demo answers and the AI quota don't change; "Aujourd'hui" is never empty on the day of a demo |
+| 24 Dec 2026 | Playwright smoke tests and a volume seed, local only (tests were in LATER) | asked for by Anas for the UX fixes: each batch must be checked for the three roles, on realistic lists |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model
