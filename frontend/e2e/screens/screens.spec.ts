@@ -168,6 +168,15 @@ async function targetsFor(page: Page, role: E2eRole): Promise<Target[]> {
  */
 async function loaded(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle");
+  // The dashboard draws a chart when it comes on screen (components/when-visible.tsx).
+  const showNext = () =>
+    page.evaluate(() => {
+      const waiting = document.querySelector("main [role=img]:has([data-slot=skeleton])");
+      waiting?.scrollIntoView({ block: "center", inline: "center" });
+      return waiting !== null;
+    });
+  for (let tries = 0; tries < 20 && (await showNext()); tries += 1) await page.waitForTimeout(150);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForFunction(
     () => !document.querySelector("main [data-slot=skeleton], main [aria-busy=true], main .animate-spin"),
     null,

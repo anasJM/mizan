@@ -123,7 +123,7 @@ export function SortableHead<Field extends string>({
       <button
         type="button"
         onClick={() => onSort(next)}
-        className="group/sort -mx-1 inline-flex max-w-full items-center gap-1 rounded-sm px-1 py-1 outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="touch-link group/sort -mx-1 inline-flex max-w-full items-center gap-1 rounded-sm px-1 py-1 outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="truncate">{children}</span>
         <Icon

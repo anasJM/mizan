@@ -40,7 +40,7 @@ const CREATE_ACTIONS: CreateAction[] = [
   { form: "case", short: "Dossier", label: "Nouveau dossier", icon: FolderPlus, roles: ["ADMIN", "LAWYER"] },
   { form: "client", short: "Client", label: "Nouveau client", icon: UserPlus },
   { form: "event", short: "Événement", label: "Nouvel événement", icon: CalendarPlus },
-  { form: "document", short: "Document", label: "Téléverser un document", icon: FileUp },
+  { form: "document", short: "Document", label: "Téléverser des documents", icon: FileUp },
 ];
 
 export function createActionsFor(role: Role): CreateAction[] {
@@ -53,6 +53,8 @@ type QuickCreateValue = {
   openPalette: () => void;
   /** Goes up when an event was added from the top bar: pages that show events load them again. */
   eventsVersion: number;
+  /** The same for several documents added at once. */
+  documentsVersion: number;
 };
 
 const QuickCreateContext = createContext<QuickCreateValue | null>(null);
@@ -71,6 +73,7 @@ export function QuickCreateProvider({ children }: { children: ReactNode }) {
   const [caseClient, setCaseClient] = useState<PickedClient>();
   const [palette, setPalette] = useState({ open: false, used: false });
   const [eventsVersion, setEventsVersion] = useState(0);
+  const [documentsVersion, setDocumentsVersion] = useState(0);
 
   const openForm = useCallback((next: CreateForm, client?: PickedClient) => {
     setCaseClient(client);
@@ -92,7 +95,10 @@ export function QuickCreateProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const value = useMemo(() => ({ openForm, openPalette, eventsVersion }), [openForm, openPalette, eventsVersion]);
+  const value = useMemo(
+    () => ({ openForm, openPalette, eventsVersion, documentsVersion }),
+    [openForm, openPalette, eventsVersion, documentsVersion],
+  );
   const dialog = (name: CreateForm) => ({
     open: form === name,
     onOpenChange: (open: boolean) => setForm(open ? name : null),
@@ -121,7 +127,13 @@ export function QuickCreateProvider({ children }: { children: ReactNode }) {
         />
       )}
       {used.includes("document") && (
-        <UploadDocumentDialog {...dialog("document")} onUploaded={({ id }) => router.push(`/documents/${id}`)} />
+        <UploadDocumentDialog
+          {...dialog("document")}
+          onUploaded={(documents) => {
+            setDocumentsVersion((version) => version + 1);
+            router.push(documents.length === 1 ? `/documents/${documents[0].id}` : "/documents");
+          }}
+        />
       )}
       {palette.used && (
         <CommandPalette open={palette.open} onOpenChange={(open) => setPalette((current) => ({ ...current, open }))} />
@@ -144,7 +156,7 @@ export function QuickCreateMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" aria-label="Nouveau" className="max-sm:size-8 max-sm:p-0">
+        <Button variant="outline" aria-label="Nouveau" className="max-sm:w-8 max-sm:p-0 pointer-coarse:max-sm:w-10">
           <Plus data-icon="inline-start" aria-hidden="true" />
           <span className="hidden sm:inline">Nouveau</span>
           <ChevronDown data-icon="inline-end" className="hidden sm:block" aria-hidden="true" />

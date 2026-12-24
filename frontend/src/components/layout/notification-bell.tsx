@@ -111,8 +111,9 @@ export function NotificationBell() {
         >
           <Bell aria-hidden="true" />
           {unread > 0 && (
+            // Beside the bell's top right corner, not over it.
             <span
-              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground tabular-nums"
+              className="absolute -top-1 left-1/2 ml-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground tabular-nums"
               aria-hidden="true"
             >
               {unread > 9 ? "9+" : unread}

@@ -118,7 +118,7 @@ export function DocumentDates({ document, dates, archived }: DocumentDatesProps)
       return (
         <Link
           href={deadline ? `/dossiers/${kase.id}?tab=deadlines` : `/calendrier?date=${item.date}`}
-          className="flex items-center gap-1.5 self-start text-xs font-medium text-primary hover:underline"
+          className="touch-link flex items-center gap-1.5 self-start text-xs font-medium text-primary hover:underline"
         >
           <CalendarCheck2 className="size-3.5" aria-hidden="true" />
           {deadline ? "Déjà dans les échéances" : "Déjà au calendrier"}

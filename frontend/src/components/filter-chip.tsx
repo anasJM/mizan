@@ -15,7 +15,7 @@ export function FilterChip({
   return (
     <Badge variant="secondary" className="h-auto max-w-full gap-1 pr-1 whitespace-normal">
       <bdi>{children}</bdi>
-      <button type="button" className="rounded-sm p-0.5 hover:bg-muted-foreground/20" onClick={onRemove} aria-label={removeLabel}>
+      <button type="button" className="touch-link rounded-sm p-0.5 hover:bg-muted-foreground/20" onClick={onRemove} aria-label={removeLabel}>
         <X className="size-3" aria-hidden="true" />
       </button>
     </Badge>

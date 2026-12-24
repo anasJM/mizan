@@ -1,4 +1,5 @@
 import { CurrentUserProvider } from "@/components/auth/current-user-provider";
+import { DashboardPreload } from "@/components/dashboard/dashboard-preload";
 import { QuickCreateProvider } from "@/components/layout/quick-create";
 import { Sidebar } from "@/components/layout/sidebar";
 import { CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
@@ -10,6 +11,7 @@ import { ServerStatusNotice } from "@/components/server-status-notice";
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
     <>
+      <DashboardPreload />
       <CurrentUserProvider>
         <QuickCreateProvider>
           <SkipLink />

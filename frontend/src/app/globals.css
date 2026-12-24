@@ -73,14 +73,14 @@
   --secondary: #f5f5f4;
   --secondary-foreground: #1c1917;
   --muted: #f5f5f4;
-  --muted-foreground: #78716c;
+  --muted-foreground: #6b6560;
   --border: #e7e5e4;
   --input: #e7e5e4;
   --ring: #047857;
 
-  /* Status */
-  --destructive: #dc2626; /* overdue */
-  --warning: #d97706; /* upcoming */
+  /* Status. Text in these colors, also on their own 10 % tint: at least 4.5:1. */
+  --destructive: #c81e1e; /* overdue */
+  --warning: #a84c08; /* upcoming */
   --success: #047857; /* done / ready */
 
   /* Charts (dashboard) */
@@ -102,6 +102,24 @@
   --sidebar-accent-foreground: #065f46;
   --sidebar-border: #e7e5e4;
   --sidebar-ring: #047857;
+}
+
+/*
+ * A small link or button on its own (not inside a sentence): a finger can touch 40 px of height around
+ * it, and nothing moves. Not for two of them one above the other, their areas would overlap.
+ */
+@utility touch-link {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset-inline: -0.25rem;
+      top: 50%;
+      height: max(100%, 2.5rem);
+      transform: translateY(-50%);
+    }
+  }
 }
 
 @layer base {

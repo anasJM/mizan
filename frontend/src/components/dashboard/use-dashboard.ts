@@ -8,6 +8,29 @@ const POLL_INTERVAL_MS = 5_000;
 /** 36 × 5 s = 3 minutes of visible polling. */
 const POLL_MAX_TRIES = 36;
 
+type Early = { period: DashboardPeriod; answer: Promise<Dashboard> };
+let early: Early | null = null;
+
+/**
+ * Asks for the dashboard while the page still waits for the signed-in user (GET /auth/me): the two
+ * used to follow each other. Used once, by the first `useDashboard` for this period.
+ */
+export function preloadDashboard(period: DashboardPeriod): void {
+  if (early) return;
+  const started: Early = { period, answer: api<Dashboard>(`/dashboard?period=${period}`) };
+  early = started;
+  // Failed before anyone needed it: the page asks again, and shows its own message.
+  started.answer.catch(() => {
+    if (early === started) early = null;
+  });
+}
+
+function takeEarly(period: DashboardPeriod): Promise<Dashboard> | null {
+  const found = early;
+  early = null;
+  return found?.period === period ? found.answer : null;
+}
+
 /**
  * GET /dashboard for a period. The figures on screen stay there while others load, so `data.period`
  * can be the previous one for a moment: write labels from it, not from the period just chosen.
@@ -25,8 +48,9 @@ export function useDashboard(period: DashboardPeriod) {
 
   useEffect(() => {
     const controller = new AbortController();
-    api<Dashboard>(`/dashboard?period=${period}`, { signal: controller.signal })
+    (takeEarly(period) ?? api<Dashboard>(`/dashboard?period=${period}`, { signal: controller.signal }))
       .then((next) => {
+        if (controller.signal.aborted) return;
         setData(next);
         setFailure(null);
       })

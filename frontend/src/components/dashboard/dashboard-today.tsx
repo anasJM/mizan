@@ -192,7 +192,7 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
                     {label} ({total})
                   </h3>
                   {total > ofGroup.length && (
-                    <Link href={href} className="text-xs text-primary hover:underline">
+                    <Link href={href} className="touch-link text-xs text-primary hover:underline">
                       Tout voir<span className="sr-only"> : {label}</span>
                     </Link>
                   )}
@@ -222,7 +222,7 @@ function DeadlineRow({ deadline, busy, onDone }: { deadline: CalendarDeadline; b
   return (
     <li className="flex items-center gap-3 py-3" aria-busy={busy}>
       <div className="min-w-0 flex-1">
-        <Link href={`/dossiers/${deadline.case.id}?tab=deadlines`} className="hover:underline">
+        <Link href={`/dossiers/${deadline.case.id}?tab=deadlines`} className="touch-link block hover:underline">
           <RowTitle>{deadline.title}</RowTitle>
         </Link>
         <p className={cn("text-xs", DEADLINE_STATE_STYLES[state])}>

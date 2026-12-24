@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 24 Dec 2026 (UX fixes: batches 1 to 4 merged; Anas's rehearsal, video and submission left)
+**Last updated:** 24 Dec 2026 (UX fixes: the 5 batches are done; Anas's rehearsal, video and submission left)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -147,10 +147,12 @@
 - **UX fixes, batch 1 "Trust"** (PR #33, merged and deployed 24 Dec; on the live site only the login page was checked: it wakes the server, no error): waking server notice, lists without cut columns, Arabic text and font, form buttons on a phone, documents marked "Indexé" only once they can be found. Details and checks at the end of `docs/06-ux-fixes.md`
 - **UX fixes, batch 2 "Finding your way"** (PR #34, merged and deployed 24 Dec, checked on the live site with the demo account): search and "Nouveau" on every page (Ctrl + K), one page for the two AI searches, lists with sorting, count, URL and actions on several rows, message when the session expired. 59 browser tests, 124 unit tests, build and lint pass. Also fixed: a crafted login link could lead to another site
 - **UX fixes, batch 3 "Case and document"** (PR #35, merged and deployed 24 Dec, checked on the live site with the demo account): case page with next hearing, deadline, team and quick actions on every tab; document shown next to its analysis, French summary of Arabic documents; passages and sources open the document at the highlighted passage; assistant with copy, rating and a foldable column. Checks and limits at the end of `docs/06-ux-fixes.md`
-- **UX fixes, batch 4 "Calendar and polish"** (PR #36, merged 24 Dec): readable calendar tiles, "Liste" view starting today, court and room on hearings; dashboard with today first on a phone and the coming deadlines always shown; client form (used CIN or ICE, phone format, "Créer et ouvrir un dossier"); forms ask before losing what was typed; a deleted deadline can be brought back. Also fixed: requests that failed now and then with a 500 after a pause of a few seconds. Checks and limits at the end of `docs/06-ux-fixes.md`
+- **UX fixes, batch 4 "Calendar and polish"** (PR #36, merged and deployed 24 Dec, checked on the live site with the demo account): readable calendar tiles, "Liste" view starting today, court and room on hearings; dashboard with today first on a phone and the coming deadlines always shown; client form (used CIN or ICE, phone format, "Créer et ouvrir un dossier"); forms ask before losing what was typed; a deleted deadline can be brought back. Also fixed: requests that failed now and then with a 500 after a pause of a few seconds. Checks and limits at the end of `docs/06-ux-fixes.md`
+
+- **UX fixes, batch 5 "Last details"** (branch `fix/ux-last-details`, not merged yet): upload of up to 10 files with drag and drop and a result per file, 40 px buttons and fields on touch screens, darker muted text, red and amber, faster dashboard. Checks and limits in `docs/06-ux-fixes.md`
 
 ## Current feature (in progress)
-**UX fixes:** batches 1 to 4 are merged. Next is batch 5 (upload of several files, contrast, dashboard speed, then the production-readiness proposals, which wait for Anas's OK). Two clicks of the demo script changed (already updated): in step 3 the button says "Ajouter l'audience", in step 4 a source opens the document. The pictures in the slides and the README show the old top bar, calendar, dashboard, case and document pages: take them again after the last batch, before the video.
+**UX fixes:** batch 5 waits for its merge. The production-readiness proposals (P1 to P5, end of `docs/06-ux-fixes.md`) wait for Anas's OK; nothing of them is built. Two clicks of the demo script changed (already updated): in step 3 the button says "Ajouter l'audience", in step 4 a source opens the document. The pictures in the slides and the README show the old top bar, calendar, dashboard, case and document pages: take them again after the merge, before the video.
 
 **Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
@@ -337,6 +339,10 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 24 Dec 2026 | Dashboard deadlines: half of the 8 places kept for the coming 7 days | with many late ones, the week's deadlines never appeared |
 | 24 Dec 2026 | Phone numbers saved as `+212 6 12 34 56 78`, only when typed or changed | one way of writing; opening a client must not change it |
 | 24 Dec 2026 | The backend keeps idle connections open 120 s (Node's default: 5 s) | the frontend reused a connection just as it closed: a 500 now and then (26 of 60 tries after a 6 s pause, 0 after the fix) |
+| 24 Dec 2026 | Several files = one ordinary upload each, one after the other | each keeps its own checks and result; Render's small memory never holds more than one file |
+| 24 Dec 2026 | 40 px controls on touch screens only (`pointer: coarse`), not below a width | tablets need them too; the desktop keeps its compact lists |
+| 24 Dec 2026 | Muted text, red and amber slightly darker than the first brand colors | amber text had a contrast of 3.2:1, the minimum is 4.5:1 |
+| 24 Dec 2026 | Dashboard charts drawn when they come on screen; 10 database connections kept open | five charts at once froze the page for half a second; opening connections took up to 0.9 s |
 | 24 Dec 2026 | Arabic font as a file in the repo, limited to Arabic letters | Google's Arabic fonts also bring Latin letters, which would mix with Inter |
 
 ## Open questions / blockers

@@ -7,6 +7,7 @@ import { BidiText } from "@/components/bidi-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { WhenVisible } from "@/components/when-visible";
 import { cn } from "@/lib/utils";
 
 export type ChartTable = {
@@ -23,6 +24,8 @@ type ChartCardProps = {
   table: ChartTable;
   /** Shown instead of the chart when there is nothing to draw; false when there is. */
   empty: ReactNode;
+  /** The drawing's height in px: its place is kept until it is drawn. */
+  height: number;
   className?: string;
   children: ReactNode;
 };
@@ -31,7 +34,7 @@ type ChartCardProps = {
  * A chart with its title. "Voir en tableau" shows the same numbers and links as text: bars can't be
  * reached with a keyboard, and a screen reader only gets the summary.
  */
-export function ChartCard({ title, subtitle, summary, table, empty, className, children }: ChartCardProps) {
+export function ChartCard({ title, subtitle, summary, table, empty, height, className, children }: ChartCardProps) {
   const [asTable, setAsTable] = useState(false);
   const Icon = asTable ? BarChart3 : Table2;
   const toggleLabel = asTable ? "Voir le graphique" : "Voir en tableau";
@@ -56,7 +59,14 @@ export function ChartCard({ title, subtitle, summary, table, empty, className, c
         )}
       </CardHeader>
       <CardContent>
-        {empty || (asTable ? <DataTable {...table} /> : <div role="img" aria-label={summary}>{children}</div>)}
+        {empty ||
+          (asTable ? (
+            <DataTable {...table} />
+          ) : (
+            <div role="img" aria-label={summary}>
+              <WhenVisible height={height}>{children}</WhenVisible>
+            </div>
+          ))}
       </CardContent>
     </Card>
   );

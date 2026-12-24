@@ -48,12 +48,12 @@ Mizan AI is finished and deployed (https://mizan-sable-five.vercel.app). A senio
 - After each batch: Playwright tests, build and lint pass; after-screenshots of the pages you touched; tick the boxes in docs/06-ux-fixes.md; update docs/04-status.md; commit "fix(ux): <batch>"; then tell me exactly what to check in the browser.
 
 ## Definition of done
-- [ ] No clipped text or horizontal overflow at 375, 768, 1024 and 1440 px, with long names and Arabic text.
-- [ ] Arabic and French display correctly everywhere: file names, tables, mixed lines, AI output.
-- [ ] Every data view has loading, empty and error states; every action gives feedback; reversible actions can be undone.
-- [ ] Usable by keyboard throughout; Lighthouse accessibility ≥ 95 and performance ≥ 85 on the dashboard, case list and case detail.
-- [ ] Pages load in under 2 s on a warm server; a cold start never leaves a bare spinner.
-- [ ] No console errors; each role sees only what it is allowed to see.
+- [x] No clipped text or horizontal overflow at 375, 768, 1024 and 1440 px, with long names and Arabic text.
+- [x] Arabic and French display correctly everywhere: file names, tables, mixed lines, AI output.
+- [x] Every data view has loading, empty and error states; every action gives feedback; reversible actions can be undone.
+- [x] Usable by keyboard throughout; Lighthouse accessibility ≥ 95 and performance ≥ 85 on the dashboard, case list and case detail.
+- [ ] Pages load in under 2 s on a warm server; a cold start never leaves a bare spinner. *(24 Dec, local server: all but the admin's dashboard with every chart drawn, 2.2 s, and pages waiting for a file when the DNS failed. To measure on the live site; the waiting message was only tested with a simulated start)*
+- [x] No console errors; each role sees only what it is allowed to see.
 
 ---
 
@@ -170,7 +170,7 @@ Recommended: option 1.
   - the ratings of answers are stored but shown nowhere yet
 - **Checks:** 76 browser tests (25 smoke, 51 for batches 1 to 3, sign-ins included; the smoke flow now rates a real answer and opens its source at the passage, for the three roles), 136 unit tests, build and lint in both apps. 245 layout measures: no cut table, no sideways scroll, no console error. Case page figures compared with the full lists on 36 cases (3 roles): equal. A Word file with scripts, images and frames was tested against a real server: nothing left the browser. The PDF was seen in Edge only
 
-### Batch 4, done on 24 Dec (PR #36)
+### Batch 4, done on 24 Dec (merged and deployed, PR #36)
 - **10, N10.** Month tiles: time, short title ("Audience de plaidoirie" → "Plaidoirie") and the end of the case's reference when there is room; type, full title, case, court and room in the tooltip and the details. Week view: the title of a half-hour event is readable from 1024 px. New "Liste" view. Finished deadlines are hidden until "Échéances terminées" is ticked
 - **N3.** The list starts today; the days before are behind "Voir les jours passés", which says how many deadlines are late. Phone page of the busy test lawyer: about 2,500 px (4,900 to 12,500 before)
 - **13.** "Créer le client", "Créer le compte", "Ajouter l'audience / le rendez-vous / le rappel", "Ajouter l'échéance". No card repeats its tab's name. A deleted deadline comes back with "Annuler" (10 s)
@@ -184,3 +184,38 @@ Recommended: option 1.
   - phone numbers saved before aren't rewritten, only shown the same way
   - leaving the page (browser's "Back", closing the tab) doesn't ask before losing a filled form
 - **Checks:** 99 browser tests (25 smoke, 74 for batches 1 to 4, sign-ins included), 150 unit tests, build and lint in both apps. 245 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. The dashboard's two groups checked against the API for the admin and a lawyer
+
+### Batch 5, done on 24 Dec
+- **N9.** Up to 10 files at once, chosen or dropped anywhere on the window while the form is open. Each file shows its result; a refused one is named with the reason and can be sent again alone. With several files, each document takes its file's name, and the category and tags apply to all
+- **N5.** On a touch screen, buttons, fields, menus and tabs are 40 px high; small links on their own have a 40 px tap area. Nothing changes with a mouse
+- **N11.** Muted text, red and amber are slightly darker (at least 4.5:1, also on their light tint); the bell's number is beside the bell
+- **Dashboard speed:** its data is asked for at the same time as the user; each chart is drawn when it comes on screen; the backend keeps 10 database connections open
+- **Limits:**
+  - files are sent one after the other (the free server has little memory) and the AI reads one document at a time, about 10 s each
+  - titles can't be typed in the form for several files: "Modifier" on the document afterwards
+  - names inside a sentence (history) keep their size on a phone, and in the lists the whole row is the tap area
+  - a dashboard printed without scrolling shows grey blocks in place of the charts
+- **Checks:** 112 browser tests (25 smoke, 87 for batches 1 to 5, sign-ins included; one real upload failed on this computer's DNS and passed when run again), 150 unit tests, build and lint in both apps. 245 layout measures: no cut table, no cut text without a tooltip, no sideways scroll, no console error
+- **Lighthouse** (same settings as the baseline, but the computer ran at half its speed that evening, by Lighthouse's own benchmark): dashboard 62 / 64 / 65 before, 86 / 79 / 89 then 94 after; case page 93; case list 87 / 73 / 90. Accessibility 100 on the three pages. Blocking time of the dashboard: about 750 ms before, 100 to 300 after
+
+## Production readiness: proposals (24 Dec, waiting for Anas's OK, nothing built)
+Times are Claude Code's working time, tests included.
+
+| # | Proposal | What it does | Time |
+|---|---|---|---|
+| P1 | **"Premiers pas" card** on the admin's dashboard | Four steps with a tick when done: create the team, add a client, open a case, upload a document. Each opens the existing form. Goes away once all are done, or with "Masquer" | about 10 min |
+| P2 | **Change your own password** | Today only the admin sets passwords, so the admin knows everyone's. "Mon mot de passe" in the user menu (current one asked), and a new account must choose its own at the first sign-in | about 15 min |
+| P3 | **Import clients** from a CSV file (Excel: "Enregistrer sous") | Model to download, preview with the errors and the CIN or ICE already used, then one ordinary creation per line. Reading .xlsx directly would need a library | about 20 min |
+| P4 | **"Aide" page** in the user menu | The main tasks for each role, keyboard shortcuts, supported files, and "Contacter le support" (an address set in Vercel, like the demo account) | about 10 min |
+| P5 | **"Confidentialité" page**, open without signing in | What is stored and why, who receives it (Vercel, Render, MongoDB Atlas, Cloudinary, NVIDIA, Jina), access rule, rights and contact. For the demo: "données fictives uniquement" | about 10 min |
+
+The expired session message, also in the brief, was done in batch 2 (N4).
+
+**Recommended:** P1, P4 and P5 now (about 30 min): visible in the demo, and they touch nothing that works. P2 next, and before any real firm: it changes the sign-in, so not in the last days before the presentation. P3 when a firm has a list to import.
+
+**To decide with P4 and P5:** which contact address to show. It will be public.
+
+**What a page can't solve (law 09-08), before any real client file.** To confirm with the CNDP or a lawyer, the sources are summaries and not the law itself:
+- the firm must notify the CNDP before processing personal data; the CIN and sensitive data (health, offences) seem to need a prior authorization ([Upsilon Consulting](https://upsilon-consulting.com/cndp-loi-09-08-protection-donnees-personnelles-maroc/), [CNDP procedure](https://www.cndp.ma/wp-content/uploads/2025/07/CNDP_Procedure-de-Notification-des-traitements_20250724.pdf))
+- servers abroad count as a transfer, allowed towards countries with sufficient protection, otherwise with the CNDP's authorization ([Upsilon Consulting](https://upsilon-consulting.com/transfert-international-donnees-personnelles-maroc/)). All of Mizan's services are abroad
+- NVIDIA's and Jina's free APIs stay for demo data only: a contracted or self-hosted model first (already in the roadmap)

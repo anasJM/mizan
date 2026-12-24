@@ -10,6 +10,7 @@ import type { PickedCase } from "@/components/documents/case-picker";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
 import { FilterChip } from "@/components/filter-chip";
+import { useQuickCreate } from "@/components/layout/quick-create";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -85,6 +86,8 @@ export function DocumentsView({ fixedCase, canUpload, version, onUploaded }: Doc
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
+  // Several documents added with the top bar's "Nouveau".
+  const { documentsVersion } = useQuickCreate();
 
   // One string for the request: the same filters and page for the first load and the refreshes.
   // (The case id only, so a new `fixedCase` object with the same case doesn't refetch.)
@@ -113,7 +116,7 @@ export function DocumentsView({ fixedCase, canUpload, version, onUploaded }: Doc
         });
       });
     return () => controller.abort();
-  }, [listQuery, reloadKey, version]);
+  }, [listQuery, reloadKey, version, documentsVersion]);
 
   // A document on screen is still waiting for, or going through, its AI analysis.
   const analysing =
@@ -413,8 +416,12 @@ export function DocumentsView({ fixedCase, canUpload, version, onUploaded }: Doc
           open={uploadOpen}
           onOpenChange={setUploadOpen}
           fixedCase={fixedCase}
-          // From /documents: open the new document. From a case: stay and show it in the list.
-          onUploaded={(document) => (fixedCase ? onUploaded?.() : router.push(`/documents/${document.id}`))}
+          // One from /documents: open it. Several, or from a case: stay and show them in the list.
+          onUploaded={(documents) => {
+            if (fixedCase) onUploaded?.();
+            else if (documents.length === 1) router.push(`/documents/${documents[0].id}`);
+            else reload();
+          }}
         />
       )}
     </div>

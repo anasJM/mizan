@@ -23,7 +23,7 @@ export function CaseLine({ kase }: { kase: { reference: string; title: string } 
 
 export function HeaderLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-sm text-primary hover:underline">
+    <Link href={href} className="touch-link text-sm text-primary hover:underline">
       {children}
     </Link>
   );
