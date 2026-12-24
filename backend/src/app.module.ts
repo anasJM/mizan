@@ -28,6 +28,9 @@ import { UsersModule } from './modules/users/users.module.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
         uri: config.get('MONGODB_URI', { infer: true }),
+        // Kept open: a page like the dashboard sends about 15 queries at once, and opening a
+        // connection to Atlas takes several round trips (16 at once: 0.5 to 0.9 s, open: 0.07 s).
+        minPoolSize: 10,
       }),
     }),
     // Global guard: every route needs a signed-in user unless marked @Public().
