@@ -35,6 +35,9 @@ import { itemClass, itemTime, toCalendarItems, type CalendarItem } from "@/compo
 import { EventDetailsDialog } from "@/components/calendar/event-details-dialog";
 import { newDraft, toDraft, type EventDraft } from "@/components/calendar/event-draft";
 import { EventFormDialog } from "@/components/calendar/event-form-dialog";
+import { useQuickCreate } from "@/components/layout/quick-create";
+import { PageHeader } from "@/components/page-header";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { firmInstant, gridNow, toGridDate } from "@/lib/firm-time";
@@ -44,6 +47,10 @@ import { dayParam } from "@/lib/use-filter-params";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 type CalendarMode = "month" | "week";
+const MODES = [
+  { value: "month", label: "Mois" },
+  { value: "week", label: "Semaine" },
+] as const;
 
 const WEEK = { weekStartsOn: 1 } as const; // Monday
 const localizer = dateFnsLocalizer({
@@ -98,7 +105,9 @@ export function CalendarView() {
 
   // Days on screen, as text: the effect below runs again only when they change.
   const { firstDay, endDay } = visibleDays(mode, date);
-  const key = `${firstDay} ${endDay} ${reloadKey}`;
+  // `eventsVersion`: an event added with the top bar's "Nouveau".
+  const { eventsVersion } = useQuickCreate();
+  const key = `${firstDay} ${endDay} ${reloadKey} ${eventsVersion}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -135,6 +144,13 @@ export function CalendarView() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageHeader title="Calendrier">
+        <Button onClick={() => setForm({ open: true, event: null, draft: newDraft() })}>
+          <Plus data-icon="inline-start" aria-hidden="true" />
+          Nouvel événement
+        </Button>
+      </PageHeader>
+
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={() => setDate(gridNow())}>
           Aujourd&apos;hui
@@ -160,25 +176,7 @@ export function CalendarView() {
         </h2>
         {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />}
 
-        <div className="ml-auto flex w-full items-center gap-2 md:w-auto">
-          <div className="hidden rounded-lg border bg-card p-0.5 md:flex" role="group" aria-label="Affichage">
-            {(["month", "week"] as const).map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={mode === value ? "secondary" : "ghost"}
-                aria-pressed={mode === value}
-                onClick={() => setMode(value)}
-              >
-                {value === "month" ? "Mois" : "Semaine"}
-              </Button>
-            ))}
-          </div>
-          <Button className="w-full md:w-auto" onClick={() => setForm({ open: true, event: null, draft: newDraft() })}>
-            <Plus data-icon="inline-start" aria-hidden="true" />
-            Nouvel événement
-          </Button>
-        </div>
+        <SegmentedControl label="Affichage" options={MODES} value={mode} onChange={setMode} className="ml-auto hidden md:flex" />
       </div>
 
       {error && (
@@ -195,7 +193,7 @@ export function CalendarView() {
         !error && <CalendarList month={date} items={items} loading={loading} onSelect={setOpened} />
       ) : (
         <>
-          <div className="mizan-calendar h-[calc(100dvh-15rem)] min-h-[34rem]" aria-busy={loading}>
+          <div className="mizan-calendar h-[calc(100dvh-18.5rem)] min-h-[34rem]" aria-busy={loading}>
             <Calendar<CalendarItem>
               localizer={localizer}
               culture="fr"

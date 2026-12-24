@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
-import { SemanticSearchView } from "@/components/search/semantic-search-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Recherche · Mizan AI" };
-
-// Every role: results only come from the cases the user can access (checked by the backend).
+// The search by meaning is now a mode of the assistant. Old links and bookmarks still work.
 export default function SearchPage() {
-  return <SemanticSearchView />;
+  redirect("/assistant?mode=passages");
 }

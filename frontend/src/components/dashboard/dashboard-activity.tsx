@@ -13,9 +13,9 @@ export function DashboardActivity({ data: { activity, pendingDocuments } }: { da
   const hidden = pendingDocuments.total - pendingDocuments.items.length;
   return (
     <section aria-labelledby="dashboard-activity" className="flex flex-col gap-3">
-      <h3 id="dashboard-activity" className="text-base font-semibold">
+      <h2 id="dashboard-activity" className="text-base font-semibold">
         Activité récente
-      </h3>
+      </h2>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>

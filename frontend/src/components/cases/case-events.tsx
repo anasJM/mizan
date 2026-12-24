@@ -7,6 +7,7 @@ import { toCalendarItems, type CalendarItem } from "@/components/calendar/calend
 import { EventDetailsDialog } from "@/components/calendar/event-details-dialog";
 import { newDraft, type EventDraft } from "@/components/calendar/event-draft";
 import { EventFormDialog } from "@/components/calendar/event-form-dialog";
+import { useQuickCreate } from "@/components/layout/quick-create";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +31,8 @@ export function CaseEvents({ kase }: { kase: Case }) {
   const canManage = kase.permissions.manageEvents && kase.status !== "ARCHIVED";
   const [state, setState] = useState<EventsState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
+  // An event added with the top bar's "Nouveau" may be for this case.
+  const { eventsVersion } = useQuickCreate();
   const [opened, setOpened] = useState<CalendarItem | null>(null);
   const [form, setForm] = useState<{ open: boolean; event: CalendarEvent | null; draft: EventDraft }>(() => ({
     open: false,
@@ -47,7 +50,7 @@ export function CaseEvents({ kase }: { kase: Case }) {
         setState({ kind: "error", message: error instanceof ApiError ? error.message : "Une erreur est survenue." });
       });
     return () => controller.abort();
-  }, [kase.id, kase.status, reloadKey]);
+  }, [kase.id, kase.status, reloadKey, eventsVersion]);
 
   const reload = () => setReloadKey((key) => key + 1);
   const openForm = (event: CalendarEvent | null) =>

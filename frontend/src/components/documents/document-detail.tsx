@@ -171,7 +171,7 @@ export function DocumentDetail() {
         {backLink}
         <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">{notFound ? "Document introuvable" : state.message}</p>
+          <h1 className="font-medium">{notFound ? "Document introuvable" : state.message}</h1>
           {notFound ? (
             <p className="text-sm text-muted-foreground">
               Ce document n&apos;existe pas, a été supprimé, ou son dossier ne vous est pas assigné.
@@ -236,9 +236,9 @@ export function DocumentDetail() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h2 className="text-2xl font-semibold wrap-anywhere">
+          <h1 className="text-2xl font-semibold wrap-anywhere">
             <BidiText>{document.title}</BidiText>
-          </h2>
+          </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <DocumentStatusBadge status={document.processingStatus} />
             <FileName name={document.originalName} className="text-muted-foreground" />

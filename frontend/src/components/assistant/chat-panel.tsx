@@ -33,9 +33,14 @@ type PanelState =
 /** The question being answered, or that failed (nothing was saved: it can be sent again). */
 type Asking = { question: string; error: string | null };
 
+/** A question asked from the passages: this conversation starts with it. */
+export type FirstQuestion = { question: string; kase: PickedCase | null };
+
 type ChatPanelProps = {
   /** The conversation to open; null for a new one. Read once: the parent changes `key` to switch. */
   conversationId: string | null;
+  /** Read once too. */
+  first?: FirstQuestion;
   /** `startedHere`: this panel's first answer, so its conversation has just been created. */
   onAnswered: (conversationId: string, startedHere: boolean) => void;
   onNew: () => void;
@@ -45,13 +50,13 @@ type ChatPanelProps = {
  * One conversation: questions, answers with their sources, and the question box. A new
  * conversation can be limited to one case before its first question, not after.
  */
-export function ChatPanel({ conversationId, onAnswered, onNew }: ChatPanelProps) {
+export function ChatPanel({ conversationId, first, onAnswered, onNew }: ChatPanelProps) {
   const [openedId] = useState(conversationId);
   const [state, setState] = useState<PanelState>(
     openedId ? { kind: "loading" } : { kind: "ready", conversation: null, exchanges: [] },
   );
   const [retryKey, setRetryKey] = useState(0);
-  const [kase, setKase] = useState<PickedCase | null>(null);
+  const [kase, setKase] = useState<PickedCase | null>(first?.kase ?? null);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState<Asking | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
@@ -82,6 +87,15 @@ export function ChatPanel({ conversationId, onAnswered, onNew }: ChatPanelProps)
   }, [exchangeCount, asking]);
 
   const answering = asking !== null && asking.error === null;
+
+  // Sent once: React's development mode runs effects twice.
+  const firstQuestion = useRef(first?.question ?? null);
+  useEffect(() => {
+    const text = firstQuestion.current;
+    firstQuestion.current = null;
+    if (text) void ask(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the panel appears
+  }, []);
 
   /** Not aborted when the user leaves: the backend finishes and saves the answer anyway. */
   async function ask(text: string) {

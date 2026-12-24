@@ -27,15 +27,29 @@ type LoginValues = z.infer<typeof loginSchema>;
 const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL;
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
 
-/** Only same-site paths, so ?next= can't send the user to another site. */
+/**
+ * Only paths of this site, so a crafted ?next= can't send the user to another one. Read as the browser
+ * reads it: "/\other.site" and "/.//other.site" both leave the site although they start with "/".
+ */
 function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/tableau-de-bord";
+  const home = "/tableau-de-bord";
+  if (!next?.startsWith("/") || !URL.canParse(next, window.location.origin)) return home;
+  const url = new URL(next, window.location.origin);
+  if (url.origin !== window.location.origin || url.pathname.startsWith("//")) return home;
+  return url.pathname + url.search + url.hash;
 }
 
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
+  // From lib/api (the session ended while working) or proxy.ts (a link opened without being signed in).
+  const reason =
+    searchParams.get("session") === "expired"
+      ? "Votre session a expiré. Reconnectez-vous pour revenir à la page où vous étiez."
+      : searchParams.has("next")
+        ? "Connectez-vous pour ouvrir cette page."
+        : null;
   const {
     register,
     handleSubmit,
@@ -67,6 +81,12 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <FieldGroup>
+        {reason && !formError && (
+          <p role="status" className="rounded-lg border bg-muted/50 px-3 py-2 text-sm">
+            {reason}
+          </p>
+        )}
+
         <Field data-invalid={!!errors.email}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
           <Input

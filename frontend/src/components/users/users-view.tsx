@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, RefreshCw, Search, ShieldAlert, Users } from "lucide-react";
+import { Pencil, Plus, RefreshCw, ShieldAlert, Users } from "lucide-react";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { BidiText } from "@/components/bidi-text";
+import { ListPagination, ListSearch, ListSummary } from "@/components/data-list";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   LIST_TABLE,
@@ -23,6 +24,7 @@ import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { api, ApiError } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/labels";
 import type { Paginated, User } from "@/lib/types";
+import { useListParams } from "@/lib/use-list-params";
 
 const PAGE_SIZE = 20;
 
@@ -43,23 +45,12 @@ type ListState =
 /** /utilisateurs: admin-only list of accounts with create, edit, deactivate. */
 export function UsersView() {
   const { user: currentUser } = useCurrentUser();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const { search, setSearch, query, page, setPage } = useListParams();
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
   const isAdmin = currentUser.role === "ADMIN";
-
-  // Search 300 ms after the last keystroke, from page 1.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -89,7 +80,7 @@ export function UsersView() {
     return (
       <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
         <ShieldAlert className="size-8 text-muted-foreground" aria-hidden="true" />
-        <p className="font-medium">Accès réservé aux administrateurs</p>
+        <h1 className="font-medium">Accès réservé aux administrateurs</h1>
       </div>
     );
   }
@@ -106,26 +97,24 @@ export function UsersView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full sm:max-w-xs">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Rechercher par nom ou email"
-            aria-label="Rechercher un utilisateur"
-            className="pl-8"
-          />
-        </div>
-        <Button className="w-full sm:w-auto" onClick={openCreate}>
+      <PageHeader title="Utilisateurs">
+        <Button onClick={openCreate}>
           <Plus data-icon="inline-start" aria-hidden="true" />
           Nouvel utilisateur
         </Button>
-      </div>
+      </PageHeader>
+
+      <ListSearch
+        value={search}
+        onChange={setSearch}
+        label="Rechercher un utilisateur"
+        placeholder="Rechercher par nom ou email"
+      />
+
+      <ListSummary
+        total={state.kind === "ready" ? state.result.total : state.kind === "loading" ? null : undefined}
+        noun={{ one: "utilisateur", many: "utilisateurs" }}
+      />
 
       <div className="rounded-lg border bg-card">
         <Table className={noRows ? undefined : LIST_TABLE}>
@@ -231,26 +220,8 @@ export function UsersView() {
         </Table>
       </div>
 
-      {state.kind === "ready" && state.result.total > PAGE_SIZE && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Page {page} sur {Math.ceil(state.result.total / PAGE_SIZE)} · {state.result.total}{" "}
-            utilisateurs
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Précédent
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page * PAGE_SIZE >= state.result.total}
-              onClick={() => setPage(page + 1)}
-            >
-              Suivant
-            </Button>
-          </div>
-        </div>
+      {state.kind === "ready" && (
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={state.result.total} onPage={setPage} />
       )}
 
       <UserFormDialog

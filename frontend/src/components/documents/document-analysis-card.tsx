@@ -157,7 +157,7 @@ function AnalysisResult({
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs text-muted-foreground">Catégorie détectée</h3>
+        <h2 className="text-xs text-muted-foreground">Catégorie détectée</h2>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{DOCUMENT_CATEGORY_LABELS[analysis.category]}</span>
           <span className="text-muted-foreground">· confiance {confidence} %</span>
@@ -171,7 +171,7 @@ function AnalysisResult({
       </section>
 
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs text-muted-foreground">Résumé</h3>
+        <h2 className="text-xs text-muted-foreground">Résumé</h2>
         <p className="leading-relaxed whitespace-pre-line" dir={textDir}>
           {analysis.summary}
         </p>
@@ -179,7 +179,7 @@ function AnalysisResult({
 
       {analysis.keyPoints.length > 0 && (
         <section className="flex flex-col gap-1.5">
-          <h3 className="text-xs text-muted-foreground">Points clés</h3>
+          <h2 className="text-xs text-muted-foreground">Points clés</h2>
           <ul className="flex list-disc flex-col gap-1 ps-5" dir={textDir}>
             {analysis.keyPoints.map((point, index) => (
               <li key={index}>{point}</li>

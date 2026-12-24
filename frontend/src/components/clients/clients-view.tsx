@@ -1,14 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Contact, Plus, RefreshCw, Search } from "lucide-react";
+import { Contact, Plus, RefreshCw } from "lucide-react";
 import { BidiText } from "@/components/bidi-text";
+import { SelectAllCheckbox, useSelection } from "@/components/bulk-actions";
 import { ClientFormDialog } from "@/components/clients/client-form-dialog";
+import { ClientsBulkBar } from "@/components/clients/clients-bulk-bar";
+import { ListPagination, ListSearch, ListSummary, SortableHead } from "@/components/data-list";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -30,29 +34,44 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { CLIENT_STATUS_LABELS, CLIENT_TYPE_LABELS, CLIENT_TYPES } from "@/lib/labels";
-import type { Client, ClientType, Paginated } from "@/lib/types";
+import type { Client, Paginated } from "@/lib/types";
+import { oneOf } from "@/lib/use-filter-params";
+import { useListParams, type Sort } from "@/lib/use-list-params";
 
 const PAGE_SIZE = 20;
 
 type StatusFilter = "ACTIVE" | "ARCHIVED" | "ALL";
-type TypeFilter = ClientType | "ALL";
+const DEFAULT_STATUS: StatusFilter = "ACTIVE";
+const ALL_TYPES = "ALL";
 
 const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
   ACTIVE: "Clients actifs",
   ARCHIVED: "Clients archivés",
   ALL: "Tous les clients",
 };
+const STATUS_FILTERS = Object.keys(STATUS_FILTER_LABELS) as StatusFilter[];
 
 // One entry per column. The type is under the name until it has its own column (1280 px), and so is
 // the city on a phone; the last update comes last (1400 px).
-const NAME_CELL = `pl-4 ${MAIN_CELL}`;
+const SELECT_CELL = "hidden pl-4 md:table-cell md:w-11";
+const NAME_CELL = `pl-4 md:pl-2 ${MAIN_CELL}`;
 const TYPE_CELL = "hidden xl:table-cell xl:w-38";
-const CONTACT_CELL = "hidden md:table-cell md:w-56";
+const CONTACT_CELL = "hidden md:table-cell md:w-52";
 const CITY_CELL = "hidden md:table-cell md:w-32";
 const STATUS_CELL = "pr-4 md:w-26 min-[87.5rem]:pr-2";
 const UPDATED_CELL = "hidden pr-4 min-[87.5rem]:table-cell min-[87.5rem]:w-30";
-const COLUMN_CLASSES = [NAME_CELL, TYPE_CELL, CONTACT_CELL, CITY_CELL, STATUS_CELL, UPDATED_CELL];
+const COLUMN_CLASSES = [SELECT_CELL, NAME_CELL, TYPE_CELL, CONTACT_CELL, CITY_CELL, STATUS_CELL, UPDATED_CELL];
 const COLUMNS = COLUMN_CLASSES.length;
+
+const SORTS = ["name", "city", "updatedAt"] as const;
+type ClientSort = (typeof SORTS)[number];
+const SORT_OPTIONS: { value: Sort<ClientSort>; label: string }[] = [
+  { value: "name", label: "Nom (A à Z)" },
+  { value: "-name", label: "Nom (Z à A)" },
+  { value: "city", label: "Ville (A à Z)" },
+  { value: "-city", label: "Ville (Z à A)" },
+  { value: "updatedAt", label: "Modification la plus ancienne" },
+];
 
 type ListState =
   | { kind: "loading" }
@@ -62,33 +81,25 @@ type ListState =
 /** /clients: shared client list with search, filters and creation. */
 export function ClientsView() {
   const router = useRouter();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("ACTIVE");
-  const [type, setType] = useState<TypeFilter>("ALL");
-  const [page, setPage] = useState(1);
+  const { filters, setFilters, search, setSearch, query, page, setPage, sort, setSort } = useListParams({ sorts: SORTS });
+  const status = oneOf(filters.get("status"), STATUS_FILTERS) ?? DEFAULT_STATUS;
+  const type = oneOf(filters.get("type"), CLIENT_TYPES);
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  // Search 300 ms after the last keystroke, from page 1.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), status });
+  if (query) params.set("q", query);
+  if (sort) params.set("sort", sort);
+  if (type) params.set("type", type);
+  const listQuery = params.toString();
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), status });
-    if (query) params.set("q", query);
-    if (type !== "ALL") params.set("type", type);
     // Loading state before each fetch is intended.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ kind: "loading" });
-    api<Paginated<Client>>(`/clients?${params}`, { signal: controller.signal })
+    api<Paginated<Client>>(`/clients?${listQuery}`, { signal: controller.signal })
       .then((result) => setState({ kind: "ready", result }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -98,86 +109,103 @@ export function ClientsView() {
         });
       });
     return () => controller.abort();
-  }, [page, query, status, type, reloadKey]);
+  }, [listQuery, reloadKey]);
 
-  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const reload = () => setReloadKey((key) => key + 1);
   // Their single cell spans the hidden columns too, which a fixed table would make room for.
   const noRows = state.kind === "error" || (state.kind === "ready" && state.result.data.length === 0);
-  const filtered = query !== "" || type !== "ALL" || status !== "ACTIVE";
+  const filtered = query !== "" || type !== null || status !== DEFAULT_STATUS;
+  const rows = state.kind === "ready" ? state.result.data : [];
+  const { selected, toggle, toggleAll, clear } = useSelection(listQuery, rows);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              dir="auto"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nom, CIN, ICE, email, téléphone…"
-              aria-label="Rechercher un client"
-              className="pl-8"
-            />
-          </div>
-          <Select
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value as StatusFilter);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(STATUS_FILTER_LABELS) as StatusFilter[]).map((value) => (
-                <SelectItem key={value} value={value}>
-                  {STATUS_FILTER_LABELS[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={type}
-            onValueChange={(value) => {
-              setType(value as TypeFilter);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger aria-label="Filtrer par type" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Tous les types</SelectItem>
-              {CLIENT_TYPES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {CLIENT_TYPE_LABELS[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button className="w-full sm:w-auto" onClick={() => setDialogOpen(true)}>
+      <PageHeader title="Clients">
+        <Button onClick={() => setDialogOpen(true)}>
           <Plus data-icon="inline-start" aria-hidden="true" />
           Nouveau client
         </Button>
+      </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <ListSearch
+          value={search}
+          onChange={setSearch}
+          label="Rechercher un client"
+          placeholder="Nom, CIN, ICE, email, téléphone…"
+        />
+        <Select
+          value={status}
+          onValueChange={(value) => setFilters({ status: value === DEFAULT_STATUS ? null : value })}
+        >
+          <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUS_FILTERS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {STATUS_FILTER_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={type ?? ALL_TYPES}
+          onValueChange={(value) => setFilters({ type: value === ALL_TYPES ? null : value })}
+        >
+          <SelectTrigger aria-label="Filtrer par type" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_TYPES}>Tous les types</SelectItem>
+            {CLIENT_TYPES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {CLIENT_TYPE_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+
+      {selected.length > 0 ? (
+        <ClientsBulkBar
+          selected={selected}
+          onClear={clear}
+          onDone={() => {
+            clear();
+            reload();
+          }}
+        />
+      ) : (
+        <ListSummary
+          total={state.kind === "ready" ? state.result.total : state.kind === "loading" ? null : undefined}
+          noun={{ one: "client", many: "clients" }}
+          sort={sort}
+          onSort={setSort}
+          sortOptions={SORT_OPTIONS}
+          defaultLabel="Dernière modification"
+        />
+      )}
 
       <div className="rounded-lg border bg-card">
         <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
-              <TableHead className={NAME_CELL}>Nom</TableHead>
+              <TableHead className={SELECT_CELL}>
+                <SelectAllCheckbox selected={selected.length} total={rows.length} onChange={toggleAll} />
+              </TableHead>
+              <SortableHead field="name" sort={sort} onSort={setSort} className={NAME_CELL}>
+                Nom
+              </SortableHead>
               <TableHead className={TYPE_CELL}>Type</TableHead>
               <TableHead className={CONTACT_CELL}>Contact</TableHead>
-              <TableHead className={CITY_CELL}>Ville</TableHead>
+              <SortableHead field="city" sort={sort} onSort={setSort} className={CITY_CELL}>
+                Ville
+              </SortableHead>
               <TableHead className={STATUS_CELL}>Statut</TableHead>
-              <TableHead className={UPDATED_CELL}>Mis à jour</TableHead>
+              <SortableHead field="updatedAt" defaultSort="-updatedAt" sort={sort} onSort={setSort} className={UPDATED_CELL}>
+                Mis à jour
+              </SortableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -225,8 +253,16 @@ export function ClientsView() {
                   <TableRow
                     key={client.id}
                     className="cursor-pointer"
+                    data-state={selected.includes(client) ? "selected" : undefined}
                     onClick={() => router.push(`/clients/${client.id}`)}
                   >
+                    <TableCell className={`cursor-default ${SELECT_CELL}`} onClick={(event) => event.stopPropagation()}>
+                      <Checkbox
+                        aria-label={`Sélectionner ${client.displayName}`}
+                        checked={selected.includes(client)}
+                        onCheckedChange={() => toggle(client.id)}
+                      />
+                    </TableCell>
                     <TableCell className={NAME_CELL}>
                       <Link
                         href={`/clients/${client.id}`}
@@ -286,25 +322,8 @@ export function ClientsView() {
         </Table>
       </div>
 
-      {state.kind === "ready" && state.result.total > PAGE_SIZE && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Page {page} sur {Math.ceil(state.result.total / PAGE_SIZE)} · {state.result.total} clients
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Précédent
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page * PAGE_SIZE >= state.result.total}
-              onClick={() => setPage(page + 1)}
-            >
-              Suivant
-            </Button>
-          </div>
-        </div>
+      {state.kind === "ready" && (
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={state.result.total} onPage={setPage} />
       )}
 
       <ClientFormDialog

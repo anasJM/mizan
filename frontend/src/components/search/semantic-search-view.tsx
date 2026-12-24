@@ -33,12 +33,17 @@ type SearchState =
   | { kind: "ready"; response: SemanticSearchResponse };
 
 /**
- * Semantic search: passages close in meaning to the question, in French or Arabic (a French
+ * The "Passages" mode of the assistant (semantic search): passages close in meaning to the question, in French or Arabic (a French
  * question finds an Arabic passage), only in the user's cases. Runs on submit, not on every
  * keystroke: each search costs an AI call. The question is never put in the URL (the backend
  * takes it in a POST body, to keep it out of logs and history).
  */
-export function SemanticSearchView() {
+export function SemanticSearchView({
+  onAsk,
+}: {
+  /** "Demander une réponse": the same question, to the assistant. */
+  onAsk: (request: { question: string; kase: PickedCase | null }) => void;
+}) {
   const [question, setQuestion] = useState("");
   const [kase, setKase] = useState<PickedCase | null>(null);
   const [state, setState] = useState<SearchState>({ kind: "idle" });
@@ -94,7 +99,7 @@ export function SemanticSearchView() {
               maxLength={MAX_QUERY_LENGTH}
               onChange={(event) => setQuestion(event.target.value)}
               placeholder="Posez une question ou décrivez ce que vous cherchez (français ou arabe)…"
-              aria-label="Question"
+              aria-label="Passages à retrouver"
               className="pl-8"
             />
           </div>
@@ -133,6 +138,7 @@ export function SemanticSearchView() {
           void run({ q: example, kase });
         }}
         onRetry={() => last && void run(last)}
+        onAsk={() => last && onAsk({ question: last.q, kase: last.kase })}
       />
     </div>
   );
@@ -142,17 +148,19 @@ function SearchBody({
   state,
   onExample,
   onRetry,
+  onAsk,
 }: {
   state: SearchState;
   onExample: (example: string) => void;
   onRetry: () => void;
+  onAsk: () => void;
 }) {
   if (state.kind === "idle") {
     return (
       <div className="flex flex-col items-center gap-4 py-10 text-center">
         <Sparkles className="size-6 text-primary" aria-hidden="true" />
         <div className="flex max-w-xl flex-col gap-1">
-          <p className="font-medium">Recherche par le sens dans vos documents</p>
+          <p className="font-medium">Retrouvez les passages de vos documents</p>
           <p className="text-sm text-muted-foreground">
             L&apos;IA retrouve les passages qui répondent à votre question, même formulés autrement ou
             dans une autre langue : une question en français trouve aussi les documents en arabe.
@@ -231,14 +239,20 @@ function SearchBody({
         <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-12 text-center">
           <FileSearch className="size-6 text-muted-foreground" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">
-            Aucun passage ne correspond à cette question. Essayez d&apos;autres mots, ou tous vos dossiers.
+            Aucun passage ne correspond à cette recherche. Essayez d&apos;autres mots, ou tous vos dossiers.
           </p>
         </div>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {results.length === 1 ? "1 document" : `${results.length} documents`}, du plus au moins pertinent
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {results.length === 1 ? "1 document" : `${results.length} documents`}, du plus au moins pertinent
+            </p>
+            <Button variant="outline" size="sm" onClick={onAsk}>
+              <Sparkles data-icon="inline-start" aria-hidden="true" />
+              Demander une réponse à l&apos;assistant
+            </Button>
+          </div>
           {results.map((hit) => (
             <ResultCard key={hit.document.id} hit={hit} />
           ))}

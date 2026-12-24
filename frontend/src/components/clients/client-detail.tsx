@@ -90,7 +90,7 @@ export function ClientDetail() {
         {backLink}
         <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">{notFound ? "Client introuvable" : state.message}</p>
+          <h1 className="font-medium">{notFound ? "Client introuvable" : state.message}</h1>
           {notFound ? (
             <p className="text-sm text-muted-foreground">Ce client n&apos;existe pas ou plus.</p>
           ) : (
@@ -137,9 +137,9 @@ export function ClientDetail() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h2 className="text-2xl font-semibold wrap-anywhere">
+          <h1 className="text-2xl font-semibold wrap-anywhere">
             <BidiText>{client.displayName}</BidiText>
-          </h2>
+          </h1>
           <div className="flex gap-2">
             <Badge variant="outline">{CLIENT_TYPE_LABELS[client.type]}</Badge>
             <Badge variant={archived ? "secondary" : "success"}>{CLIENT_STATUS_LABELS[client.status]}</Badge>

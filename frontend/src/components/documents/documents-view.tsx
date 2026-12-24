@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, FileType2, RefreshCw, Search, Upload } from "lucide-react";
+import { FileText, FileType2, RefreshCw, Upload } from "lucide-react";
 import { BidiText, FileName } from "@/components/bidi-text";
+import { ListPagination, ListSearch, ListSummary, SortableHead } from "@/components/data-list";
 import type { PickedCase } from "@/components/documents/case-picker";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
 import { FilterChip } from "@/components/filter-chip";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,7 +25,8 @@ import {
   PROCESSING_STATUSES,
 } from "@/lib/labels";
 import type { DocumentListItem, Paginated } from "@/lib/types";
-import { dayParam, oneOf, useFilterParams } from "@/lib/use-filter-params";
+import { dayParam, oneOf } from "@/lib/use-filter-params";
+import { useListParams, type Sort } from "@/lib/use-list-params";
 
 const PAGE_SIZE = 20;
 const ALL = "ALL";
@@ -36,6 +38,15 @@ const CATEGORY_CELL = "hidden xl:table-cell xl:w-43";
 const TAGS_CELL = "hidden min-[87.5rem]:table-cell min-[87.5rem]:w-40";
 const STATUS_CELL = "pr-4 md:w-40 xl:pr-2";
 const DATE_CELL = "hidden pr-4 xl:table-cell xl:w-30";
+
+const SORTS = ["title", "createdAt"] as const;
+type DocumentSort = (typeof SORTS)[number];
+const SORT_OPTIONS: { value: Sort<DocumentSort>; label: string }[] = [
+  { value: "createdAt", label: "Ajout le plus ancien" },
+  { value: "title", label: "Titre (A à Z)" },
+  { value: "-title", label: "Titre (Z à A)" },
+];
+
 const LIST_POLL_INTERVAL_MS = 5_000;
 /** 36 × 5 s = 3 minutes of visible polling. */
 const LIST_POLL_MAX_TRIES = 36;
@@ -59,33 +70,24 @@ type DocumentsViewProps = {
  */
 export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
   const router = useRouter();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useFilterParams(!fixedCase);
+  const { filters, setFilters, search, setSearch, query, page, setPage, sort, setSort } = useListParams({
+    inUrl: !fixedCase,
+    sorts: SORTS,
+  });
   const category = oneOf(filters.get("category"), DOCUMENT_CATEGORIES);
   const status = oneOf(filters.get("status"), PROCESSING_STATUSES);
   const tag = filters.get("tag");
   const analyzedFrom = dayParam(filters.get("analyzedFrom"));
-  // The page belongs to these filters: other ones, from a menu or a link, start again at page 1.
-  const filterKey = [query, category, status, tag, analyzedFrom].join("\n");
-  const [pageState, setPageState] = useState({ filterKey, page: 1 });
-  const page = pageState.filterKey === filterKey ? pageState.page : 1;
-  const setPage = (next: number) => setPageState({ filterKey, page: next });
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
-
-  // Search 300 ms after the last keystroke.
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
 
   // One string for the request: the same filters and page for the first load and the refreshes.
   // (The case id only, so a new `fixedCase` object with the same case doesn't refetch.)
   const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
   if (fixedCase?.id) params.set("case", fixedCase.id);
   if (query) params.set("q", query);
+  if (sort) params.set("sort", sort);
   if (category) params.set("category", category);
   if (status) params.set("status", status);
   if (tag) params.set("tag", tag);
@@ -162,92 +164,98 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
   const noRows = state.kind === "error" || (state.kind === "ready" && state.result.data.length === 0);
   const filtered = query !== "" || Boolean(category || status || tag || analyzedFrom);
   const columns = fixedCase ? 5 : 6;
+  const uploadButton = canUpload && (
+    <Button onClick={() => setUploadOpen(true)}>
+      <Upload data-icon="inline-start" aria-hidden="true" />
+      Téléverser
+    </Button>
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              dir="auto"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Mots du titre, des tags ou du texte…"
-              aria-label="Rechercher dans les documents"
-              className="pl-8"
-            />
+      {!fixedCase && <PageHeader title="Documents">{uploadButton}</PageHeader>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <ListSearch
+          value={search}
+          onChange={setSearch}
+          label="Rechercher dans les documents"
+          placeholder="Mots du titre, des tags ou du texte…"
+        />
+        <Select
+          value={category ?? ALL}
+          onValueChange={(value) => setFilters({ category: value === ALL ? null : value })}
+        >
+          <SelectTrigger aria-label="Filtrer par catégorie" className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Toutes catégories</SelectItem>
+            {DOCUMENT_CATEGORIES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {DOCUMENT_CATEGORY_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={status ?? ALL}
+          onValueChange={(value) => setFilters({ status: value === ALL ? null : value })}
+        >
+          <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-40 sm:flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Tous statuts</SelectItem>
+            {PROCESSING_STATUSES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {PROCESSING_STATUS_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {(tag || analyzedFrom) && (
+          // Their own line on a phone, so they don't squeeze the menus.
+          <div className="flex w-full flex-wrap gap-2 sm:contents">
+            {tag && (
+              <FilterChip removeLabel="Retirer le filtre par tag" onRemove={() => setFilters({ tag: null })}>
+                Tag : {tag}
+              </FilterChip>
+            )}
+            {analyzedFrom && (
+              <FilterChip removeLabel="Retirer le filtre par date d'analyse" onRemove={() => setFilters({ analyzedFrom: null })}>
+                Analysés depuis le {formatDay(analyzedFrom)}
+              </FilterChip>
+            )}
           </div>
-          <Select
-            value={category ?? ALL}
-            onValueChange={(value) => setFilters({ category: value === ALL ? null : value })}
-          >
-            <SelectTrigger aria-label="Filtrer par catégorie" className="min-w-0 flex-1 sm:w-48 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Toutes catégories</SelectItem>
-              {DOCUMENT_CATEGORIES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {DOCUMENT_CATEGORY_LABELS[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={status ?? ALL}
-            onValueChange={(value) => setFilters({ status: value === ALL ? null : value })}
-          >
-            <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-40 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Tous statuts</SelectItem>
-              {PROCESSING_STATUSES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {PROCESSING_STATUS_LABELS[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {(tag || analyzedFrom) && (
-            // Their own line on a phone, so they don't squeeze the menus.
-            <div className="flex w-full flex-wrap gap-2 sm:contents">
-              {tag && (
-                <FilterChip removeLabel="Retirer le filtre par tag" onRemove={() => setFilters({ tag: null })}>
-                  Tag : {tag}
-                </FilterChip>
-              )}
-              {analyzedFrom && (
-                <FilterChip removeLabel="Retirer le filtre par date d'analyse" onRemove={() => setFilters({ analyzedFrom: null })}>
-                  Analysés depuis le {formatDay(analyzedFrom)}
-                </FilterChip>
-              )}
-            </div>
-          )}
-        </div>
-        {canUpload && (
-          <Button className="w-full sm:w-auto" onClick={() => setUploadOpen(true)}>
-            <Upload data-icon="inline-start" aria-hidden="true" />
-            Téléverser
-          </Button>
         )}
+        {/* On a case, the page's header is the case's: the button stays with its list. */}
+        {fixedCase && uploadButton && <div className="ml-auto">{uploadButton}</div>}
       </div>
+
+      <ListSummary
+        total={state.kind === "ready" ? state.result.total : state.kind === "loading" ? null : undefined}
+        noun={{ one: "document", many: "documents" }}
+        sort={sort}
+        onSort={setSort}
+        sortOptions={SORT_OPTIONS}
+        defaultLabel="Ajout le plus récent"
+      />
 
       <div className="rounded-lg border bg-card">
         <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
-              <TableHead className={TITLE_CELL}>Document</TableHead>
+              <SortableHead field="title" sort={sort} onSort={setSort} className={TITLE_CELL}>
+                Document
+              </SortableHead>
               {!fixedCase && <TableHead className={CASE_CELL}>Dossier</TableHead>}
               <TableHead className={CATEGORY_CELL}>Catégorie</TableHead>
               <TableHead className={TAGS_CELL}>Tags</TableHead>
               <TableHead className={STATUS_CELL}>Statut</TableHead>
-              <TableHead className={DATE_CELL}>Ajouté le</TableHead>
+              <SortableHead field="createdAt" defaultSort="-createdAt" sort={sort} onSort={setSort} className={DATE_CELL}>
+                Ajouté le
+              </SortableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -392,25 +400,8 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
         </Table>
       </div>
 
-      {state.kind === "ready" && state.result.total > PAGE_SIZE && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Page {page} sur {Math.ceil(state.result.total / PAGE_SIZE)} · {state.result.total} documents
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Précédent
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page * PAGE_SIZE >= state.result.total}
-              onClick={() => setPage(page + 1)}
-            >
-              Suivant
-            </Button>
-          </div>
-        </div>
+      {state.kind === "ready" && (
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={state.result.total} onPage={setPage} />
       )}
 
       {canUpload && (
