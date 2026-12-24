@@ -27,7 +27,7 @@ test.describe("server waking up", () => {
     await page.goto("/login");
     await expect(page.getByText(NOTICE)).toHaveCount(0);
     await page.getByLabel("Email").fill("personne@mizan.test");
-    await page.getByLabel("Mot de passe").fill("incorrect");
+    await page.getByLabel("Mot de passe", { exact: true }).fill("incorrect");
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page.getByRole("button", { name: "Connexion…" })).toBeDisabled();
     await expect(page.getByText(NOTICE)).toBeVisible({ timeout: 4_500 });

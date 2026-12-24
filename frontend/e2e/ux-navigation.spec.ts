@@ -415,6 +415,8 @@ test("after signing in, a crafted link can't lead to another site", async ({ pag
     ["https://other.example/a", "/tableau-de-bord"],
     ["/dossiers?status=ALL", "/dossiers?status=ALL"],
   ]) {
+    // Leave the app first: a dashboard still loading without its cookie would go to /login by itself.
+    await page.goto("about:blank");
     await context.clearCookies();
     await page.goto(`/login?next=${encodeURIComponent(next)}`);
     await page.getByLabel("Email").fill("test@mizan.test");
