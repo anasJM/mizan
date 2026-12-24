@@ -185,7 +185,7 @@ Recommended: option 1.
   - leaving the page (browser's "Back", closing the tab) doesn't ask before losing a filled form
 - **Checks:** 99 browser tests (25 smoke, 74 for batches 1 to 4, sign-ins included), 150 unit tests, build and lint in both apps. 245 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. The dashboard's two groups checked against the API for the admin and a lawyer
 
-### Batch 5, done on 24 Dec
+### Batch 5, done on 24 Dec (PR #37)
 - **N9.** Up to 10 files at once, chosen or dropped anywhere on the window while the form is open. Each file shows its result; a refused one is named with the reason and can be sent again alone. With several files, each document takes its file's name, and the category and tags apply to all
 - **N5.** On a touch screen, buttons, fields, menus and tabs are 40 px high; small links on their own have a 40 px tap area. Nothing changes with a mouse
 - **N11.** Muted text, red and amber are slightly darker (at least 4.5:1, also on their light tint); the bell's number is beside the bell
