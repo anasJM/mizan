@@ -52,7 +52,7 @@ Mizan AI is finished and deployed (https://mizan-sable-five.vercel.app). A senio
 - [x] Arabic and French display correctly everywhere: file names, tables, mixed lines, AI output.
 - [x] Every data view has loading, empty and error states; every action gives feedback; reversible actions can be undone.
 - [x] Usable by keyboard throughout; Lighthouse accessibility ≥ 95 and performance ≥ 85 on the dashboard, case list and case detail.
-- [ ] Pages load in under 2 s on a warm server; a cold start never leaves a bare spinner. *(24 Dec, local server: all but the admin's dashboard with every chart drawn, 2.2 s, and pages waiting for a file when the DNS failed. To measure on the live site; the waiting message was only tested with a simulated start)*
+- [ ] Pages load in under 2 s on a warm server; a cold start never leaves a bare spinner. *(24 Dec, local server: all but the admin's dashboard with every chart drawn, 2.2 s, and pages waiting for a file when the DNS failed. Live site, demo account, 6 loads each: dashboard 1.7 to 2.2 s, case list 2.4 to 3.4 s, case page 2.4 to 3.1 s, documents 2.3 to 3.1 s. The lists and the case page wait about 0.5 s for `GET /auth/me` before asking for their data: the dashboard no longer does; the waiting message was only tested with a simulated start)*
 - [x] No console errors; each role sees only what it is allowed to see.
 
 ---
@@ -185,7 +185,7 @@ Recommended: option 1.
   - leaving the page (browser's "Back", closing the tab) doesn't ask before losing a filled form
 - **Checks:** 99 browser tests (25 smoke, 74 for batches 1 to 4, sign-ins included), 150 unit tests, build and lint in both apps. 245 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. The dashboard's two groups checked against the API for the admin and a lawyer
 
-### Batch 5, done on 24 Dec (PR #37)
+### Batch 5, done on 24 Dec (merged and deployed, PR #37)
 - **N9.** Up to 10 files at once, chosen or dropped anywhere on the window while the form is open. Each file shows its result; a refused one is named with the reason and can be sent again alone. With several files, each document takes its file's name, and the category and tags apply to all
 - **N5.** On a touch screen, buttons, fields, menus and tabs are 40 px high; small links on their own have a 40 px tap area. Nothing changes with a mouse
 - **N11.** Muted text, red and amber are slightly darker (at least 4.5:1, also on their light tint); the bell's number is beside the bell

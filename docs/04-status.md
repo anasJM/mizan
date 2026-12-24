@@ -149,10 +149,14 @@
 - **UX fixes, batch 3 "Case and document"** (PR #35, merged and deployed 24 Dec, checked on the live site with the demo account): case page with next hearing, deadline, team and quick actions on every tab; document shown next to its analysis, French summary of Arabic documents; passages and sources open the document at the highlighted passage; assistant with copy, rating and a foldable column. Checks and limits at the end of `docs/06-ux-fixes.md`
 - **UX fixes, batch 4 "Calendar and polish"** (PR #36, merged and deployed 24 Dec, checked on the live site with the demo account): readable calendar tiles, "Liste" view starting today, court and room on hearings; dashboard with today first on a phone and the coming deadlines always shown; client form (used CIN or ICE, phone format, "Créer et ouvrir un dossier"); forms ask before losing what was typed; a deleted deadline can be brought back. Also fixed: requests that failed now and then with a 500 after a pause of a few seconds. Checks and limits at the end of `docs/06-ux-fixes.md`
 
-- **UX fixes, batch 5 "Last details"** (PR #37, merged 24 Dec): upload of up to 10 files with drag and drop and a result per file, 40 px buttons and fields on touch screens, darker muted text, red and amber, faster dashboard. Checks and limits in `docs/06-ux-fixes.md`
+- **UX fixes, batch 5 "Last details"** (PR #37, merged and deployed 24 Dec, checked on the live site with the demo account): upload of up to 10 files with drag and drop and a result per file, 40 px buttons and fields on touch screens, darker muted text, red and amber, faster dashboard. Checks and limits in `docs/06-ux-fixes.md`
 
 ## Current feature (in progress)
-**UX fixes:** the 5 batches are merged. The production-readiness proposals (P1 to P5, end of `docs/06-ux-fixes.md`) wait for Anas's OK; nothing of them is built. Two clicks of the demo script changed (already updated): in step 3 the button says "Ajouter l'audience", in step 4 a source opens the document. The pictures in the slides and the README show the old top bar, calendar, dashboard, case and document pages: take them again before the video.
+**UX fixes:** the 5 batches are merged and live. Waiting for Anas's answer, nothing built yet:
+- the production-readiness proposals P1 to P5 (end of `docs/06-ux-fixes.md`). Recommended now: P1 "Premiers pas", P4 "Aide", P5 "Confidentialité" (about 30 min). P4 and P5 need a public contact address
+- faster lists and case pages on the live site: 2.3 to 3.1 s today, the target is 2 s. Ask for their data at the same time as the user, like the dashboard (about 10 min, about 0.5 s gained)
+
+Two clicks of the demo script changed (already updated): in step 3 the button says "Ajouter l'audience", in step 4 a source opens the document. The pictures in the slides and the README show the old top bar, calendar, dashboard, case and document pages: take them again before the video.
 
 **Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
