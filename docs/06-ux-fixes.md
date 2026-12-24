@@ -28,14 +28,14 @@ Mizan AI is finished and deployed (https://mizan-sable-five.vercel.app). A senio
 - [x] **7. Document page:** an inline preview (PDF viewer; DOCX rendered or converted), with a wider AI panel beside it. Add a "Résumé en français" option for non-French documents, plus copy buttons. On mobile, the AI analysis comes before the metadata.
 - [x] **8. Lists that scale:** column sorting, result count, server-side pagination, filters kept in the URL, an "Ajouté le" column for documents, and bulk actions where useful (archive, change status).
 - [x] **9. Search results:** best-matching passage first, matched terms highlighted, short citations, a link that opens the document at the passage.
-- [ ] **10. Calendar:** readable month chips (time + short label, full details on hover or click), an Agenda/list view on desktop like the one on mobile, and court/room shown on hearings.
+- [x] **10. Calendar:** readable month chips (time + short label, full details on hover or click), an Agenda/list view on desktop like the one on mobile, and court/room shown on hearings.
 - [x] **11. Assistant:** the conversation list updates immediately (no "Aucune conversation" next to an answered conversation); a collapsible conversation column; copy and feedback buttons on answers; clicking a source opens the document at the cited passage.
 
 ## P2: polish and consistency
 - [x] **12.** The main action is always top right in the page header (Clients, Dossiers, Documents, Calendrier, Dashboard).
-- [ ] **13.** Specific button labels ("Créer le client", "Créer le dossier"). Remove titles that repeat the tab name. Deleting a deadline offers "Annuler" (undo) instead of deleting immediately.
-- [ ] **14. Dashboard:** on mobile, "Aujourd'hui" comes before the stat cards. Deadline items don't truncate the case name awkwardly. Reduce the scroll length.
-- [ ] **15. Client form:** warn when the CIN already exists, format phone numbers, add a "Créer et ouvrir un dossier" shortcut.
+- [x] **13.** Specific button labels ("Créer le client", "Créer le dossier"). Remove titles that repeat the tab name. Deleting a deadline offers "Annuler" (undo) instead of deleting immediately.
+- [x] **14. Dashboard:** on mobile, "Aujourd'hui" comes before the stat cards. Deadline items don't truncate the case name awkwardly. Reduce the scroll length.
+- [x] **15. Client form:** warn when the CIN already exists, format phone numbers, add a "Créer et ouvrir un dossier" shortcut.
 
 ## Production readiness (propose, then wait for my OK)
 - [ ] First-time setup for a new firm (create users, import clients, open the first case).
@@ -155,7 +155,7 @@ Recommended: option 1.
 - **Limits:** rows are ticked from 768 px wide and on one page (20 rows) at a time; documents have no action on several rows; status, type and category are filters, not sortable columns
 - **Checks:** 59 browser tests (25 smoke, 34 for batches 1 and 2, sign-ins included), 124 unit tests, build and lint in both apps. 246 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. No console error. Sorting compared with the unsorted lists for the 3 roles (54 orders): same rows, right order. Slowest page 2.3 s (admin dashboard, for batch 5), the case list 1.8 s, the others 1.1 s or less
 
-### Batch 3, done on 24 Dec (branch `fix/ux-case-document`)
+### Batch 3, done on 24 Dec (merged and deployed, PR #35)
 - **6.** Case page: on every tab, the next hearing (date, time, place), next deadline, team, last activity, and three buttons to add a document, a deadline or a hearing (by role; none on an archived case). Counts on the tabs. "Aperçu" shows key dates, latest documents and activity. The status is written once
 - **N6.** On a phone, the tab bar fades on the side where tabs are hidden
 - **7.** Document page: the PDF or Word file on the left, the AI analysis on the right from 1280 px; on a phone the analysis comes first. "Résumé en français" for documents in another language, copy buttons
@@ -169,3 +169,18 @@ Recommended: option 1.
   - the French summary is a translation made by the AI; names can be spelled in several ways ("Démo", "Dimo")
   - the ratings of answers are stored but shown nowhere yet
 - **Checks:** 76 browser tests (25 smoke, 51 for batches 1 to 3, sign-ins included; the smoke flow now rates a real answer and opens its source at the passage, for the three roles), 136 unit tests, build and lint in both apps. 245 layout measures: no cut table, no sideways scroll, no console error. Case page figures compared with the full lists on 36 cases (3 roles): equal. A Word file with scripts, images and frames was tested against a real server: nothing left the browser. The PDF was seen in Edge only
+
+### Batch 4, done on 24 Dec (PR #36)
+- **10, N10.** Month tiles: time, short title ("Audience de plaidoirie" → "Plaidoirie") and the end of the case's reference when there is room; type, full title, case, court and room in the tooltip and the details. Week view: the title of a half-hour event is readable from 1024 px. New "Liste" view. Finished deadlines are hidden until "Échéances terminées" is ticked
+- **N3.** The list starts today; the days before are behind "Voir les jours passés", which says how many deadlines are late. Phone page of the busy test lawyer: about 2,500 px (4,900 to 12,500 before)
+- **13.** "Créer le client", "Créer le compte", "Ajouter l'audience / le rendez-vous / le rappel", "Ajouter l'échéance". No card repeats its tab's name. A deleted deadline comes back with "Annuler" (10 s)
+- **14, N7.** Phone: "Aujourd'hui" first, one swipes between the charts, 3 latest actions then "Voir les 8…"; about 3,000 px for a lawyer and 3,800 for the admin (4,400 to 5,500 before). Case names are written in full. Deadlines in two groups, late and next 7 days, always both when both exist
+- **15.** The form says whose CIN or ICE it already is, with a link to the client; Moroccan phone numbers are written `+212 6 12 34 56 78`, and the search finds them however they are typed; "Créer et ouvrir un dossier" (admins and lawyers)
+- **N8.** Escape, a click outside and the cross ask before losing what was typed, in the 7 forms; nothing closes a form while it is being saved
+- **Also fixed, found by the tests:** a request sent after a pause of a few seconds could fail with a 500 (`main.ts`, idle connections); on a phone, the open tab of a case was pushed out of view when the counts arrived
+- **Limits:**
+  - in a narrow month tile (1024 px) long titles are still cut, and the reference isn't shown: hover or click
+  - a restored deadline is a new one: its reminders start again, and a finished one is dated from the restoration
+  - phone numbers saved before aren't rewritten, only shown the same way
+  - leaving the page (browser's "Back", closing the tab) doesn't ask before losing a filled form
+- **Checks:** 99 browser tests (25 smoke, 74 for batches 1 to 4, sign-ins included), 150 unit tests, build and lint in both apps. 245 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. The dashboard's two groups checked against the API for the admin and a lawyer

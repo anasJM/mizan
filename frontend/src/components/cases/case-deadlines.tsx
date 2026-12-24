@@ -3,18 +3,8 @@
 import { useState } from "react";
 import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { BidiText } from "@/components/bidi-text";
+import { BidiText, isolate } from "@/components/bidi-text";
 import { DeadlineFormDialog } from "@/components/cases/deadline-form-dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +12,9 @@ import { api, ApiError } from "@/lib/api";
 import { cn } from "cn";
 import { DEADLINE_STATE_STYLES, deadlineState, dueLabel, formatDay } from "@/lib/format";
 import type { Case, Deadline } from "@/lib/types";
+
+/** Long enough to read the message and reach "Annuler". */
+const UNDO_MS = 10_000;
 
 /**
  * The "Échéances" tab: deadlines to do (by day, overdue in red, the next 7 days in amber),
@@ -31,7 +24,6 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
   const canManage = kase.permissions.manageDeadlines && kase.status !== "ARCHIVED";
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Deadline | null>(null);
-  const [toDelete, setToDelete] = useState<Deadline | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const todo = kase.deadlines.filter((deadline) => !deadline.done);
@@ -61,12 +53,37 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
     );
   }
 
-  function remove(deadline: Deadline) {
-    void run(
-      deadline,
-      () => api<Case>(`/cases/${kase.id}/deadlines/${deadline.id}`, { method: "DELETE" }),
-      "Échéance supprimée",
-    );
+  /** Deleted at once, with a way back: a question before every deletion is soon clicked without reading. */
+  async function remove(deadline: Deadline) {
+    setPendingId(deadline.id);
+    try {
+      onChanged(await api<Case>(`/cases/${kase.id}/deadlines/${deadline.id}`, { method: "DELETE" }));
+      toast.success("Échéance supprimée", {
+        description: isolate(deadline.title),
+        duration: UNDO_MS,
+        action: { label: "Annuler", onClick: () => void restore(deadline) },
+      });
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Une erreur est survenue.");
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  /** Added again as it was: the API has no "undelete". */
+  async function restore({ title, dueDate, done }: Deadline) {
+    try {
+      const before = new Set(kase.deadlines.map(({ id }) => id));
+      let restored = await api<Case>(`/cases/${kase.id}/deadlines`, { method: "POST", body: { title, dueDate } });
+      const added = restored.deadlines.find((deadline) => !before.has(deadline.id) && deadline.title === title);
+      if (done && added) {
+        restored = await api<Case>(`/cases/${kase.id}/deadlines/${added.id}`, { method: "PATCH", body: { done } });
+      }
+      onChanged(restored);
+      toast.success("Échéance rétablie", { description: isolate(title) });
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Une erreur est survenue.");
+    }
   }
 
   function row(deadline: Deadline) {
@@ -110,7 +127,7 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
               variant="ghost"
               size="icon-sm"
               disabled={busy}
-              onClick={() => setToDelete(deadline)}
+              onClick={() => void remove(deadline)}
               aria-label={`Supprimer « ${deadline.title} »`}
             >
               <Trash2 aria-hidden="true" />
@@ -123,8 +140,8 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Échéances</CardTitle>
+      <CardHeader className={cn(!canManage && kase.deadlines.length === 0 && "hidden")}>
+        {kase.deadlines.length > 0 && <CardTitle>À faire ({todo.length})</CardTitle>}
         {canManage && (
           <CardAction>
             <Button
@@ -135,7 +152,7 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
               }}
             >
               <Plus data-icon="inline-start" aria-hidden="true" />
-              Ajouter
+              Ajouter une échéance
             </Button>
           </CardAction>
         )}
@@ -177,29 +194,6 @@ export function CaseDeadlines({ kase, onChanged }: { kase: Case; onChanged: (kas
           onSaved={onChanged}
         />
       )}
-
-      <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer cette échéance ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              « <BidiText>{toDelete?.title ?? ""}</BidiText> » sera définitivement retirée du dossier. Pour garder une trace d&apos;une
-              échéance traitée, cochez-la plutôt comme terminée.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (toDelete) remove(toDelete);
-              }}
-            >
-              Supprimer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   );
 }

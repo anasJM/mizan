@@ -76,7 +76,7 @@ test.describe("top bar", () => {
     await page.getByRole("option", { name: "Rendez-vous" }).click();
     await dialog.getByLabel("Intitulé *").fill("Essai");
     const reloaded = page.waitForRequest((request) => request.method() === "GET" && request.url().includes("/api/events?from="));
-    await dialog.getByRole("button", { name: "Ajouter" }).click();
+    await dialog.getByRole("button", { name: "Ajouter le rendez-vous" }).click();
     await reloaded;
     expect(created).toBe(true);
   });

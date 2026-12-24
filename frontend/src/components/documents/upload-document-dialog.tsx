@@ -9,9 +9,9 @@ import { toast } from "sonner";
 import { FileName } from "@/components/bidi-text";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
 import { MAX_TAGS, TagsInput } from "@/components/documents/tags-input";
+import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -72,7 +72,7 @@ export function UploadDocumentDialog({ open, onOpenChange, fixedCase, onUploaded
     reset,
     setValue,
     getValues,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   useEffect(() => {
@@ -107,7 +107,7 @@ export function UploadDocumentDialog({ open, onOpenChange, fixedCase, onUploaded
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !isSubmitting && onOpenChange(next)}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={isDirty} saving={isSubmitting}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Téléverser un document</DialogTitle>
@@ -232,6 +232,6 @@ export function UploadDocumentDialog({ open, onOpenChange, fixedCase, onUploaded
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

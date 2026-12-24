@@ -55,7 +55,7 @@ Les temps d'attente ci-dessous ont été mesurés le 23 décembre sur un ordinat
 | Clic | Phrase |
 |---|---|
 | **Créer l'audience** | « Le formulaire est déjà rempli, mais rien n'est enregistré : Imane vérifie d'abord. » |
-| **Ajouter** | « Une erreur de date, dans un cabinet, c'est grave. C'est donc une personne qui valide. » |
+| **Ajouter l'audience** | « Une erreur de date, dans un cabinet, c'est grave. C'est donc une personne qui valide. » |
 | Cliquer sur **Déjà au calendrier** | « L'audience est dans l'agenda de l'équipe, et chacun sera prévenu avant. » |
 
 ### 4. Poser une question (3:25 – 4:25) · fenêtre de Maître Salma

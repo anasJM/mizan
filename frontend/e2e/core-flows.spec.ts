@@ -156,7 +156,7 @@ test("creates a calendar event", async ({ page }) => {
   await dialog.locator("#event-case").click();
   await page.getByPlaceholder("Référence, intitulé…").fill(reference);
   await page.getByRole("option", { name: reference }).click();
-  await dialog.getByRole("button", { name: "Ajouter" }).click();
+  await dialog.getByRole("button", { name: "Ajouter le rendez-vous" }).click();
   await expect(page.getByText("Événement ajouté")).toBeVisible();
 
   await page.goto(`/dossiers/${created.kase}?tab=events`);

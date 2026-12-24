@@ -32,7 +32,7 @@ export function CaseRecommendations({ state, archived, onRun }: Props) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Sparkles className="size-4 text-primary" aria-hidden="true" />
-          Analyse IA du dossier
+          Suggestions de l&apos;IA
         </CardTitle>
         {state.kind === "ready" && !archived && (
           <CardAction>

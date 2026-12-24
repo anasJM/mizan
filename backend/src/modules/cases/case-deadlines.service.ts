@@ -62,7 +62,8 @@ export class CaseDeadlinesService {
 
   /**
    * What's left to do in the user's ongoing cases (dashboard): overdue, or due within `days` days.
-   * Closed and archived cases are left out: nobody works on them any more.
+   * Closed and archived cases are left out: nobody works on them any more. `items` keeps half its
+   * places for the coming days, so a long list of overdue ones never hides them.
    */
   async pending(actor: AuthUser, days: number, limit: number): Promise<PendingDeadlines> {
     const today = todayDay();
@@ -78,8 +79,11 @@ export class CaseDeadlinesService {
       .select('reference title status deadlines');
     const items = toItems(cases, ({ done, dueDate }) => !done && dueDate <= last);
     const overdue = items.filter(({ dueDate }) => dueDate < today);
+    const upcoming = items.slice(overdue.length); // sorted by day
+    const places = Math.max(Math.floor(limit / 2), limit - overdue.length);
+    const upcomingShown = upcoming.slice(0, places);
     return {
-      items: items.slice(0, limit),
+      items: [...overdue.slice(0, limit - upcomingShown.length), ...upcomingShown],
       total: items.length,
       overdueCount: overdue.length,
       overdueCaseCount: new Set(overdue.map((item) => item.case.id)).size,

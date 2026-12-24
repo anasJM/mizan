@@ -75,7 +75,7 @@
   text-transform: capitalize;
 }
 
-/* The colored mark of a line in the phone list (calendar-list.tsx), same colors as the grid. */
+/* The colored mark of a line in the list (calendar-list.tsx), same colors as the grid. */
 .cal-mark.cal-hearing {
   background: var(--primary);
 }
@@ -109,11 +109,26 @@
 :is(.mizan-calendar, .rbc-overlay) .rbc-event :focus-visible {
   outline: none;
 }
+/* Half an hour is two lines high: a title fits under its time, even in a narrow column. */
+.mizan-calendar .rbc-time-content .rbc-timeslot-group {
+  min-height: 4rem;
+}
+.mizan-calendar .rbc-day-slot .rbc-event {
+  padding: 0 4px;
+}
+/* WeekItem counts its lines with this height. */
+.mizan-calendar .rbc-day-slot .rbc-event-content {
+  line-height: 1.25;
+}
+.mizan-calendar .rbc-day-slot .rbc-events-container {
+  margin-right: 4px;
+}
+/* Written by WeekItem, on the title's line. */
+.mizan-calendar .rbc-time-view .rbc-event-label {
+  display: none;
+}
 :is(.mizan-calendar, .rbc-overlay) .rbc-event:hover {
   filter: brightness(0.96);
-}
-:is(.mizan-calendar, .rbc-overlay) .rbc-event-label {
-  font-size: 0.6875rem;
 }
 :is(.mizan-calendar, .rbc-overlay) .rbc-event.cal-hearing {
   background: var(--primary);

@@ -39,7 +39,8 @@ export function DashboardCharts({ charts }: { charts: Dashboard["charts"] }) {
       <h2 id="dashboard-charts" className="text-base font-semibold">
         Vue d&apos;ensemble
       </h2>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* On a phone, one swipes from a chart to the next: stacked, they were half the page. */}
+      <div className="gap-4 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:scroll-px-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-2 max-md:*:w-[88%] max-md:*:shrink-0 max-md:*:snap-start md:grid md:grid-cols-1 lg:grid-cols-2">
         <CasesByStatus counts={charts.casesByStatus} />
         <NewCases {...charts.newCases} />
         <DeadlineWeeks weeks={charts.deadlineWeeks} />

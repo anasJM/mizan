@@ -8,9 +8,9 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { FileName } from "@/components/bidi-text";
 import { MAX_TAGS, TagsInput } from "@/components/documents/tags-input";
+import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -48,7 +48,7 @@ export function DocumentEditDialog({ open, onOpenChange, document, onSaved }: Do
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export function DocumentEditDialog({ open, onOpenChange, document, onSaved }: Do
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={isDirty} saving={isSubmitting}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Modifier le document</DialogTitle>
@@ -135,6 +135,6 @@ export function DocumentEditDialog({ open, onOpenChange, document, onSaved }: Do
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

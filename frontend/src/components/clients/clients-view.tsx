@@ -31,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatPhone } from "@/lib/phone";
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { CLIENT_STATUS_LABELS, CLIENT_TYPE_LABELS, CLIENT_TYPES } from "@/lib/labels";
@@ -296,7 +297,7 @@ export function ClientsView() {
                       {client.email || client.phone ? (
                         <div className="flex flex-col">
                           {client.email && <BidiText truncate>{client.email}</BidiText>}
-                          {client.phone && <span className="text-xs text-muted-foreground">{client.phone}</span>}
+                          {client.phone && <span className="text-xs text-muted-foreground">{formatPhone(client.phone)}</span>}
                         </div>
                       ) : (
                         <span className="text-muted-foreground">—</span>

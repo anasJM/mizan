@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarCheck2, CalendarDays, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { BidiText, isolate } from "@/components/bidi-text";
+import { eventPlaces } from "@/components/calendar/calendar-items";
 import { CaseLine, HeaderLink, RowTitle } from "@/components/dashboard/dashboard-rows";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -94,19 +95,14 @@ function AgendaCard({ agenda: { items, hasMore, next }, today }: { agenda: Dashb
 
 function EventRow({ event, today }: { event: CalendarEvent; today: string }) {
   const day = firmDay(event.start);
-  // Only for a hearing: a meeting about the case is held at the office.
-  const court = event.type === "HEARING" ? event.case?.court : undefined;
-  // The place typed in the event often names the court already.
-  const place = [event.location?.includes(court ?? "") ? null : court, event.location]
-    .flatMap((part) => (part ? [isolate(part)] : []))
-    .join(" · ");
+  const place = eventPlaces(event).map(isolate).join(" · ");
   return (
     <li>
       <Link
         href={`/calendrier?date=${day}`}
         className="-mx-2 flex items-start gap-3 rounded-md px-2 py-3 hover:bg-muted/50"
       >
-        <span className="w-16 shrink-0 text-sm whitespace-nowrap font-semibold tabular-nums">
+        <span className="w-11 shrink-0 text-sm font-semibold tabular-nums sm:w-16">
           {day < today ? "En cours" : firmTime(event.start)}
         </span>
         <div className="min-w-0 flex-1">
@@ -129,7 +125,24 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
   // Hidden at once; the refresh then brings the next ones and the new counts.
   const [doneIds, setDoneIds] = useState<string[]>([]);
   const items = deadlines.items.filter(({ id }) => !doneIds.includes(id));
-  const hidden = deadlines.total - deadlines.items.length;
+  const isOverdue = (deadline: CalendarDeadline) => deadlineState(deadline) === "overdue";
+  // Two lists: a long delay on some cases must not hide what is due this week.
+  const groups = [
+    {
+      label: "En retard",
+      total: deadlines.overdueCount,
+      items: items.filter(isOverdue),
+      href: "/dossiers?overdue=1",
+      tone: "text-destructive",
+    },
+    {
+      label: "7 prochains jours",
+      total: deadlines.total - deadlines.overdueCount,
+      items: items.filter((deadline) => !isOverdue(deadline)),
+      href: "/calendrier?view=list",
+      tone: "text-muted-foreground",
+    },
+  ].filter((group) => group.items.length > 0);
 
   async function setDone(deadline: CalendarDeadline, done: boolean) {
     setBusyId(deadline.id);
@@ -152,16 +165,7 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
     <Card>
       <CardHeader>
         <CardTitle>Échéances</CardTitle>
-        <CardDescription>
-          {deadlines.overdueCount > 0 ? (
-            <>
-              <span className="font-medium text-destructive">{deadlines.overdueCount} en retard</span>, puis les 7
-              prochains jours
-            </>
-          ) : (
-            "Dans les 7 prochains jours"
-          )}
-        </CardDescription>
+        <CardDescription>En retard et dans les 7 prochains jours</CardDescription>
         <CardAction>
           <HeaderLink href="/dossiers">Dossiers</HeaderLink>
         </CardAction>
@@ -180,21 +184,32 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
             Rien en retard, ni à faire dans les 7 prochains jours.
           </EmptyState>
         ) : (
-          <ul className="divide-y">
-            {items.map((deadline) => (
-              <DeadlineRow
-                key={deadline.id}
-                deadline={deadline}
-                busy={busyId === deadline.id}
-                onDone={() => void setDone(deadline, true)}
-              />
+          <div className="flex flex-col gap-3">
+            {groups.map(({ label, total, items: ofGroup, href, tone }) => (
+              <div key={label}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className={cn("text-xs font-medium", tone)}>
+                    {label} ({total})
+                  </h3>
+                  {total > ofGroup.length && (
+                    <Link href={href} className="text-xs text-primary hover:underline">
+                      Tout voir<span className="sr-only"> : {label}</span>
+                    </Link>
+                  )}
+                </div>
+                <ul className="divide-y">
+                  {ofGroup.map((deadline) => (
+                    <DeadlineRow
+                      key={deadline.id}
+                      deadline={deadline}
+                      busy={busyId === deadline.id}
+                      onDone={() => void setDone(deadline, true)}
+                    />
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
-        )}
-        {hidden > 0 && (
-          <p className="pt-2 text-xs text-muted-foreground">
-            Les {deadlines.items.length} plus urgentes, sur {deadlines.total}.
-          </p>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -228,8 +243,8 @@ function DeadlineRow({ deadline, busy, onDone }: { deadline: CalendarDeadline; b
         ) : (
           <Check data-icon="inline-start" aria-hidden="true" />
         )}
-        <span className="hidden sm:inline">Marquer comme fait</span>
-        <span className="sm:hidden">Fait</span>
+        <span className="hidden sm:inline lg:max-2xl:hidden">Marquer comme fait</span>
+        <span className="sm:hidden lg:max-2xl:inline">Fait</span>
       </Button>
     </li>
   );

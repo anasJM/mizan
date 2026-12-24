@@ -21,8 +21,11 @@ export function ScrollTabsList({ active, children }: { active: string; children:
     };
     update();
     element.addEventListener("scroll", update, { passive: true });
-    // The bar itself, and the tabs: a count that appears makes one wider.
-    const observer = new ResizeObserver(update);
+    // The bar itself, and the tabs: a count that arrives makes one wider, and pushes the open tab away.
+    const observer = new ResizeObserver(() => {
+      showActiveTab(element);
+      update();
+    });
     observer.observe(element);
     for (const tab of element.children) observer.observe(tab);
     return () => {
@@ -32,10 +35,7 @@ export function ScrollTabsList({ active, children }: { active: string; children:
   }, []);
 
   useEffect(() => {
-    const element = list.current;
-    const tab = element?.querySelector<HTMLElement>("[data-state=active]");
-    if (!element || !tab) return;
-    element.scrollLeft += tab.getBoundingClientRect().left - element.getBoundingClientRect().left - 48;
+    if (list.current) showActiveTab(list.current);
   }, [active]);
 
   return (
@@ -46,6 +46,12 @@ export function ScrollTabsList({ active, children }: { active: string; children:
       {children}
     </TabsList>
   );
+}
+
+/** The open tab, with a bit of the one before it. */
+function showActiveTab(list: HTMLElement) {
+  const tab = list.querySelector<HTMLElement>("[data-state=active]");
+  if (tab) list.scrollLeft += tab.getBoundingClientRect().left - list.getBoundingClientRect().left - 48;
 }
 
 /** "Documents ②": how many, after the tab's name. `label` replaces the number for screen readers. */

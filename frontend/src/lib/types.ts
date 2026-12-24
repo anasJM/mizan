@@ -126,7 +126,7 @@ export type Case = CaseListItem & {
 };
 
 export type EventType = "HEARING" | "MEETING" | "REMINDER";
-type EventCase = { id: string; reference: string; title: string; status: CaseStatus; court?: string };
+export type EventCase = { id: string; reference: string; title: string; status: CaseStatus; court?: string };
 
 /** A hearing, meeting or reminder. `start` and `end` are instants: show them with lib/firm-time. */
 export type CalendarEvent = {

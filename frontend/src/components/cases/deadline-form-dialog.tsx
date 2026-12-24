@@ -7,9 +7,9 @@ import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AiDateNotice } from "@/components/documents/ai-date-notice";
+import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -49,7 +49,7 @@ export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, draft, 
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   // Fill the form each time the dialog opens.
@@ -73,7 +73,7 @@ export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, draft, 
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={isDirty} saving={isSubmitting}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{editing ? "Modifier l'échéance" : "Nouvelle échéance"}</DialogTitle>
@@ -108,10 +108,10 @@ export function DeadlineFormDialog({ open, onOpenChange, kase, deadline, draft, 
           </Button>
           <Button type="submit" form="deadline-form" disabled={isSubmitting}>
             {isSubmitting && <Loader2 data-icon="inline-start" className="animate-spin" aria-hidden="true" />}
-            {editing ? "Enregistrer" : "Ajouter"}
+            {editing ? "Enregistrer" : "Ajouter l'échéance"}
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
