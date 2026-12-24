@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils";
 export function DashboardToday({ data, onChanged }: { data: Dashboard; onChanged: () => void }) {
   return (
     <section aria-labelledby="dashboard-today" className="flex flex-col gap-3">
-      <h3 id="dashboard-today" className="text-base font-semibold">
+      <h2 id="dashboard-today" className="text-base font-semibold">
         Aujourd&apos;hui
-      </h3>
+      </h2>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <AgendaCard agenda={data.agenda} today={data.range.to} />
         <DeadlinesCard deadlines={data.deadlines} onChanged={onChanged} />

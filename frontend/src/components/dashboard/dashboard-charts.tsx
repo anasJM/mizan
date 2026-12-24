@@ -36,9 +36,9 @@ const MAX_LAWYERS = 10;
 export function DashboardCharts({ charts }: { charts: Dashboard["charts"] }) {
   return (
     <section aria-labelledby="dashboard-charts" className="flex flex-col gap-3">
-      <h3 id="dashboard-charts" className="text-base font-semibold">
+      <h2 id="dashboard-charts" className="text-base font-semibold">
         Vue d&apos;ensemble
-      </h3>
+      </h2>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <CasesByStatus counts={charts.casesByStatus} />
         <NewCases {...charts.newCases} />

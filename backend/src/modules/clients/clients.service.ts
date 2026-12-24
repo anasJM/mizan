@@ -8,11 +8,18 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, QueryFilter } from 'mongoose';
 import type { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { duplicateKeyField, escapeRegex, isDuplicateKeyError } from '../../common/utils/mongo.js';
+import {
+  inOrderOf,
+  parseSort,
+  sortedPageIds,
+  type Sort,
+  type SortRule,
+} from '../../common/utils/sorting.js';
 import { CaseAccessService } from '../access/case-access.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import type { ActivityEntry } from '../activity/activity.types.js';
 import type { AuthUser, Paginated } from '../users/users.types.js';
-import { clientDisplayName } from './client-name.js';
+import { clientDisplayName, clientNameExpression } from './client-name.js';
 import {
   CLIENT_TEXT_FIELDS,
   COMPANY_ONLY_FIELDS,
@@ -22,7 +29,11 @@ import {
   type ClientView,
 } from './clients.types.js';
 import type { CreateClientDto } from './dto/create-client.dto.js';
-import type { ListClientsQueryDto } from './dto/list-clients-query.dto.js';
+import {
+  CLIENT_SORTS,
+  type ClientSort,
+  type ListClientsQueryDto,
+} from './dto/list-clients-query.dto.js';
 import type { UpdateClientDto } from './dto/update-client.dto.js';
 import { Client, type ClientDocument } from './schemas/client.schema.js';
 
@@ -48,6 +59,19 @@ const SEARCH_FIELDS: readonly ClientTextField[] = [
 ];
 const MAX_SEARCH_WORDS = 5;
 
+const SORT_RULES: Record<ClientSort, SortRule> = {
+  name: {
+    stages: [{ $set: { sortName: clientNameExpression() } }],
+    keys: (direction) => ({ sortName: direction }),
+  },
+  // Clients without a city come last, both ways.
+  city: {
+    stages: [{ $set: { noCity: { $lte: ['$city', null] } } }],
+    keys: (direction) => ({ noCity: 1, city: direction }),
+  },
+  updatedAt: { keys: (direction) => ({ updatedAt: direction }) },
+};
+
 type PopulatedCreator = { _id: { toString(): string }; name: string } | null;
 
 @Injectable()
@@ -58,7 +82,7 @@ export class ClientsService {
     private readonly caseAccess: CaseAccessService,
   ) {}
 
-  async list({ page, limit, q, status, type }: ListClientsQueryDto): Promise<Paginated<ClientView>> {
+  async list({ page, limit, q, sort, status, type }: ListClientsQueryDto): Promise<Paginated<ClientView>> {
     const filter: QueryFilter<Client> = {};
     if (status !== 'ALL') filter.status = status;
     if (type) filter.type = type;
@@ -74,15 +98,26 @@ export class ClientsService {
     }
 
     const [clients, total] = await Promise.all([
-      this.clientModel
-        .find(filter)
-        .sort({ updatedAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate<{ createdBy: PopulatedCreator }>('createdBy', 'name'),
+      sort
+        ? this.sortedPage(filter, sort, page, limit)
+        : this.clientModel
+            .find(filter)
+            .sort({ updatedAt: -1, _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate<{ createdBy: PopulatedCreator }>('createdBy', 'name'),
       this.clientModel.countDocuments(filter),
     ]);
     return { data: clients.map(toView), total, page, limit };
+  }
+
+  private async sortedPage(filter: QueryFilter<Client>, sort: Sort<ClientSort>, page: number, limit: number) {
+    const { field, direction } = parseSort(sort, CLIENT_SORTS);
+    const ids = await sortedPageIds(this.clientModel, filter, SORT_RULES[field], { direction, page, limit });
+    const clients = await this.clientModel
+      .find({ _id: { $in: ids } })
+      .populate<{ createdBy: PopulatedCreator }>('createdBy', 'name');
+    return inOrderOf(ids, clients);
   }
 
   async findById(id: string): Promise<ClientView> {

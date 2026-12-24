@@ -88,7 +88,7 @@ async function redirectToLogin(): Promise<void> {
   await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
   const next = window.location.pathname + window.location.search;
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload drops the previous user's client state
-  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+  window.location.assign(`/login?session=expired&next=${encodeURIComponent(next)}`);
 }
 
 /**

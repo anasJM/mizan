@@ -108,6 +108,23 @@ async function targetsFor(page: Page, role: E2eRole): Promise<Target[]> {
       { name: "form-case", url: "/dossiers", prepare: open("Nouveau dossier") },
       { name: "form-event", url: "/calendrier", prepare: open("Nouvel événement") },
       {
+        name: "palette",
+        url: "/tableau-de-bord",
+        prepare: async (current) => {
+          await current.getByRole("button", { name: "Rechercher ou aller à" }).click();
+          // An Arabic word and a common one: cases, clients and documents.
+          await current.getByRole("dialog").getByRole("combobox").fill("ال");
+          await current.getByRole("group", { name: "Documents" }).waitFor();
+        },
+      },
+      {
+        name: "cases-selected",
+        url: "/dossiers",
+        prepare: async (current) => {
+          for (const index of [1, 2, 3]) await current.getByRole("checkbox").nth(index).click();
+        },
+      },
+      {
         name: "form-upload",
         url: "/documents",
         prepare: async (current) => {
@@ -126,10 +143,10 @@ async function targetsFor(page: Page, role: E2eRole): Promise<Target[]> {
     { name: "users", url: "/utilisateurs" },
     {
       name: "search-results",
-      url: "/recherche",
+      url: "/assistant?mode=passages",
       prepare: async (current) => {
-        await current.getByLabel("Question").fill("Quelle est la date de l'audience ?");
-        await current.getByRole("button", { name: "Rechercher" }).click();
+        await current.getByLabel("Passages à retrouver").fill("Quelle est la date de l'audience ?");
+        await current.getByRole("button", { name: "Rechercher", exact: true }).click();
         await current.getByText("du plus au moins pertinent").waitFor({ timeout: 30_000 });
       },
     },

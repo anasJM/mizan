@@ -120,7 +120,7 @@ export function CaseDetail() {
         {backLink}
         <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">{notFound ? "Dossier introuvable" : state.message}</p>
+          <h1 className="font-medium">{notFound ? "Dossier introuvable" : state.message}</h1>
           {notFound ? (
             <p className="text-sm text-muted-foreground">
               Ce dossier n&apos;existe pas ou ne vous est pas assigné.
@@ -157,9 +157,9 @@ export function CaseDetail() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium text-muted-foreground">{kase.reference}</p>
-          <h2 className="text-2xl font-semibold wrap-anywhere">
+          <h1 className="text-2xl font-semibold wrap-anywhere">
             <BidiText>{kase.title}</BidiText>
-          </h2>
+          </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <CaseStatusBadge status={kase.status} />
             <Badge variant="outline">{CASE_TYPE_LABELS[kase.type]}</Badge>

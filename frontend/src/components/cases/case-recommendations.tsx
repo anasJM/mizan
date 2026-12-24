@@ -111,10 +111,10 @@ function Result({ result }: { result: Recommendations }) {
     <div className="flex flex-col gap-6">
       {SECTIONS.map(({ key, title, icon: Icon }) => (
         <section key={key} className="flex flex-col gap-2">
-          <h3 className="flex items-center gap-2 font-medium">
+          <h2 className="flex items-center gap-2 font-medium">
             <Icon className="size-4 text-primary" aria-hidden="true" />
             {title}
-          </h3>
+          </h2>
           {result[key].length === 0 ? (
             <p className="text-muted-foreground">Rien à signaler dans les documents analysés.</p>
           ) : (

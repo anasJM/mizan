@@ -3,14 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FolderOpen, Plus, RefreshCw, Search } from "lucide-react";
+import { FolderOpen, Plus, RefreshCw } from "lucide-react";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { BidiText } from "@/components/bidi-text";
+import { SelectAllCheckbox, useSelection } from "@/components/bulk-actions";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
+import { CasesBulkBar } from "@/components/cases/cases-bulk-bar";
+import { ListPagination, ListSearch, ListSummary, SortableHead } from "@/components/data-list";
 import { FilterChip } from "@/components/filter-chip";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -18,20 +22,33 @@ import { api, ApiError } from "@/lib/api";
 import { deadlineState, formatDay } from "@/lib/format";
 import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS, CASE_TYPES } from "@/lib/labels";
 import type { CaseListItem, CaseStatus, Paginated } from "@/lib/types";
-import { dayParam, idParam, oneOf, useFilterParams } from "@/lib/use-filter-params";
+import { dayParam, idParam, oneOf } from "@/lib/use-filter-params";
+import { useListParams, type Sort } from "@/lib/use-list-params";
 
 const PAGE_SIZE = 20;
 // One entry per column, the most useful ones on the narrowest screens: title, next deadline and
 // status, then the reference (1280 px), then the client and lawyers (1400 px, in rem so that
 // Tailwind sorts it after its own breakpoints). What a column would
 // show is written under the title until there is room for it.
-const REFERENCE_CELL = "hidden pl-4 xl:table-cell xl:w-34";
-const TITLE_CELL = `px-4 xl:px-2 ${MAIN_CELL}`;
+const SELECT_CELL = "hidden pl-4 md:table-cell md:w-11";
+const REFERENCE_CELL = "hidden xl:table-cell xl:w-34";
+const TITLE_CELL = `px-4 md:px-2 ${MAIN_CELL}`;
 const CLIENT_CELL = "hidden min-[87.5rem]:table-cell min-[87.5rem]:w-72";
 const STATUS_CELL = "hidden md:table-cell md:w-42";
 const NEXT_CELL = "hidden pr-4 md:table-cell md:w-50";
-const COLUMN_CLASSES = [REFERENCE_CELL, TITLE_CELL, CLIENT_CELL, STATUS_CELL, NEXT_CELL];
-const COLUMNS = COLUMN_CLASSES.length;
+
+const SORTS = ["reference", "title", "client", "nextDeadline"] as const;
+type CaseSort = (typeof SORTS)[number];
+const SORT_OPTIONS: { value: Sort<CaseSort>; label: string }[] = [
+  { value: "nextDeadline", label: "Échéance la plus proche" },
+  { value: "title", label: "Intitulé (A à Z)" },
+  { value: "-title", label: "Intitulé (Z à A)" },
+  { value: "client", label: "Client (A à Z)" },
+  { value: "-client", label: "Client (Z à A)" },
+  { value: "-reference", label: "Référence la plus récente" },
+  { value: "reference", label: "Référence la plus ancienne" },
+  { value: "-nextDeadline", label: "Échéance la plus lointaine" },
+];
 
 type StatusFilter = CaseStatus | "ONGOING" | "ALL";
 
@@ -58,10 +75,9 @@ type ListState =
 export function CasesView() {
   const router = useRouter();
   const { user } = useCurrentUser();
-  const canCreate = user.role === "ADMIN" || user.role === "LAWYER";
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useFilterParams();
+  // Creating, changing the status and archiving: not for assistants (CasePolicy checks it again).
+  const canManage = user.role === "ADMIN" || user.role === "LAWYER";
+  const { filters, setFilters, search, setSearch, query, page, setPage, sort, setSort } = useListParams({ sorts: SORTS });
   const status = oneOf(filters.get("status"), STATUS_VALUES) ?? DEFAULT_STATUS;
   const type = oneOf(filters.get("type"), CASE_TYPES);
   const lawyer = idParam(filters.get("lawyer"));
@@ -72,31 +88,23 @@ export function CasesView() {
   const [reloadKey, setReloadKey] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  // Search 300 ms after the last keystroke.
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), status });
   if (query) params.set("q", query);
+  if (sort) params.set("sort", sort);
   if (type) params.set("type", type);
   if (lawyer) params.set("lawyer", lawyer);
   if (overdue) params.set("overdue", "1");
   if (openedFrom) params.set("openedFrom", openedFrom);
   if (openedTo) params.set("openedTo", openedTo);
-  // The page belongs to these filters: other ones, from a menu or a link, start again at page 1.
-  const filterKey = params.toString();
-  const [pageState, setPageState] = useState({ filterKey, page: 1 });
-  const page = pageState.filterKey === filterKey ? pageState.page : 1;
-  const setPage = (next: number) => setPageState({ filterKey, page: next });
+  params.set("page", String(page));
+  const listQuery = params.toString();
 
   useEffect(() => {
     const controller = new AbortController();
     // Loading state before each fetch is intended.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ kind: "loading" });
-    api<Paginated<CaseListItem>>(`/cases?${filterKey}&page=${page}`, { signal: controller.signal })
+    api<Paginated<CaseListItem>>(`/cases?${listQuery}`, { signal: controller.signal })
       .then((result) => setState({ kind: "ready", result }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -106,9 +114,12 @@ export function CasesView() {
         });
       });
     return () => controller.abort();
-  }, [page, filterKey, reloadKey]);
+  }, [listQuery, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const rows = state.kind === "ready" ? state.result.data : [];
+  const { selected, toggle, toggleAll, clear } = useSelection(listQuery, rows);
+  const columnClasses = [...(canManage ? [SELECT_CELL] : []), REFERENCE_CELL, TITLE_CELL, CLIENT_CELL, STATUS_CELL, NEXT_CELL];
   // Their single cell spans the hidden columns too, which a fixed table would make room for.
   const noRows = state.kind === "error" || (state.kind === "ready" && state.result.data.length === 0);
   const filtered =
@@ -119,102 +130,127 @@ export function CasesView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              dir="auto"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Référence, intitulé, juridiction…"
-              aria-label="Rechercher un dossier"
-              className="pl-8"
-            />
-          </div>
-          <Select
-            value={status}
-            onValueChange={(value) => setFilters({ status: value === DEFAULT_STATUS ? null : value })}
-          >
-            <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-52 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_FILTERS.map((filter) => (
-                <SelectItem key={filter.value} value={filter.value}>
-                  {filter.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={type ?? ALL_TYPES}
-            onValueChange={(value) => setFilters({ type: value === ALL_TYPES ? null : value })}
-          >
-            <SelectTrigger aria-label="Filtrer par type" className="min-w-0 flex-1 sm:w-40 sm:flex-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_TYPES}>Tous types</SelectItem>
-              {CASE_TYPES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {CASE_TYPE_LABELS[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {(overdue || lawyer || openedFrom || openedTo) && (
-            // Their own line on a phone, so they don't squeeze the menus.
-            <div className="flex w-full flex-wrap gap-2 sm:contents">
-              {overdue && (
-                <FilterChip removeLabel="Retirer le filtre des échéances en retard" onRemove={() => setFilters({ overdue: null })}>
-                  Échéance en retard
-                </FilterChip>
-              )}
-              {lawyer && (
-                <FilterChip removeLabel="Retirer le filtre par avocat" onRemove={() => setFilters({ lawyer: null })}>
-                  Avocat : {lawyerName ?? "sélectionné"}
-                </FilterChip>
-              )}
-              {(openedFrom || openedTo) && (
-                <FilterChip
-                  removeLabel="Retirer le filtre par date d'ouverture"
-                  onRemove={() => setFilters({ openedFrom: null, openedTo: null })}
-                >
-                  {openedLabel(openedFrom, openedTo)}
-                </FilterChip>
-              )}
-            </div>
-          )}
-        </div>
-        {canCreate && (
-          <Button className="w-full sm:w-auto" onClick={() => setDialogOpen(true)}>
+      <PageHeader title="Dossiers">
+        {canManage && (
+          <Button onClick={() => setDialogOpen(true)}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             Nouveau dossier
           </Button>
         )}
+      </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <ListSearch
+          value={search}
+          onChange={setSearch}
+          label="Rechercher un dossier"
+          placeholder="Référence, intitulé, juridiction…"
+        />
+        <Select
+          value={status}
+          onValueChange={(value) => setFilters({ status: value === DEFAULT_STATUS ? null : value })}
+        >
+          <SelectTrigger aria-label="Filtrer par statut" className="min-w-0 flex-1 sm:w-52 sm:flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUS_FILTERS.map((filter) => (
+              <SelectItem key={filter.value} value={filter.value}>
+                {filter.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={type ?? ALL_TYPES}
+          onValueChange={(value) => setFilters({ type: value === ALL_TYPES ? null : value })}
+        >
+          <SelectTrigger aria-label="Filtrer par type" className="min-w-0 flex-1 sm:w-40 sm:flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_TYPES}>Tous types</SelectItem>
+            {CASE_TYPES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {CASE_TYPE_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {(overdue || lawyer || openedFrom || openedTo) && (
+          // Their own line on a phone, so they don't squeeze the menus.
+          <div className="flex w-full flex-wrap gap-2 sm:contents">
+            {overdue && (
+              <FilterChip removeLabel="Retirer le filtre des échéances en retard" onRemove={() => setFilters({ overdue: null })}>
+                Échéance en retard
+              </FilterChip>
+            )}
+            {lawyer && (
+              <FilterChip removeLabel="Retirer le filtre par avocat" onRemove={() => setFilters({ lawyer: null })}>
+                Avocat : {lawyerName ?? "sélectionné"}
+              </FilterChip>
+            )}
+            {(openedFrom || openedTo) && (
+              <FilterChip
+                removeLabel="Retirer le filtre par date d'ouverture"
+                onRemove={() => setFilters({ openedFrom: null, openedTo: null })}
+              >
+                {openedLabel(openedFrom, openedTo)}
+              </FilterChip>
+            )}
+          </div>
+        )}
       </div>
+
+      {selected.length > 0 ? (
+        <CasesBulkBar
+          selected={selected}
+          onClear={clear}
+          onDone={() => {
+            clear();
+            reload();
+          }}
+        />
+      ) : (
+        <ListSummary
+          total={state.kind === "ready" ? state.result.total : state.kind === "loading" ? null : undefined}
+          noun={{ one: "dossier", many: "dossiers" }}
+          sort={sort}
+          onSort={setSort}
+          sortOptions={SORT_OPTIONS}
+          defaultLabel="Dernière modification"
+        />
+      )}
 
       <div className="rounded-lg border bg-card">
         <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
-              <TableHead className={REFERENCE_CELL}>Référence</TableHead>
-              <TableHead className={TITLE_CELL}>Intitulé</TableHead>
-              <TableHead className={CLIENT_CELL}>Client et avocats</TableHead>
+              {canManage && (
+                <TableHead className={SELECT_CELL}>
+                  <SelectAllCheckbox selected={selected.length} total={rows.length} onChange={toggleAll} />
+                </TableHead>
+              )}
+              <SortableHead field="reference" sort={sort} onSort={setSort} className={REFERENCE_CELL}>
+                Référence
+              </SortableHead>
+              <SortableHead field="title" sort={sort} onSort={setSort} className={TITLE_CELL}>
+                Intitulé
+              </SortableHead>
+              <SortableHead field="client" sort={sort} onSort={setSort} className={CLIENT_CELL}>
+                Client et avocats
+              </SortableHead>
               <TableHead className={STATUS_CELL}>Statut</TableHead>
-              <TableHead className={NEXT_CELL}>Prochaine échéance</TableHead>
+              <SortableHead field="nextDeadline" sort={sort} onSort={setSort} className={NEXT_CELL}>
+                Prochaine échéance
+              </SortableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {state.kind === "loading" &&
               Array.from({ length: 5 }, (_, index) => (
                 <TableRow key={index}>
-                  {COLUMN_CLASSES.map((className, cell) => (
+                  {columnClasses.map((className, cell) => (
                     <TableCell key={cell} className={className}>
                       <Skeleton className="h-4 w-full max-w-32" />
                     </TableCell>
@@ -224,7 +260,7 @@ export function CasesView() {
 
             {state.kind === "error" && (
               <TableRow>
-                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
+                <TableCell colSpan={columnClasses.length} className="py-12 text-center whitespace-normal">
                   <p className="mb-3 text-sm text-muted-foreground">{state.message}</p>
                   <Button variant="outline" size="sm" onClick={reload}>
                     <RefreshCw data-icon="inline-start" aria-hidden="true" />
@@ -236,12 +272,12 @@ export function CasesView() {
 
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
+                <TableCell colSpan={columnClasses.length} className="py-12 text-center whitespace-normal">
                   <FolderOpen className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
                   <p className="text-sm text-muted-foreground">
                     {filtered
                       ? "Aucun dossier ne correspond à ces critères."
-                      : canCreate
+                      : canManage
                         ? "Aucun dossier en cours. Créez le premier avec « Nouveau dossier »."
                         : "Aucun dossier ne vous est assigné pour le moment."}
                   </p>
@@ -251,7 +287,21 @@ export function CasesView() {
 
             {state.kind === "ready" &&
               state.result.data.map((kase) => (
-                <TableRow key={kase.id} className="cursor-pointer" onClick={() => router.push(`/dossiers/${kase.id}`)}>
+                <TableRow
+                  key={kase.id}
+                  className="cursor-pointer"
+                  data-state={selected.includes(kase) ? "selected" : undefined}
+                  onClick={() => router.push(`/dossiers/${kase.id}`)}
+                >
+                  {canManage && (
+                    <TableCell className={`cursor-default ${SELECT_CELL}`} onClick={(event) => event.stopPropagation()}>
+                      <Checkbox
+                        aria-label={`Sélectionner ${kase.reference}`}
+                        checked={selected.includes(kase)}
+                        onCheckedChange={() => toggle(kase.id)}
+                      />
+                    </TableCell>
+                  )}
                   <TableCell className={`text-muted-foreground ${REFERENCE_CELL}`}>{kase.reference}</TableCell>
                   <TableCell className={TITLE_CELL}>
                     <Link
@@ -301,28 +351,11 @@ export function CasesView() {
         </Table>
       </div>
 
-      {state.kind === "ready" && state.result.total > PAGE_SIZE && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Page {page} sur {Math.ceil(state.result.total / PAGE_SIZE)} · {state.result.total} dossiers
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Précédent
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page * PAGE_SIZE >= state.result.total}
-              onClick={() => setPage(page + 1)}
-            >
-              Suivant
-            </Button>
-          </div>
-        </div>
+      {state.kind === "ready" && (
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={state.result.total} onPage={setPage} />
       )}
 
-      {canCreate && (
+      {canManage && (
         <CaseFormDialog
           open={dialogOpen}
           onOpenChange={setDialogOpen}

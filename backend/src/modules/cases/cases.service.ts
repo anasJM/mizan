@@ -8,9 +8,16 @@ import { InjectModel } from '@nestjs/mongoose';
 import { AuthorizationService } from '@nestjs/authorization';
 import { Types, type Model, type PopulateOptions, type QueryFilter } from 'mongoose';
 import { escapeRegex } from '../../common/utils/mongo.js';
+import {
+  inOrderOf,
+  parseSort,
+  sortedPageIds,
+  type Sort,
+  type SortRule,
+} from '../../common/utils/sorting.js';
 import { CASE_NOT_FOUND, CaseAccessService } from '../access/case-access.service.js';
 import { ActivityService } from '../activity/activity.service.js';
-import { clientDisplayName } from '../clients/client-name.js';
+import { clientDisplayName, clientNameExpression } from '../clients/client-name.js';
 import { ClientsService } from '../clients/clients.service.js';
 import type { ClientStatus, ClientType } from '../clients/clients.types.js';
 import { UsersService } from '../users/users.service.js';
@@ -33,7 +40,7 @@ import {
 } from './cases.types.js';
 import { addDays, dateToDay, startOfDay, todayDay } from './deadline-dates.js';
 import type { CreateCaseDto } from './dto/create-case.dto.js';
-import type { ListCasesQueryDto } from './dto/list-cases-query.dto.js';
+import { CASE_SORTS, type CaseSort, type ListCasesQueryDto } from './dto/list-cases-query.dto.js';
 import type { UpdateCaseDto } from './dto/update-case.dto.js';
 import { Case, type CaseDocument, type DeadlineDocument } from './schemas/case.schema.js';
 import { Counter } from './schemas/counter.schema.js';
@@ -51,6 +58,35 @@ export const CHANGED_MEANWHILE =
 /** Fields searched by `?q=`: every word typed must match one of them. */
 const SEARCH_FIELDS = ['reference', 'title', 'court', 'opposingParty'] as const;
 const MAX_SEARCH_WORDS = 5;
+
+const SORT_RULES: Record<CaseSort, SortRule> = {
+  reference: { keys: (direction) => ({ reference: direction }) },
+  title: { keys: (direction) => ({ title: direction }) },
+  client: {
+    stages: [
+      { $lookup: { from: 'clients', localField: 'client', foreignField: '_id', as: 'sortClient' } },
+      { $unwind: { path: '$sortClient', preserveNullAndEmptyArrays: true } },
+      { $set: { sortName: clientNameExpression('sortClient.') } },
+    ],
+    keys: (direction) => ({ sortName: direction }),
+  },
+  // The earliest deadline still to do, as shown in the list. Cases without one come last, both ways.
+  nextDeadline: {
+    stages: [
+      {
+        $set: {
+          pendingDeadlines: {
+            $filter: { input: '$deadlines', as: 'deadline', cond: { $ne: ['$$deadline.done', true] } },
+          },
+        },
+      },
+      { $set: { nextDueDate: { $min: '$pendingDeadlines.dueDate' } } },
+      { $set: { noDeadline: { $lte: ['$nextDueDate', null] } } },
+    ],
+    keys: (direction) => ({ noDeadline: 1, nextDueDate: direction }),
+  },
+};
+
 /** An aggregation expression: the day a case was opened, in UTC like every day of the app. */
 const DAY_OF_CREATION = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } };
 
@@ -96,7 +132,7 @@ export class CasesService {
     actor: AuthUser,
     query: ListCasesQueryDto,
   ): Promise<Paginated<CaseListItem>> {
-    const { page, limit, q, status, client, type, lawyer, overdue, openedFrom, openedTo } = query;
+    const { page, limit, q, sort, status, client, type, lawyer, overdue, openedFrom, openedTo } = query;
     const conditions: QueryFilter<Case>[] = [this.caseAccess.caseFilter(actor)];
     if (status === 'ONGOING') conditions.push({ status: { $in: ONGOING_STATUSES } });
     else if (status !== 'ALL') conditions.push({ status });
@@ -121,15 +157,25 @@ export class CasesService {
 
     const filter: QueryFilter<Case> = { $and: conditions };
     const [cases, total] = await Promise.all([
-      this.caseModel
-        .find(filter)
-        .sort({ updatedAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate<PopulatedPaths>(POPULATE),
+      sort
+        ? this.sortedPage(filter, sort, page, limit)
+        : this.caseModel
+            .find(filter)
+            .sort({ updatedAt: -1, _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate<PopulatedPaths>(POPULATE),
       this.caseModel.countDocuments(filter),
     ]);
     return { data: cases.map(toListItem), total, page, limit };
+  }
+
+  /** `filter` already holds the access rule, so these are only cases the user can see. */
+  private async sortedPage(filter: QueryFilter<Case>, sort: Sort<CaseSort>, page: number, limit: number) {
+    const { field, direction } = parseSort(sort, CASE_SORTS);
+    const ids = await sortedPageIds(this.caseModel, filter, SORT_RULES[field], { direction, page, limit });
+    const cases = await this.caseModel.find({ _id: { $in: ids } }).populate<PopulatedPaths>(POPULATE);
+    return inOrderOf(ids, cases);
   }
 
   /** Counts for the dashboard, on the cases the user can see (0 included); opened since `since`. */

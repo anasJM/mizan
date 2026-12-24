@@ -1,6 +1,7 @@
 import { IsIn, IsMongoId, IsOptional } from 'class-validator';
 import { IsDay } from '../../../common/utils/is-day.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
+import { sortValues, type Sort } from '../../../common/utils/sorting.js';
 import {
   CASE_STATUS_FILTERS,
   CASE_TYPES,
@@ -8,11 +9,19 @@ import {
   type CaseType,
 } from '../cases.types.js';
 
+export const CASE_SORTS = ['reference', 'title', 'client', 'nextDeadline'] as const;
+export type CaseSort = (typeof CASE_SORTS)[number];
+
 /**
- * `GET /cases?page=&limit=&q=&status=&client=&type=&lawyer=&overdue=1&openedFrom=&openedTo=`,
+ * `GET /cases?page=&limit=&q=&sort=&status=&client=&type=&lawyer=&overdue=1&openedFrom=&openedTo=`,
  * always limited to the cases the user can see.
  */
 export class ListCasesQueryDto extends PaginationQueryDto {
+  /** `title`, or `-title` for the other way round. Without it: last updated first. */
+  @IsOptional()
+  @IsIn(sortValues(CASE_SORTS))
+  sort?: Sort<CaseSort>;
+
   @IsOptional()
   @IsIn(CASE_STATUS_FILTERS)
   status: CaseStatusFilter = 'ONGOING';

@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { isValid, parseISO } from "date-fns";
 
-type FilterChanges = Record<string, string | null>;
+export type FilterChanges = Record<string, string | null>;
 
 /**
  * The filters of a list, kept in the URL (`?status=OPEN&type=CIVIL`): links from the dashboard, a

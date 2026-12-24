@@ -35,7 +35,7 @@ export default defineConfig({
       dependencies: ["login"],
       use: { storageState: authFile(role) },
     })),
-    { name: "ux", testMatch: "ux.spec.ts", fullyParallel: true, dependencies: ["login"], use: { storageState: authFile("lawyer") } },
+    { name: "ux", testMatch: /ux.*\.spec\.ts/, fullyParallel: true, dependencies: ["login"], use: { storageState: authFile("lawyer") } },
   ],
   webServer: [
     {

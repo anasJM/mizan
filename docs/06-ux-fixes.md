@@ -1,6 +1,6 @@
 # 06 — UX fixes for production
 
-> **Source of truth for the UX work** (branch `fix/ux-production`). Every session starts by reading this file. Tick a box when the item is done and checked. The verified findings, estimates and batch plan are at the end ("Verification").
+> **Source of truth for the UX work** (one branch per batch). Every session starts by reading this file. Tick a box when the item is done and checked. The verified findings, estimates and batch plan are at the end ("Verification").
 
 Mizan AI is finished and deployed (https://mizan-sable-five.vercel.app). A senior UX review found the issues below. Goal: fix them so the app is ready for real Moroccan law firms. Improve what exists; don't rebuild what already works (the brand, design tokens, accessible forms, empty states, mobile agenda and AI labels are good, keep them). Read CLAUDE.md and docs/ first.
 
@@ -22,17 +22,17 @@ Mizan AI is finished and deployed (https://mizan-sable-five.vercel.app). A senio
   - [x] Make a reusable `<BidiText>` component and use it everywhere user or AI text is shown.
 
 ## P1: daily efficiency
-- [ ] **4. Top bar:** remove the repeated page title (it shows in the top bar, the back link and the page title). Replace it with global search plus a command palette (Ctrl/⌘+K: jump to any client, case, document or page; actions such as "Nouveau dossier"), the "Nouveau" quick-create menu on every page, and notifications.
-- [ ] **5. Search features overlap** (Documents keyword search, Recherche, Assistant IA). Propose one clear model, for example the assistant returning an answer plus passages with Recherche as a mode inside it, or at least a "Demander à l'assistant" button on search results. Wait for my choice.
+- [x] **4. Top bar:** remove the repeated page title (it shows in the top bar, the back link and the page title). Replace it with global search plus a command palette (Ctrl/⌘+K: jump to any client, case, document or page; actions such as "Nouveau dossier"), the "Nouveau" quick-create menu on every page, and notifications.
+- [x] **5. Search features overlap** (Documents keyword search, Recherche, Assistant IA). Propose one clear model, for example the assistant returning an answer plus passages with Recherche as a mode inside it, or at least a "Demander à l'assistant" button on search results. Wait for my choice.
 - [ ] **6. Case page as a cockpit.** The header on every tab shows: client (as a link), status, next hearing (date, court, room), next deadline, team, last activity, and quick actions ("Ajouter un document", "Nouvelle échéance", "Planifier une audience", when the role allows). Tabs show counts ("Documents (2)"). Fill Aperçu with useful content: key dates, recent documents, recent activity.
 - [ ] **7. Document page:** an inline preview (PDF viewer; DOCX rendered or converted), with a wider AI panel beside it. Add a "Résumé en français" option for non-French documents, plus copy buttons. On mobile, the AI analysis comes before the metadata.
-- [ ] **8. Lists that scale:** column sorting, result count, server-side pagination, filters kept in the URL, an "Ajouté le" column for documents, and bulk actions where useful (archive, change status).
+- [x] **8. Lists that scale:** column sorting, result count, server-side pagination, filters kept in the URL, an "Ajouté le" column for documents, and bulk actions where useful (archive, change status).
 - [ ] **9. Search results:** best-matching passage first, matched terms highlighted, short citations, a link that opens the document at the passage.
 - [ ] **10. Calendar:** readable month chips (time + short label, full details on hover or click), an Agenda/list view on desktop like the one on mobile, and court/room shown on hearings.
 - [ ] **11. Assistant:** the conversation list updates immediately (no "Aucune conversation" next to an answered conversation); a collapsible conversation column; copy and feedback buttons on answers; clicking a source opens the document at the cited passage.
 
 ## P2: polish and consistency
-- [ ] **12.** The main action is always top right in the page header (Clients, Dossiers, Documents, Calendrier, Dashboard).
+- [x] **12.** The main action is always top right in the page header (Clients, Dossiers, Documents, Calendrier, Dashboard).
 - [ ] **13.** Specific button labels ("Créer le client", "Créer le dossier"). Remove titles that repeat the tab name. Deleting a deadline offers "Annuler" (undo) instead of deleting immediately.
 - [ ] **14. Dashboard:** on mobile, "Aujourd'hui" comes before the stat cards. Deadline items don't truncate the case name awkwardly. Reduce the scroll length.
 - [ ] **15. Client form:** warn when the CIN already exists, format phone numbers, add a "Créer et ouvrir un dossier" shortcut.
@@ -135,7 +135,7 @@ Recommended: option 1.
 
 12 moves from P2 to batch 2, because it is the same code as item 4. 9 and 11 come with 7, because they open the document at a passage.
 
-**Presentation:** everything stays on `fix/ux-production` until it is merged, so the live demo doesn't change. Batches 2 to 4 move buttons that `docs/presentation/script-demo.md`, the slides and the screenshots show.
+**Presentation:** each batch stays on its own branch until Anas merges it, so the live demo doesn't change before. Batches 2 to 4 move buttons that `docs/presentation/script-demo.md`, the slides and the screenshots show.
 
 ### Batch 1, done on 24 Dec
 - **1.** The login page wakes the server when it opens; "Démarrage du serveur…" with a progress bar after 3 s, there and on every page. **Left for Anas:** create the 10-minute ping ("Deployment notes" in `docs/03-architecture.md`). Not seen on a real Render start yet, only simulated
@@ -144,3 +144,13 @@ Recommended: option 1.
 - **N1.** "Indexé" now means that the search and the assistant really find the document (10 to 12 s after its text is stored); before that they say it isn't indexed yet, and the document page updates by itself
 - **N2.** The buttons of every form stay visible on a phone
 - **Checks:** 41 browser tests (25 smoke, 16 new), 124 unit tests, build and lint in both apps. 235 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. No console error
+
+### Batch 2, done on 24 Dec (branch `fix/ux-navigation`)
+- **4.** Top bar: "Rechercher ou aller à" (Ctrl/⌘ + K), "Nouveau" and the bell on every page; the page title is written once, in the page. The palette finds clients, cases and documents (5 of each, archived ones too), pages, and what the role can create
+- **5.** "Assistant IA" has two modes, Réponse and Passages. A passage search can become a question in one click. `/recherche` redirects to Passages
+- **8.** Clients, Dossiers, Documents: sorting by column, or in the "Tri" menu (also on a phone). Number of results above every list. Search words, filters, order and page in the URL (not in a case's Documents tab). Several rows at once: archive clients; change the status of cases or archive them. A result message offers "Annuler" and names what was refused
+- **12.** The main action is top right at every width on Clients, Dossiers, Documents, Calendrier and Utilisateurs. The dashboard has none of its own: "Nouveau" is just above, in the top bar
+- **N4.** An expired session says so on the login page and brings the person back to the page they were on. Fixed on the way: a crafted link to the login page could lead to another site after signing in
+- **N13.** "Aller au contenu" is the first stop of the Tab key
+- **Limits:** rows are ticked from 768 px wide and on one page (20 rows) at a time; documents have no action on several rows; status, type and category are filters, not sortable columns
+- **Checks:** 59 browser tests (25 smoke, 34 for batches 1 and 2, sign-ins included), 124 unit tests, build and lint in both apps. 246 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. No console error. Sorting compared with the unsorted lists for the 3 roles (54 orders): same rows, right order. Slowest page 2.3 s (admin dashboard, for batch 5), the case list 1.8 s, the others 1.1 s or less

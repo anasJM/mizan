@@ -9,6 +9,13 @@ import { InjectModel } from '@nestjs/mongoose';
 import { AuthorizationService } from '@nestjs/authorization';
 import { Types, type Model, type PopulateOptions, type QueryFilter } from 'mongoose';
 import { looseWordPattern } from '../../common/utils/mongo.js';
+import {
+  inOrderOf,
+  parseSort,
+  sortedPageIds,
+  type Sort,
+  type SortRule,
+} from '../../common/utils/sorting.js';
 import { CaseAccessService } from '../access/case-access.service.js';
 import { DocumentAnalysisWorker } from '../ai/document-analysis.worker.js';
 import { AiService } from '../ai/ai.service.js';
@@ -33,7 +40,11 @@ import {
   type DocumentView,
   type PendingDocuments,
 } from './documents.types.js';
-import type { ListDocumentsQueryDto } from './dto/list-documents-query.dto.js';
+import {
+  DOCUMENT_SORTS,
+  type DocumentSort,
+  type ListDocumentsQueryDto,
+} from './dto/list-documents-query.dto.js';
 import type { UpdateDocumentDto } from './dto/update-document.dto.js';
 import type { UploadDocumentDto } from './dto/upload-document.dto.js';
 import { LegalDocument, type LegalDocumentDocument } from './schemas/legal-document.schema.js';
@@ -56,6 +67,10 @@ const MIME_TYPES: Record<DocumentFileType, string> = {
 /** Fields searched by `?q=`: every word typed must appear in one of them. */
 const SEARCH_FIELDS = ['title', 'tags', 'extractedText'] as const;
 const MAX_SEARCH_WORDS = 5;
+const SORT_RULES: Record<DocumentSort, SortRule> = {
+  title: { keys: (direction) => ({ title: direction }) },
+  createdAt: { keys: (direction) => ({ createdAt: direction }) },
+};
 const PREVIEW_LENGTH = 1500;
 /** The most documents of one case read for its recommendations. */
 const MAX_CASE_ANALYSES = 200;
@@ -185,7 +200,7 @@ export class DocumentsService {
   /** Only documents of the cases the user can see; the request's filters narrow that, never widen it. */
   async list(
     actor: AuthUser,
-    { page, limit, q, case: caseId, category, status, tag, analyzedFrom }: ListDocumentsQueryDto,
+    { page, limit, q, sort, case: caseId, category, status, tag, analyzedFrom }: ListDocumentsQueryDto,
   ): Promise<Paginated<DocumentListItem>> {
     const caseIds = await this.caseAccess.getAccessibleCaseIds(actor);
     const conditions: QueryFilter<LegalDocument>[] = [{ case: { $in: caseIds } }];
@@ -206,15 +221,30 @@ export class DocumentsService {
 
     const filter: QueryFilter<LegalDocument> = { $and: conditions };
     const [documents, total] = await Promise.all([
-      this.documentModel
-        .find(filter)
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate<PopulatedPaths>(POPULATE),
+      sort
+        ? this.sortedPage(filter, sort, page, limit)
+        : this.documentModel
+            .find(filter)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate<PopulatedPaths>(POPULATE),
       this.documentModel.countDocuments(filter),
     ]);
     return { data: documents.map(toListItem), total, page, limit };
+  }
+
+  /** `filter` already holds the access rule, so these are only documents the user can see. */
+  private async sortedPage(
+    filter: QueryFilter<LegalDocument>,
+    sort: Sort<DocumentSort>,
+    page: number,
+    limit: number,
+  ) {
+    const { field, direction } = parseSort(sort, DOCUMENT_SORTS);
+    const ids = await sortedPageIds(this.documentModel, filter, SORT_RULES[field], { direction, page, limit });
+    const documents = await this.documentModel.find({ _id: { $in: ids } }).populate<PopulatedPaths>(POPULATE);
+    return inOrderOf(ids, documents);
   }
 
   /** Documents of the user's cases analysed from `from` (included) to `to` (excluded). */

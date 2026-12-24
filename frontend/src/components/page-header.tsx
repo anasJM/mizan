@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** The top of a page's content: a heading, a line under it, and its buttons on the right. */
+/** The top of a page: its title (the page's one h1), a line under it, and its main action, top right. */
 export function PageHeader({
   title,
   description,
@@ -11,13 +11,12 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        {/* h2: the page's h1 is in the top bar. */}
-        <h2 className="text-xl font-semibold break-words">{title}</h2>
+        <h1 className="text-xl font-semibold break-words">{title}</h1>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
-      {children && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }

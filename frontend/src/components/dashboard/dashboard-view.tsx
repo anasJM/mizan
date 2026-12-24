@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 import { BidiText } from "@/components/bidi-text";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
@@ -8,17 +9,19 @@ import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
 import { DashboardKpis } from "@/components/dashboard/dashboard-kpis";
 import { DASHBOARD_PERIODS, DEFAULT_PERIOD, PERIOD_TEXTS } from "@/components/dashboard/dashboard-periods";
 import { DashboardToday } from "@/components/dashboard/dashboard-today";
-import { QuickCreateMenu } from "@/components/dashboard/quick-create-menu";
 import { useDashboard } from "@/components/dashboard/use-dashboard";
+import { useQuickCreate } from "@/components/layout/quick-create";
 import { PageHeader } from "@/components/page-header";
+import { SegmentedControl } from "@/components/segmented-control";
 import { StatCardSkeleton } from "@/components/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { firmDay, formatLongDay } from "@/lib/firm-time";
-import type { DashboardPeriod } from "@/lib/types";
 import { oneOf, useFilterParams } from "@/lib/use-filter-params";
 import { cn } from "@/lib/utils";
+
+const PERIOD_OPTIONS = DASHBOARD_PERIODS.map((value) => ({ value, label: PERIOD_TEXTS[value].label }));
 
 /**
  * /tableau-de-bord: what needs attention today, then how the caseload is doing. Every figure is
@@ -29,6 +32,15 @@ export function DashboardView() {
   const [params, setParams] = useFilterParams();
   const period = oneOf(params.get("period"), DASHBOARD_PERIODS) ?? DEFAULT_PERIOD;
   const { data, error, changing, refresh, retry } = useDashboard(period);
+
+  // An event added with the top bar's "Nouveau" may be one of today's.
+  const { eventsVersion } = useQuickCreate();
+  const shownVersion = useRef(eventsVersion);
+  useEffect(() => {
+    if (shownVersion.current === eventsVersion) return;
+    shownVersion.current = eventsVersion;
+    refresh();
+  }, [eventsVersion, refresh]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,11 +54,12 @@ export function DashboardView() {
           <span className="inline-block first-letter:uppercase">{formatLongDay(firmDay(new Date().toISOString()))}</span>
         }
       >
-        <PeriodSelector
-          period={period}
+        <SegmentedControl
+          label="Période"
+          options={PERIOD_OPTIONS}
+          value={period}
           onChange={(value) => setParams({ period: value === DEFAULT_PERIOD ? null : value })}
         />
-        <QuickCreateMenu onEventSaved={refresh} />
       </PageHeader>
 
       {error && (
@@ -79,25 +92,6 @@ export function DashboardView() {
           <DashboardActivity data={data} />
         </div>
       )}
-    </div>
-  );
-}
-
-function PeriodSelector({ period, onChange }: { period: DashboardPeriod; onChange: (period: DashboardPeriod) => void }) {
-  return (
-    <div className="flex flex-1 rounded-lg border bg-card p-0.5 sm:flex-none" role="group" aria-label="Période">
-      {DASHBOARD_PERIODS.map((value) => (
-        <Button
-          key={value}
-          size="sm"
-          className="flex-1 sm:flex-none"
-          variant={period === value ? "secondary" : "ghost"}
-          aria-pressed={period === value}
-          onClick={() => onChange(value)}
-        >
-          {PERIOD_TEXTS[value].label}
-        </Button>
-      ))}
     </div>
   );
 }

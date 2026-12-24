@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 24 Dec 2026 (UX fixes started on `fix/ux-production`: step 0 and batch 1 done, not merged; his rehearsal, video and submission left)
+**Last updated:** 24 Dec 2026 (UX fixes: batch 1 merged and deployed, batch 2 done on `fix/ux-navigation`, not merged; Anas's rehearsal, video and submission left)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -141,13 +141,14 @@
     - new pictures in the README and on slide 3 (PDF exported again)
   - Final checks: no secret in the whole git history, 0 known vulnerability in the production dependencies (`npm audit`), deployed API routes answer 401 without a cookie. Waking up Render took 43 s
 
-- **UX fixes, step 0** (24 Dec, branch `fix/ux-production`, not merged; plan and findings in `docs/06-ux-fixes.md`)
+- **UX fixes, step 0** (PR #33, merged and deployed 24 Dec; plan and findings in `docs/06-ux-fixes.md`)
   - Playwright smoke tests for the three roles (25 pass), screenshot and layout script, local volume data (`npm run seed:volume`, run on `mizan-dev`)
   - The review's 15 items checked (2 partly done already), 13 more problems found
-- **UX fixes, batch 1 "Trust"** (24 Dec, same branch, not merged): waking server notice, lists without cut columns, Arabic text and font, form buttons on a phone, documents marked "Indexé" only once they can be found. Details and checks at the end of `docs/06-ux-fixes.md`
+- **UX fixes, batch 1 "Trust"** (PR #33, merged and deployed 24 Dec; on the live site only the login page was checked: it wakes the server, no error): waking server notice, lists without cut columns, Arabic text and font, form buttons on a phone, documents marked "Indexé" only once they can be found. Details and checks at the end of `docs/06-ux-fixes.md`
+- **UX fixes, batch 2 "Finding your way"** (24 Dec, branch `fix/ux-navigation`, not merged): search and "Nouveau" on every page (Ctrl + K), one page for the two AI searches, lists with sorting, count, URL and actions on several rows, message when the session expired. 59 browser tests, 124 unit tests, build and lint pass. Also fixed: a crafted login link could lead to another site
 
 ## Current feature (in progress)
-**UX fixes:** batch 1 is ready for Anas's browser check, then to merge. Next is batch 2 (finding your way). Suggested order: rehearsal and video first, because batches 2 to 4 move buttons of the demo script.
+**UX fixes:** batch 2 is ready for Anas's browser check, then to merge. Next is batch 3 (case and document pages). Batch 2 changes no click of the demo script, but the top bar and the menu differ from the pictures in the slides and the README. Suggested order: rehearsal and video before batch 3, which changes the case and document pages of the demo.
 
 **Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
@@ -321,6 +322,9 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 24 Dec 2026 | Hosting: free keep-alive ping now, Render's $7 instance on the day a real firm uses the app | $0 budget; the free plan's hours cover one service that never sleeps |
 | 24 Dec 2026 | One search place: "Assistant IA" with two modes, Réponse and Passages (batch 2) | three separate searches confused; the Documents field stays a filter by words |
 | 24 Dec 2026 | A document is "indexed" only once the vector search returns it, checked in the background | Atlas needs about 10 s; the assistant used to say "Je ne trouve pas" with no warning |
+| 24 Dec 2026 | Actions on several rows call the ordinary route once per row, no bulk route | each record keeps its own access check, history entry and refusal; 20 rows at most |
+| 24 Dec 2026 | Lists sort by a fixed list of columns, French alphabetical order | anything else is refused (400), and accents don't push names to the end |
+| 24 Dec 2026 | Words typed in a list are in the URL, questions to the AI never | reload and "Back" keep the list; a question can hold confidential facts |
 | 24 Dec 2026 | Arabic font as a file in the repo, limited to Arabic letters | Google's Arabic fonts also bring Latin letters, which would mix with Inter |
 
 ## Open questions / blockers

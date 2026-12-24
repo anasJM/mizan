@@ -141,7 +141,7 @@ export function DocumentDates({ document, dates, archived }: DocumentDatesProps)
 
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="text-xs text-muted-foreground">Dates importantes</h3>
+      <h2 className="text-xs text-muted-foreground">Dates importantes</h2>
       {dates.length === 0 ? (
         <p className="text-muted-foreground">Aucune date importante détectée.</p>
       ) : (
