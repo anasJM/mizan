@@ -329,7 +329,7 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
   3. upsert every chunk on `(document, chunkIndex)`, then delete chunks past the new count
   4. In the background, so the next document doesn't wait: ask the vector search for the document's last chunk every second until it finds it (Atlas adds new chunks to its index about 10 s after they are written; 45 s at most). Until then the document counts as "pending", and the search and the assistant say so
   5. `indexedAt`, `indexModel`, `chunkCount`, `indexTruncated`, and `indexAttempts` back to 0, conditional on the run id
-  5. nothing matched: if the document was deleted meanwhile, its chunks are removed (`DocumentsService.remove` may have deleted them before they were written)
+  6. nothing matched: if the document was deleted meanwhile, its chunks are removed (`DocumentsService.remove` may have deleted them before they were written)
 - **Failures** (decided after a real NVIDIA outage on 21 Dec, where the embedding API answered **400 "DEGRADED function cannot be invoked"** for hours, which LangChain doesn't retry):
   - an AI service error (`UNAVAILABLE`, `RATE_LIMIT`, `TIMEOUT`): `indexRetryAt` = now + 10 min and the attempt is **not** counted, so an outage never marks documents as failed for good
   - unusable vectors (`INVALID_OUTPUT`), a database error or a crash: counted; after 3 the document isn't tried again (logged)
