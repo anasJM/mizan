@@ -9,6 +9,8 @@ import type { Env } from './config/env.validation.js';
 import { DocumentAnalysisWorker } from './modules/ai/document-analysis.worker.js';
 import { NotificationScheduler } from './modules/notifications/notification-scheduler.js';
 
+const KEEP_ALIVE_MS = 120_000;
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
@@ -37,6 +39,12 @@ async function bootstrap() {
 
   // Render provides PORT and needs the app bound to 0.0.0.0.
   await app.listen(config.get('PORT', { infer: true }), '0.0.0.0');
+
+  // Node closes an idle connection after 5 s. The Next.js rewrite and Render's proxy keep theirs
+  // longer: a request sent just as it closes failed with a 500 (ECONNRESET). So they close first.
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
+  server.headersTimeout = KEEP_ALIVE_MS + 5_000;
 
   // Background work runs only in the real server, never in `npm run seed` (same modules).
   app.get(DocumentAnalysisWorker).start();
