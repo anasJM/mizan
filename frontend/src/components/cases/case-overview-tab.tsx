@@ -101,7 +101,7 @@ export function CaseOverviewTab({
                         aria-label={document.fileType}
                       />
                       <div className="min-w-0 flex-1">
-                        <Link href={`/documents/${document.id}`} className="block font-medium hover:underline">
+                        <Link href={`/documents/${document.id}`} className="touch-link block font-medium hover:underline">
                           <BidiText truncate>{document.title}</BidiText>
                         </Link>
                         <p className="text-xs text-muted-foreground">

@@ -14,6 +14,7 @@ import {
   type LabelProps,
   type YAxisTickContentProps,
 } from "recharts";
+import { barsHeight } from "@/components/dashboard/chart-sizes";
 import {
   ChartContainer,
   ChartLegend,
@@ -35,7 +36,6 @@ export type StackDatum = { key: string; label: string; axis: string; todo: numbe
 
 const MAX_NAME = 21;
 const NAME_WIDTH = 156;
-const ROW_HEIGHT = 32;
 const COLUMN_CHART = "aspect-auto h-56 w-full cursor-pointer";
 const HOVER = { fill: "var(--muted)" };
 const VALUE_LABEL = { className: "pointer-events-none fill-foreground font-medium", fontSize: 12 };
@@ -69,7 +69,7 @@ export function HorizontalBars({ data, valueName }: { data: BarDatum[]; valueNam
     <ChartContainer
       config={config}
       className="aspect-auto w-full cursor-pointer"
-      style={{ height: data.length * ROW_HEIGHT + 8 }}
+      style={{ height: barsHeight(data.length) }}
     >
       <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ left: 0, right: 36 }}>
         <XAxis type="number" dataKey="value" domain={[0, "dataMax"]} hide />

@@ -17,7 +17,7 @@ export function Topbar() {
         onClick={openPalette}
         aria-label="Rechercher ou aller à"
         aria-keyshortcuts="Control+K Meta+K"
-        className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:max-w-md"
+        className="flex h-9 pointer-coarse:h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:max-w-md"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
         <span className="truncate sm:hidden">Rechercher…</span>

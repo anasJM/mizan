@@ -96,7 +96,7 @@ export function CaseDetail() {
   const backLink = (
     <Link
       href="/dossiers"
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      className="touch-link inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       Dossiers
@@ -173,7 +173,7 @@ export function CaseDetail() {
             {kase.client && (
               <span className="text-muted-foreground">
                 Client :{" "}
-                <Link href={`/clients/${kase.client.id}`} className="text-foreground hover:underline">
+                <Link href={`/clients/${kase.client.id}`} className="touch-link text-foreground hover:underline">
                   <BidiText>{kase.client.displayName}</BidiText>
                 </Link>
               </span>

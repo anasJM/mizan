@@ -64,7 +64,7 @@ export function ClientDetail() {
   const backLink = (
     <Link
       href="/clients"
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      className="touch-link inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       Clients

@@ -159,7 +159,7 @@ function Suggestion({ suggestion }: { suggestion: CaseSuggestion }) {
             <li key={document.id} className="min-w-0">
               <Link
                 href={`/documents/${document.id}`}
-                className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
+                className="inline-flex max-w-full items-center gap-1 text-primary hover:underline pointer-coarse:min-h-10"
               >
                 <FileText className="size-3.5 shrink-0" aria-hidden="true" />
                 <BidiText truncate>{document.title}</BidiText>

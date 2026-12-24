@@ -44,14 +44,14 @@ export function TagsInput({ id, value, onChange }: TagsInputProps) {
   return (
     <div className="flex flex-col gap-2">
       {value.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+        <ul className="flex flex-wrap gap-1.5 pointer-coarse:gap-y-4 pointer-coarse:py-2" aria-label="Tags">
           {value.map((tag) => (
             <li key={tag}>
               <Badge variant="secondary" className="gap-1 pr-1">
                 <BidiText>{tag}</BidiText>
                 <button
                   type="button"
-                  className="rounded-sm p-0.5 hover:bg-muted-foreground/20"
+                  className="touch-link rounded-sm p-0.5 hover:bg-muted-foreground/20"
                   onClick={() => onChange(value.filter((other) => other !== tag))}
                   aria-label={`Retirer le tag ${tag}`}
                 >

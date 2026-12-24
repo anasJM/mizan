@@ -8,6 +8,7 @@ import { fr } from "date-fns/locale";
 import { BarChart3 } from "lucide-react";
 import { ChartCard, type ChartTable } from "@/components/chart-card";
 import type { BarDatum, StackDatum } from "@/components/dashboard/charts";
+import { barsHeight, COLUMNS_HEIGHT } from "@/components/dashboard/chart-sizes";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +16,7 @@ import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS, CASE_TYPES } from 
 import type { Dashboard } from "@/lib/types";
 
 // The chart library is big: it loads on its own, after the urgent part of the page.
-const loading = () => <Skeleton className="h-56 w-full" />;
+const loading = () => <Skeleton className="min-h-32 w-full" />;
 const HorizontalBars = dynamic(() => import("@/components/dashboard/charts").then((module) => module.HorizontalBars), {
   ssr: false,
   loading,
@@ -61,6 +62,7 @@ function CasesByStatus({ counts }: { counts: Dashboard["charts"]["casesByStatus"
   }));
   return (
     <ChartCard
+      height={barsHeight(data.length)}
       title="Dossiers par statut"
       subtitle="Situation actuelle, dossiers clôturés et archivés compris"
       summary={summarize("Dossiers par statut", data)}
@@ -84,6 +86,7 @@ function NewCases({ unit, buckets }: Dashboard["charts"]["newCases"]) {
   const title = `Nouveaux dossiers par ${monthly ? "mois" : "semaine"}`;
   return (
     <ChartCard
+      height={COLUMNS_HEIGHT}
       title={title}
       subtitle={`Sur les ${buckets.length} ${monthly ? "derniers mois" : "dernières semaines"}, ${monthly ? "mois" : "semaine"} en cours compris${monthly ? "" : "e"}`}
       summary={summarize(title, data)}
@@ -106,6 +109,7 @@ function DeadlineWeeks({ weeks }: { weeks: Dashboard["charts"]["deadlineWeeks"] 
   }));
   return (
     <ChartCard
+      height={COLUMNS_HEIGHT}
       title="Échéances à venir"
       subtitle={`Par semaine, sur ${weeks.length} semaines à partir de celle-ci`}
       summary={`Échéances à venir. ${data.map(({ label, todo, done }) => `${label} : ${todo} à faire, ${done} faites`).join(" ; ")}.`}
@@ -132,6 +136,7 @@ function CasesByType({ counts }: { counts: Dashboard["charts"]["casesByType"] })
     .map((type) => ({ key: type, label: CASE_TYPE_LABELS[type], value: counts[type], href: `/dossiers?type=${type}` }));
   return (
     <ChartCard
+      height={barsHeight(data.length)}
       title="Dossiers par type"
       subtitle="Dossiers en cours"
       summary={summarize("Dossiers en cours par type", data)}
@@ -153,6 +158,7 @@ function LawyerWorkload({ lawyers }: { lawyers: NonNullable<Dashboard["charts"][
   const more = data.length - MAX_LAWYERS;
   return (
     <ChartCard
+      height={barsHeight(Math.min(data.length, MAX_LAWYERS))}
       className="lg:col-span-2"
       title="Charge par avocat"
       subtitle={`Dossiers en cours. Un dossier confié à deux avocats compte pour chacun${more > 0 ? `. Les ${MAX_LAWYERS} premiers, les autres dans le tableau` : ""}`}
