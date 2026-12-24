@@ -482,7 +482,7 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
 ## Frontend pages (French routes)
 | Route | Content |
 |---|---|
-| `/login` | Login form with Mizan branding; optional box with a public demo account |
+| `/login` | Two columns: on the left (`brand-panel.tsx`) the logo, the slogan and three points on an emerald gradient (`#064E3B` to `#047857`) with a light pattern of eight-pointed stars; on the right the form. Below 1024 px the green side is a short band (logo and slogan). Button to show the password; after a refusal the password is selected; the button stays on "Connexion…" until the next page is there; "Mot de passe oublié ?" sends to the admin. Optional box with a public demo account, which signs in with one click |
 | `/tableau-de-bord` | Greeting, period (`?period=90d` or `12m`), 4 figures with their trend; "Aujourd'hui" (hearings and meetings of today and tomorrow, deadlines in two groups, "En retard" and "7 prochains jours", with "Marquer comme fait" + "Annuler"); 4 charts, 5 for an admin; latest actions and documents being analysed (refreshed every 5 s meanwhile). On a phone "Aujourd'hui" comes before the figures, and one swipes from a chart to the next. See "Dashboard" |
 | `/clients`, `/clients/[id]` | List with search, status and type filters, sorting, "Archiver" on several rows, create dialog (says while typing whose CIN or ICE it already is, writes Moroccan phone numbers as `+212 6 12 34 56 78`, "Créer et ouvrir un dossier" for admins and lawyers); detail = info, edit, archive/restore (warns about ongoing cases), "Dossiers" card (accessible cases, ongoing first, next deadline, "Nouveau dossier" with the client preset for admins and lawyers), activity timeline (case entries link to the case) |
 | `/dossiers`, `/dossiers/[id]` | List with search, status and type filters, removable chips for the filters that come from the dashboard, "Prochaine échéance" column, sorting, "Changer le statut" and "Archiver" on several rows (admins and lawyers), create dialog; detail = header on every tab: client, status (menu, or badge for those who can't change it), Modifier, Archiver/Restaurer by `permissions`, next hearing (date, time, place), next deadline, team, last activity, and "Ajouter un document", "Nouvelle échéance", "Planifier une audience" by `permissions`. Tabs with their counts: Aperçu (key dates, latest documents and activity, details, team), Documents (the case's documents, "Téléverser" with the case locked when `permissions.manageDocuments` and not archived), Échéances (count of those to do, red when one is overdue; a deleted one can be brought back for 10 s with "Annuler", which adds it again), Agenda (the case's hearings, meetings and reminders, the next ones first) and Analyse IA (see "Case recommendations": "Analyser le dossier", three lists with links to the source documents, notice when documents couldn't be read, "Ce n'est pas un avis juridique"; the result is kept when changing tabs, lost on reload; no button on an archived case). `?tab=documents|deadlines|events|analysis` opens a tab directly |
@@ -538,8 +538,8 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
   |---|---|---|
   | `mizan-logo-primary` | light (off-white, white) | `<Logo />`: sidebar |
   | `mizan-logo-primary-on-dark` | charcoal / dark | `<Logo background="dark" />` |
-  | `mizan-logo-primary-on-emerald` | emerald | `<Logo background="emerald" />` |
-  | `mizan-logo-primary-stacked` | light | `<Logo variant="stacked" />`: login page |
+  | `mizan-logo-primary-on-emerald` | emerald | `<Logo background="emerald" />`: login page |
+  | `mizan-logo-primary-stacked` | light | `<Logo variant="stacked" />` |
   | `mizan-logo-primary-stacked-white` | dark or emerald | `<Logo variant="stacked" background="dark" />` |
   | `mizan-app-icon` | any (has its own tile) | `<Logo variant="icon" />`: collapsed sidebar / mobile header (Day 10) |
 
@@ -704,7 +704,7 @@ In `frontend/`, after `npm run seed:volume` in `backend/`:
 
 ## Deployment notes
 - **Vercel:** root directory `frontend`, env `BACKEND_URL`
-  - **Public demo account (optional):** `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` add a box to `/login` that fills in the form. Both are public by design and read at build time: a change needs a redeploy. Use the assistant `imane.demo@mizan.test` (can't delete documents, change a status or archive a case), with **her own password**, set by the admin in `/utilisateurs`: the seed gives all the demo accounts the same one
+  - **Public demo account (optional):** `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` add a box to `/login` that signs in with one click. Both are public by design and read at build time: a change needs a redeploy. Use the assistant `imane.demo@mizan.test` (can't delete documents, change a status or archive a case), with **her own password**, set by the admin in `/utilisateurs`: the seed gives all the demo accounts the same one
   - **To close it:** remove both variables, redeploy, **and** change the password: people who used it still know it
   - **Accepted:** visitors see every client, can edit clients, deadlines and events, add documents, read each other's assistant questions and use the free AI quota
 - **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`, `NVIDIA_API_KEY` from Day 6; `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY` from Day 7). The free service sleeps when idle, so open the app a few minutes before the demo. An instance that wakes up picks up documents left `UPLOADED` (and, after 10 minutes, any stuck in `PROCESSING`).

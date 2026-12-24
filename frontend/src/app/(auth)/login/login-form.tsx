@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { ServerStatusNotice } from "@/components/server-status-notice";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { api, ApiError } from "@/lib/api";
 import { checkServer, serverReady } from "@/lib/server-status";
 import type { User } from "@/lib/types";
@@ -43,6 +44,9 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
+  const [passwordShown, setPasswordShown] = useState(false);
+  // Pending until the next page is on screen, so the button can't be clicked again in between.
+  const [isLeaving, startLeaving] = useTransition();
   // From lib/api (the session ended while working) or proxy.ts (a link opened without being signed in).
   const reason =
     searchParams.get("session") === "expired"
@@ -54,8 +58,10 @@ export function LoginForm() {
     register,
     handleSubmit,
     reset,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
+  const busy = isSubmitting || isLeaving;
 
   // Wake the server up while the user types, instead of when they click.
   useEffect(() => {
@@ -67,15 +73,17 @@ export function LoginForm() {
     try {
       await serverReady();
       await api<User>("/auth/login", { method: "POST", body: values });
-      router.replace(safeNext(searchParams.get("next")));
+      startLeaving(() => router.replace(safeNext(searchParams.get("next"))));
     } catch (error) {
       setFormError(error instanceof ApiError ? error.message : "Une erreur est survenue.");
+      // Wrong email or password: ready to type it again.
+      if (error instanceof ApiError && error.status === 401) setFocus("password", { shouldSelect: true });
     }
   }
 
-  function fillDemoAccount(email: string, password: string) {
-    setFormError(null);
+  function signInWithDemoAccount(email: string, password: string) {
     reset({ email, password });
+    void handleSubmit(onSubmit)();
   }
 
   return (
@@ -94,6 +102,7 @@ export function LoginForm() {
             type="email"
             autoComplete="email"
             placeholder="nom@cabinet.ma"
+            className="h-10"
             aria-invalid={!!errors.email}
             {...register("email")}
           />
@@ -102,13 +111,26 @@ export function LoginForm() {
 
         <Field data-invalid={!!errors.password}>
           <FieldLabel htmlFor="password">Mot de passe</FieldLabel>
-          <Input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={!!errors.password}
-            {...register("password")}
-          />
+          <InputGroup className="h-10">
+            <InputGroupInput
+              id="password"
+              type={passwordShown ? "text" : "password"}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={!!errors.password}
+              {...register("password")}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-sm"
+                aria-label={passwordShown ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                onClick={() => setPasswordShown((shown) => !shown)}
+              >
+                {passwordShown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
           <FieldError errors={[errors.password]} />
         </Field>
 
@@ -118,14 +140,17 @@ export function LoginForm() {
           </p>
         )}
 
-        <ServerStatusNotice className="bg-muted/50" />
-
-        <Button type="submit" disabled={isSubmitting} className="w-full">
-          {isSubmitting && (
-            <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" />
-          )}
-          {isSubmitting ? "Connexion…" : "Se connecter"}
-        </Button>
+        {/* Together: the notice is an empty element most of the time, and would leave a gap. */}
+        <div>
+          <ServerStatusNotice className="mb-5 bg-muted/50" />
+          <Button type="submit" disabled={busy} className="h-10 w-full">
+            {busy && <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" />}
+            {busy ? "Connexion…" : "Se connecter"}
+          </Button>
+          <p className="mt-3 text-center text-sm text-balance text-muted-foreground">
+            Mot de passe oublié ? Demandez à l&apos;administrateur du cabinet.
+          </p>
+        </div>
 
         {DEMO_EMAIL && DEMO_PASSWORD && (
           <section
@@ -143,10 +168,11 @@ export function LoginForm() {
             <Button
               type="button"
               variant="outline"
-              disabled={isSubmitting}
-              onClick={() => fillDemoAccount(DEMO_EMAIL, DEMO_PASSWORD)}
+              disabled={busy}
+              className="h-10"
+              onClick={() => signInWithDemoAccount(DEMO_EMAIL, DEMO_PASSWORD)}
             >
-              Remplir avec le compte démo
+              Essayer avec le compte démo
             </Button>
           </section>
         )}

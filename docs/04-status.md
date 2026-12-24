@@ -151,6 +151,8 @@
 
 - **UX fixes, batch 5 "Last details"** (PR #37, merged and deployed 24 Dec, checked on the live site with the demo account): upload of up to 10 files with drag and drop and a result per file, 40 px buttons and fields on touch screens, darker muted text, red and amber, faster dashboard. Checks and limits in `docs/06-ux-fixes.md`
 
+- **Login page redesigned** (branch `feat/login-page`, 24 Dec, not merged yet): two columns, green side with the logo and what Mizan does, form with a button to show the password, demo account in one click. Details in the `/login` row of `03-architecture.md`. New browser tests in `frontend/e2e/ux-login.spec.ts`
+
 ## Current feature (in progress)
 **UX fixes:** the 5 batches are merged and live. Waiting for Anas's answer, nothing built yet:
 - the production-readiness proposals P1 to P5 (end of `docs/06-ux-fixes.md`). Recommended now: P1 "Premiers pas", P4 "Aide", P5 "Confidentialité" (about 30 min). P4 and P5 need a public contact address
@@ -348,6 +350,7 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 24 Dec 2026 | Muted text, red and amber slightly darker than the first brand colors | amber text had a contrast of 3.2:1, the minimum is 4.5:1 |
 | 24 Dec 2026 | Dashboard charts drawn when they come on screen; 10 database connections kept open | five charts at once froze the page for half a second; opening connections took up to 0.9 s |
 | 24 Dec 2026 | Arabic font as a file in the repo, limited to Arabic letters | Google's Arabic fonts also bring Latin letters, which would mix with Inter |
+| 24 Dec 2026 | The demo account signs in with one click (before: it filled in the form) | one step less for a visitor; the warning about fictional documents stays above the button |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model
