@@ -189,7 +189,7 @@ function measure(page: Page) {
       truncatedWithoutTooltip: truncated.filter((element) => !element.closest("[title]")).length,
       truncatedExamples: [...new Set(truncated.map((element) => element.textContent?.trim().slice(0, 60)))].slice(0, 3),
       rightAlignedCells: [...document.querySelectorAll<HTMLElement>("main td, main td *, main dd")].filter(
-        (element) => visible(element) && element.matches("[dir=auto]") && getComputedStyle(element).direction === "rtl" && getComputedStyle(element).display !== "inline",
+        (element) => visible(element) && element.matches("[dir=auto]") && getComputedStyle(element).direction === "rtl" && getComputedStyle(element).textAlign !== "left" && getComputedStyle(element).display !== "inline",
       ).length,
     };
   });

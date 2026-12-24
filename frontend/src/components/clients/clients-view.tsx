@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Contact, Plus, RefreshCw, Search } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { ClientFormDialog } from "@/components/clients/client-form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  LIST_TABLE,
   MAIN_CELL,
   Table,
   TableBody,
@@ -41,12 +43,15 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
   ALL: "Tous les clients",
 };
 
-// One entry per column; a phone shows the type and the city under the name instead.
+// One entry per column. The type is under the name until it has its own column (1280 px), and so is
+// the city on a phone; the last update comes last (1400 px).
 const NAME_CELL = `pl-4 ${MAIN_CELL}`;
-const DETAIL_CELL = "hidden md:table-cell";
-const STATUS_CELL = "pr-4 xl:pr-2";
-const UPDATED_CELL = "hidden pr-4 xl:table-cell";
-const COLUMN_CLASSES = [NAME_CELL, DETAIL_CELL, DETAIL_CELL, DETAIL_CELL, STATUS_CELL, UPDATED_CELL];
+const TYPE_CELL = "hidden xl:table-cell xl:w-38";
+const CONTACT_CELL = "hidden md:table-cell md:w-56";
+const CITY_CELL = "hidden md:table-cell md:w-32";
+const STATUS_CELL = "pr-4 md:w-26 min-[87.5rem]:pr-2";
+const UPDATED_CELL = "hidden pr-4 min-[87.5rem]:table-cell min-[87.5rem]:w-30";
+const COLUMN_CLASSES = [NAME_CELL, TYPE_CELL, CONTACT_CELL, CITY_CELL, STATUS_CELL, UPDATED_CELL];
 const COLUMNS = COLUMN_CLASSES.length;
 
 type ListState =
@@ -96,6 +101,8 @@ export function ClientsView() {
   }, [page, query, status, type, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  // Their single cell spans the hidden columns too, which a fixed table would make room for.
+  const noRows = state.kind === "error" || (state.kind === "ready" && state.result.data.length === 0);
   const filtered = query !== "" || type !== "ALL" || status !== "ACTIVE";
 
   return (
@@ -162,13 +169,13 @@ export function ClientsView() {
       </div>
 
       <div className="rounded-lg border bg-card">
-        <Table>
+        <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
               <TableHead className={NAME_CELL}>Nom</TableHead>
-              <TableHead className={DETAIL_CELL}>Type</TableHead>
-              <TableHead className={DETAIL_CELL}>Contact</TableHead>
-              <TableHead className={DETAIL_CELL}>Ville</TableHead>
+              <TableHead className={TYPE_CELL}>Type</TableHead>
+              <TableHead className={CONTACT_CELL}>Contact</TableHead>
+              <TableHead className={CITY_CELL}>Ville</TableHead>
               <TableHead className={STATUS_CELL}>Statut</TableHead>
               <TableHead className={UPDATED_CELL}>Mis à jour</TableHead>
             </TableRow>
@@ -224,38 +231,48 @@ export function ClientsView() {
                       <Link
                         href={`/clients/${client.id}`}
                         className="font-medium hover:underline"
-                        dir="auto"
                         onClick={(event) => event.stopPropagation()}
                       >
-                        {client.displayName}
+                        <span className="md:hidden">
+                          <BidiText>{client.displayName}</BidiText>
+                        </span>
+                        <BidiText truncate className="hidden md:block">
+                          {client.displayName}
+                        </BidiText>
                       </Link>
                       {subtitle && (
-                        <p className="text-xs text-muted-foreground" dir="auto">
+                        <BidiText truncate className="text-xs text-muted-foreground">
                           {subtitle}
-                        </p>
+                        </BidiText>
                       )}
-                      <p className="text-xs text-muted-foreground md:hidden">
+                      <p className="text-xs text-muted-foreground xl:hidden">
                         {CLIENT_TYPE_LABELS[client.type]}
                         {client.city && (
-                          <>
+                          <span className="md:hidden">
                             {" · "}
-                            <bdi>{client.city}</bdi>
-                          </>
+                            <BidiText>{client.city}</BidiText>
+                          </span>
                         )}
                       </p>
                     </TableCell>
-                    <TableCell className={DETAIL_CELL}>{CLIENT_TYPE_LABELS[client.type]}</TableCell>
-                    <TableCell className={DETAIL_CELL}>
+                    <TableCell className={TYPE_CELL}>{CLIENT_TYPE_LABELS[client.type]}</TableCell>
+                    <TableCell className={CONTACT_CELL}>
                       {client.email || client.phone ? (
                         <div className="flex flex-col">
-                          {client.email && <span>{client.email}</span>}
+                          {client.email && <BidiText truncate>{client.email}</BidiText>}
                           {client.phone && <span className="text-xs text-muted-foreground">{client.phone}</span>}
                         </div>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className={DETAIL_CELL} dir="auto">{client.city ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className={CITY_CELL}>
+                      {client.city ? (
+                        <BidiText truncate>{client.city}</BidiText>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                     <TableCell className={STATUS_CELL}>
                       <Badge variant={client.status === "ACTIVE" ? "success" : "secondary"}>
                         {CLIENT_STATUS_LABELS[client.status]}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, FileType2, RefreshCw, Search, Upload } from "lucide-react";
+import { BidiText, FileName } from "@/components/bidi-text";
 import type { PickedCase } from "@/components/documents/case-picker";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDay } from "@/lib/format";
 import {
@@ -27,12 +28,14 @@ import { dayParam, oneOf, useFilterParams } from "@/lib/use-filter-params";
 
 const PAGE_SIZE = 20;
 const ALL = "ALL";
-const TAGS_CELL = "hidden xl:table-cell";
-// A phone shows the case and the category under the title instead.
+// Under 1280 px the category and the date are written under the title, and on a phone the case too.
+// The tags come last (1400 px).
 const TITLE_CELL = `pl-4 ${MAIN_CELL}`;
-const DETAIL_CELL = "hidden md:table-cell";
-const STATUS_CELL = "pr-4 xl:pr-2";
-const DATE_CELL = "hidden pr-4 xl:table-cell";
+const CASE_CELL = "hidden md:table-cell md:w-44";
+const CATEGORY_CELL = "hidden xl:table-cell xl:w-43";
+const TAGS_CELL = "hidden min-[87.5rem]:table-cell min-[87.5rem]:w-40";
+const STATUS_CELL = "pr-4 md:w-40 xl:pr-2";
+const DATE_CELL = "hidden pr-4 xl:table-cell xl:w-30";
 const LIST_POLL_INTERVAL_MS = 5_000;
 /** 36 × 5 s = 3 minutes of visible polling. */
 const LIST_POLL_MAX_TRIES = 36;
@@ -155,6 +158,8 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
   }, [analysing, listQuery]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  // Their single cell spans the hidden columns too, which a fixed table would make room for.
+  const noRows = state.kind === "error" || (state.kind === "ready" && state.result.data.length === 0);
   const filtered = query !== "" || Boolean(category || status || tag || analyzedFrom);
   const columns = fixedCase ? 5 : 6;
 
@@ -234,12 +239,12 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
       </div>
 
       <div className="rounded-lg border bg-card">
-        <Table>
+        <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
               <TableHead className={TITLE_CELL}>Document</TableHead>
-              {!fixedCase && <TableHead className={DETAIL_CELL}>Dossier</TableHead>}
-              <TableHead className={DETAIL_CELL}>Catégorie</TableHead>
+              {!fixedCase && <TableHead className={CASE_CELL}>Dossier</TableHead>}
+              <TableHead className={CATEGORY_CELL}>Catégorie</TableHead>
               <TableHead className={TAGS_CELL}>Tags</TableHead>
               <TableHead className={STATUS_CELL}>Statut</TableHead>
               <TableHead className={DATE_CELL}>Ajouté le</TableHead>
@@ -249,7 +254,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
             {state.kind === "loading" &&
               Array.from({ length: fixedCase ? 3 : 5 }, (_, index) => (
                 <TableRow key={index}>
-                  {[TITLE_CELL, ...(fixedCase ? [] : [DETAIL_CELL]), DETAIL_CELL, TAGS_CELL, STATUS_CELL, DATE_CELL].map((className, cell) => (
+                  {[TITLE_CELL, ...(fixedCase ? [] : [CASE_CELL]), CATEGORY_CELL, TAGS_CELL, STATUS_CELL, DATE_CELL].map((className, cell) => (
                     <TableCell key={cell} className={className}>
                       <Skeleton className="h-4 w-full max-w-32" />
                     </TableCell>
@@ -291,7 +296,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                   className="cursor-pointer"
                   onClick={() => router.push(`/documents/${document.id}`)}
                 >
-                  <TableCell className={`${TITLE_CELL} md:max-w-56 xl:max-w-72`}>
+                  <TableCell className={TITLE_CELL}>
                     <div className="flex items-center gap-2.5">
                       <FileType2
                         className={document.fileType === "PDF" ? "size-5 shrink-0 text-destructive/70" : "size-5 shrink-0 text-primary/70"}
@@ -300,18 +305,26 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                       <div className="min-w-0">
                         <Link
                           href={`/documents/${document.id}`}
-                          className="block font-medium hover:underline md:truncate"
-                          dir="auto"
+                          className="block font-medium hover:underline"
                           onClick={(event) => event.stopPropagation()}
                         >
-                          {document.title}
+                          <span className="md:hidden">
+                            <BidiText>{document.title}</BidiText>
+                          </span>
+                          <BidiText truncate className="hidden md:block">
+                            {document.title}
+                          </BidiText>
                         </Link>
-                        <p className="hidden truncate text-xs text-muted-foreground md:block" dir="auto">
-                          {document.originalName}
-                        </p>
-                        <p className="text-xs text-muted-foreground md:hidden">
+                        <FileName
+                          truncate
+                          name={document.originalName}
+                          className="hidden text-xs text-muted-foreground xl:flex"
+                        />
+                        <p className="text-xs text-muted-foreground md:truncate xl:hidden">
+                          {!fixedCase && document.case && (
+                            <span className="md:hidden">{document.case.reference} · </span>
+                          )}
                           {[
-                            !fixedCase && document.case?.reference,
                             document.category && DOCUMENT_CATEGORY_LABELS[document.category],
                             formatDate(document.createdAt),
                           ]
@@ -322,7 +335,7 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                     </div>
                   </TableCell>
                   {!fixedCase && (
-                    <TableCell className={`max-w-44 ${DETAIL_CELL}`}>
+                    <TableCell className={CASE_CELL}>
                       {document.case ? (
                         <>
                           <Link
@@ -332,23 +345,23 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                           >
                             {document.case.reference}
                           </Link>
-                          <p className="truncate text-xs text-muted-foreground" dir="auto">
-                            {document.client?.displayName}
-                          </p>
+                          <BidiText truncate className="text-xs text-muted-foreground">
+                            {document.client?.displayName ?? "—"}
+                          </BidiText>
                         </>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
                   )}
-                  <TableCell className={DETAIL_CELL}>
+                  <TableCell className={CATEGORY_CELL}>
                     {document.category ? (
                       DOCUMENT_CATEGORY_LABELS[document.category]
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  <TableCell className={`max-w-48 ${TAGS_CELL}`}>
+                  <TableCell className={TAGS_CELL}>
                     <div className="flex flex-wrap gap-1">
                       {document.tags.map((value) => (
                         <button
@@ -360,8 +373,8 @@ export function DocumentsView({ fixedCase, canUpload }: DocumentsViewProps) {
                             setFilters({ tag: value });
                           }}
                         >
-                          <Badge variant="secondary" className="hover:bg-muted-foreground/20" dir="auto">
-                            {value}
+                          <Badge variant="secondary" className="max-w-36 hover:bg-muted-foreground/20">
+                            <BidiText truncate>{value}</BidiText>
                           </Badge>
                         </button>
                       ))}

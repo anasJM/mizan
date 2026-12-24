@@ -28,6 +28,7 @@ import {
   type SlotInfo,
 } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+import { isolate } from "@/components/bidi-text";
 import "@/components/calendar/calendar.css";
 import { CalendarList } from "@/components/calendar/calendar-list";
 import { itemClass, itemTime, toCalendarItems, type CalendarItem } from "@/components/calendar/calendar-items";
@@ -270,9 +271,12 @@ export function CalendarView() {
 function MonthItem({ event: item }: EventProps<CalendarItem>) {
   const time = itemTime(item);
   return (
-    <span role="button" tabIndex={0} className="block truncate">
-      {time && <span className="font-medium tabular-nums">{time} </span>}
-      <bdi>{item.title}</bdi>
+    <span role="button" tabIndex={0} className="flex min-w-0">
+      {time && <span className="shrink-0 font-medium whitespace-pre tabular-nums">{time} </span>}
+      {/* No tooltip of its own: the event's, with its type, time and case, says more. */}
+      <span dir="auto" className="min-w-0 truncate text-left">
+        {item.title}
+      </span>
     </span>
   );
 }
@@ -282,8 +286,14 @@ function WeekItem({ event: item }: EventProps<CalendarItem>) {
   const location = item.kind === "event" ? item.event.location : undefined;
   return (
     <span className="block" {...(item.allDay && { role: "button", tabIndex: 0 })}>
-      <bdi className="block truncate font-medium">{item.title}</bdi>
-      {location && <bdi className="block truncate opacity-80">{location}</bdi>}
+      <span dir="auto" className="block truncate text-left font-medium">
+        {item.title}
+      </span>
+      {location && (
+        <span dir="auto" className="block truncate text-left opacity-80">
+          {location}
+        </span>
+      )}
     </span>
   );
 }
@@ -300,7 +310,7 @@ function Legend({ className, label }: { className: string; label: string }) {
 function tooltip(item: CalendarItem): string {
   const type = item.kind === "event" ? CALENDAR_TYPE_LABELS[item.event.type] : CALENDAR_TYPE_LABELS.DEADLINE;
   const kase = item.kind === "event" ? item.event.case : item.deadline.case;
-  return [type, itemTime(item), item.title, kase?.reference].filter(Boolean).join(" · ");
+  return [type, itemTime(item), isolate(item.title), kase?.reference].filter(Boolean).join(" · ");
 }
 
 /** The `?date=` of a link, or null when it's missing or isn't a real day. */

@@ -1,3 +1,5 @@
+import { checkServer, SLOW_REQUEST_MS } from "@/lib/server-status";
+
 /**
  * The one client for the backend. Calls go to /api/* on the same origin;
  * the Next.js rewrite forwards them to NestJS, and the browser sends the
@@ -46,6 +48,8 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   // FormData sets its own multipart Content-Type (with the boundary): no header from us.
   const isForm = body instanceof FormData;
   let res: Response;
+  // Slow: an AI answer, or a server waking up? /health tells, and <ServerStatusNotice /> says so.
+  const slow = setTimeout(() => void checkServer({ waitedMs: SLOW_REQUEST_MS }), SLOW_REQUEST_MS);
   try {
     res = await fetch(`/api${path}`, {
       method,
@@ -57,6 +61,8 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError(0, "Impossible de joindre le serveur. Vérifiez votre connexion.");
+  } finally {
+    clearTimeout(slow);
   }
 
   if (res.status === 401 && path !== "/auth/login") {
@@ -64,6 +70,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   }
 
   if (!res.ok) {
+    if (res.status >= 500) void checkServer();
     // Our backend writes French messages for these; others get a French fallback.
     // 503: the backend's own "IA indisponible" messages; Render's 503 while it wakes up isn't a
     // NestJS error body, so it still gets "Serveur indisponible" (see readErrorMessage).

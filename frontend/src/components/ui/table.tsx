@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -104,6 +105,14 @@ function TableCaption({
 }
 
 /**
+ * For a list. From 768 px every column has the width given by its header cell (`md:w-…`) and the main
+ * column, without one, takes the rest: a long value is cut with "…" (`<BidiText truncate>`) instead
+ * of pushing the last columns out of the screen. Keep the widths' total under 480 px at 768 px,
+ * 650 px at 1280 px and 780 px at 1400 px, or the main column gets too narrow.
+ */
+const LIST_TABLE = "md:table-fixed"
+
+/**
  * For the main cell of a list. On a phone it takes the room left by the other columns and its text
  * wraps; the columns hidden there are written in it, in a line with `md:hidden`.
  */
@@ -111,6 +120,7 @@ const MAIN_CELL =
   "w-full whitespace-normal wrap-anywhere md:w-auto md:whitespace-nowrap"
 
 export {
+  LIST_TABLE,
   MAIN_CELL,
   Table,
   TableHeader,

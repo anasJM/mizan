@@ -2,6 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
@@ -46,8 +47,8 @@ export function TagsInput({ id, value, onChange }: TagsInputProps) {
         <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
           {value.map((tag) => (
             <li key={tag}>
-              <Badge variant="secondary" className="gap-1 pr-1" dir="auto">
-                {tag}
+              <Badge variant="secondary" className="gap-1 pr-1">
+                <BidiText>{tag}</BidiText>
                 <button
                   type="button"
                   className="rounded-sm p-0.5 hover:bg-muted-foreground/20"

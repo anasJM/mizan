@@ -1,6 +1,7 @@
 import { format, isSameDay, isSameMonth, max, startOfMonth } from "date-fns";
 import { fr } from "date-fns/locale";
 import { CalendarDays } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { itemClass, itemTime, type CalendarItem } from "@/components/calendar/calendar-items";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deadlineState } from "@/lib/format";
@@ -77,9 +78,9 @@ function Row({ item, onSelect }: { item: CalendarItem; onSelect: (item: Calendar
       <span className={cn("cal-mark mt-1 h-4 w-1.5 shrink-0 rounded-full", itemClass(item))} aria-hidden="true" />
       <span className="w-11 shrink-0 text-sm font-medium tabular-nums">{itemTime(item) ?? "—"}</span>
       <span className="min-w-0 flex-1">
-        <bdi className={cn("block text-sm font-medium break-words", state === "done" && "text-muted-foreground line-through")}>
-          {item.title}
-        </bdi>
+        <span className={cn("block text-sm font-medium break-words", state === "done" && "text-muted-foreground line-through")}>
+          <BidiText>{item.title}</BidiText>
+        </span>
         <span className="block text-xs break-words text-muted-foreground">
           {type}
           {state === "overdue" && <span className="font-medium text-destructive"> en retard</span>}
@@ -88,7 +89,7 @@ function Row({ item, onSelect }: { item: CalendarItem; onSelect: (item: Calendar
           {location && (
             <>
               {" · "}
-              <bdi>{location}</bdi>
+              <BidiText>{location}</BidiText>
             </>
           )}
         </span>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -68,8 +69,8 @@ export function ClientPicker({ id, value, onChange, invalid }: ClientPickerProps
           aria-invalid={invalid}
           className="w-full justify-between font-normal"
         >
-          <span className={cn("truncate", !value && "text-muted-foreground")} dir="auto">
-            {value?.displayName ?? "Choisir un client"}
+          <span className={cn("min-w-0", !value && "text-muted-foreground")}>
+            {value ? <BidiText truncate>{value.displayName}</BidiText> : "Choisir un client"}
           </span>
           <ChevronsUpDown className="opacity-50" aria-hidden="true" />
         </Button>
@@ -108,12 +109,10 @@ export function ClientPicker({ id, value, onChange, invalid }: ClientPickerProps
                         setOpen(false);
                       }}
                     >
-                      <span className="truncate" dir="auto">
-                        {client.displayName}
-                      </span>
+                      <BidiText truncate>{client.displayName}</BidiText>
                       {client.city && (
-                        <span className="text-xs text-muted-foreground" dir="auto">
-                          {client.city}
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          <BidiText>{client.city}</BidiText>
                         </span>
                       )}
                       <Check

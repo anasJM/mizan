@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { EyeOff, FileText, Sparkles } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ChatSource, Exchange } from "@/lib/types";
 
@@ -89,9 +90,7 @@ function SourceButton({ source, variant }: { source: ChatSource; variant: "inlin
             className="inline-flex max-w-full items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs hover:bg-muted"
           >
             <span className="font-medium text-primary">{source.number}</span>
-            <span className="truncate" dir="auto">
-              {source.title}
-            </span>
+            <BidiText truncate>{source.title}</BidiText>
             {source.case && <span className="shrink-0 text-muted-foreground">· {source.case.reference}</span>}
           </button>
         )}
@@ -99,8 +98,8 @@ function SourceButton({ source, variant }: { source: ChatSource; variant: "inlin
       <PopoverContent align="start" collisionPadding={16} className="w-96 max-w-[90vw] gap-2 p-3">
         {source.deleted ? (
           <>
-            <p className="font-medium" dir="auto">
-              {source.title}
+            <p className="font-medium">
+              <BidiText>{source.title}</BidiText>
             </p>
             <p className="text-muted-foreground">Ce document a été supprimé.</p>
           </>
@@ -111,7 +110,7 @@ function SourceButton({ source, variant }: { source: ChatSource; variant: "inlin
               className="flex items-start gap-1.5 font-medium hover:underline"
             >
               <FileText className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span dir="auto">{source.title}</span>
+              <BidiText>{source.title}</BidiText>
             </Link>
             {source.case && (
               <Link href={`/dossiers/${source.case.id}`} className="text-xs text-muted-foreground hover:underline">

@@ -10,16 +10,16 @@ Mizan AI is finished and deployed (https://mizan-sable-five.vercel.app). A senio
 - [x] 3. Add Playwright smoke tests for the core flows, run for each role (admin, lawyer, assistant): log in, dashboard loads, create a client, create a case, upload a document and wait until it's analyzed, ask the assistant a question, create a calendar event, and check that a lawyer can't open an unassigned case. They must pass before and after every batch.
 - [x] 4. Extend the seed for realistic volume: 200 cases, 50 clients, long French names, Arabic titles, clients and file names, cases without documents, overdue deadlines.
 - [x] 5. Verify each issue below at 1440, 1024 and 375 px (use subagents for screenshots to keep this context small). Mark any that are already fixed, and add anything else you find in the admin and lawyer views and the upload flow, which the review couldn't test.
-- [ ] 6. Show me the verified list with an effort estimate per item and the batch plan, then wait for my OK.
+- [x] 6. Show me the verified list with an effort estimate per item and the batch plan, then wait for my OK.
 
 ## P0: blocks trust or daily use
-- [ ] **1. Cold start:** login takes about 13 s with only a spinner (backend waking up). Propose hosting options (no-sleep instance, keep-alive ping, other host) and wait for my choice. Meanwhile: call a /health endpoint when the login page loads, and show "Démarrage du serveur…" with a progress hint if a request takes more than 3 s.
-- [ ] **2. Tables cut off** at about 1000 px: last column of Dossiers ("Prochaine échéance") and Clients ("Ville") is clipped, titles truncated. Define column priority per table; hide or merge low-priority columns as width shrinks; full text in a tooltip; no clipped content at 1024, 1280 and 1440 px.
-- [ ] **3. Mixed Arabic/French text:**
-  - [ ] Arabic file names show the extension first ("docx.name"): render the name and extension separately.
-  - [ ] Mixed lines such as "DOS-2026-0013 · <Arabic title>" display out of order: wrap every user- or AI-supplied value in `<bdi>` or give it `dir="auto"`, and isolate separators.
-  - [ ] Arabic values right-align inside French tables and one city is clipped: keep column alignment at the start, isolate the direction per value.
-  - [ ] Make a reusable `<BidiText>` component and use it everywhere user or AI text is shown.
+- [x] **1. Cold start:** login takes about 13 s with only a spinner (backend waking up). Propose hosting options (no-sleep instance, keep-alive ping, other host) and wait for my choice. Meanwhile: call a /health endpoint when the login page loads, and show "Démarrage du serveur…" with a progress hint if a request takes more than 3 s.
+- [x] **2. Tables cut off** at about 1000 px: last column of Dossiers ("Prochaine échéance") and Clients ("Ville") is clipped, titles truncated. Define column priority per table; hide or merge low-priority columns as width shrinks; full text in a tooltip; no clipped content at 1024, 1280 and 1440 px.
+- [x] **3. Mixed Arabic/French text:**
+  - [x] Arabic file names show the extension first ("docx.name"): render the name and extension separately.
+  - [x] Mixed lines such as "DOS-2026-0013 · <Arabic title>" display out of order: wrap every user- or AI-supplied value in `<bdi>` or give it `dir="auto"`, and isolate separators.
+  - [x] Arabic values right-align inside French tables and one city is clipped: keep column alignment at the start, isolate the direction per value.
+  - [x] Make a reusable `<BidiText>` component and use it everywhere user or AI text is shown.
 
 ## P1: daily efficiency
 - [ ] **4. Top bar:** remove the repeated page title (it shows in the top bar, the back link and the page title). Replace it with global search plus a command palette (Ctrl/⌘+K: jump to any client, case, document or page; actions such as "Nouveau dossier"), the "Nouveau" quick-create menu on every page, and notifications.
@@ -104,7 +104,7 @@ Checked on 24 Dec 2026 on local production builds with the volume data: 47 page/
 | N12 | Assistant: two passages of the same document have the same source label | Low | S, with item 11 |
 | N13 | Keyboard: no "Aller au contenu" link, so 10 presses of Tab before each page's content | Low | S, with item 4 |
 
-### Decisions needed
+### Decisions (approved by Anas on 24 Dec: A1, B1, C and the batch plan)
 **A. Cold start.** Render's free service sleeps after 15 minutes without traffic and takes about a minute to wake up ([Render, free plan](https://render.com/docs/free)).
 | Option | Cost | Result |
 |---|---|---|
@@ -136,3 +136,11 @@ Recommended: option 1.
 12 moves from P2 to batch 2, because it is the same code as item 4. 9 and 11 come with 7, because they open the document at a passage.
 
 **Presentation:** everything stays on `fix/ux-production` until it is merged, so the live demo doesn't change. Batches 2 to 4 move buttons that `docs/presentation/script-demo.md`, the slides and the screenshots show.
+
+### Batch 1, done on 24 Dec
+- **1.** The login page wakes the server when it opens; "Démarrage du serveur…" with a progress bar after 3 s, there and on every page. **Left for Anas:** create the 10-minute ping ("Deployment notes" in `docs/03-architecture.md`). Not seen on a real Render start yet, only simulated
+- **2.** Fixed column widths in the four lists. Dossiers: the reference joins the title below 1280 px and the client below 1400 px; lawyers are under the client; "Mis à jour" is gone (it never fitted; the list is still sorted by it). Documents: category and date under the title below 1280 px, tags from 1400 px
+- **3.** `BidiText`, `FileName`, `CaseName` everywhere; Arabic font; calendar titles keep their first word
+- **N1.** "Indexé" now means that the search and the assistant really find the document (10 to 12 s after its text is stored); before that they say it isn't indexed yet, and the document page updates by itself
+- **N2.** The buttons of every form stay visible on a phone
+- **Checks:** 41 browser tests (25 smoke, 16 new), 124 unit tests, build and lint in both apps. 235 layout measures: no cut table, no cut text without a tooltip, no sideways scroll. No console error

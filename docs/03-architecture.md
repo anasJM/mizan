@@ -327,7 +327,8 @@ A second queue in `DocumentAnalysisWorker`, with the same claim pattern as the a
   1. `splitIntoChunks`: `RecursiveCharacterTextSplitter`, 1,000 characters, 150 overlap; separators: paragraphs, lines, French and Arabic sentence ends (`. ? ! ؟ ; ؛ , ،`), words. The splitter puts a sentence's full stop at the start of the next piece, so leading punctuation is stripped (cleaner excerpts); pieces with no letter or digit are dropped; at most 200 chunks (`MAX_CHUNKS`). Unit tests: `ai/document-chunks.spec.ts`
   2. `embedPassages` in batches of 32
   3. upsert every chunk on `(document, chunkIndex)`, then delete chunks past the new count
-  4. `indexedAt`, `indexModel`, `chunkCount`, `indexTruncated`, and `indexAttempts` back to 0, conditional on the run id
+  4. In the background, so the next document doesn't wait: ask the vector search for the document's last chunk every second until it finds it (Atlas adds new chunks to its index about 10 s after they are written; 45 s at most). Until then the document counts as "pending", and the search and the assistant say so
+  5. `indexedAt`, `indexModel`, `chunkCount`, `indexTruncated`, and `indexAttempts` back to 0, conditional on the run id
   5. nothing matched: if the document was deleted meanwhile, its chunks are removed (`DocumentsService.remove` may have deleted them before they were written)
 - **Failures** (decided after a real NVIDIA outage on 21 Dec, where the embedding API answered **400 "DEGRADED function cannot be invoked"** for hours, which LangChain doesn't retry):
   - an AI service error (`UNAVAILABLE`, `RATE_LIMIT`, `TIMEOUT`): `indexRetryAt` = now + 10 min and the attempt is **not** counted, so an outage never marks documents as failed for good
@@ -490,7 +491,14 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
 - **Layout:** fixed left sidebar (logo, navigation, user menu at the bottom), top bar with page title + notification bell, content max width ~1200 px
 - **Responsive** (Day 10), Tailwind breakpoints:
   - below `lg` (1024 px) the sidebar is a drawer opened from the top bar (`layout/mobile-nav.tsx`, `ui/sheet.tsx`, same `SidebarContent`)
-  - lists stay tables: `xl` and `md` drop the secondary columns, and what a phone drops is written under the title (`MAIN_CELL` in `ui/table.tsx`)
+  - lists stay tables with fixed column widths from 768 px (`LIST_TABLE`): the main column takes the rest and long values are cut with "…" and a tooltip, so no column is ever pushed out of the screen. Each list drops its least useful columns first (1400 px, `xl`, `md`) and writes what they held under the title (`MAIN_CELL`)
+  - forms taller than the screen scroll under their buttons, which stay visible (`DialogFooter`)
+- **Arabic inside the French UI** (`components/bidi-text.tsx`), for every value typed by a user or written by the AI:
+  - `<BidiText>`: read in its own direction, placed where a French value would be. `truncate` keeps its first words and adds the tooltip
+  - `<FileName>`: the extension always after the name. `<CaseName>`: "DOS-2026-0008 · Titre". `isolate()`: the same for plain strings (tooltips, toasts)
+  - whole paragraphs (description, summary, chat) and inputs keep `dir="auto"`: an Arabic paragraph starts on the right
+  - Arabic letters use Noto Sans Arabic (`src/app/fonts/`, open license), downloaded only when a page has Arabic text; Inter has none
+- **Server waking up** (`lib/server-status.ts`, `<ServerStatusNotice>`): the login page calls `/health` as soon as it opens; elsewhere, a request still waiting after 1.5 s triggers the same check. No answer after 3 s in all → "Démarrage du serveur…" with a progress bar. A request that is only slow (AI) shows nothing, because `/health` answers. The login waits for the server, then goes on by itself
   - below `md` (768 px) the calendar is a list of the month by day (`calendar/calendar-list.tsx`), and the assistant's conversations fold behind a button
   - dialogs never exceed the screen and scroll inside (set once in `ui/dialog.tsx`)
 - **Feel:** lots of white space, thin borders, subtle shadows, rounded `lg` corners, one accent color only
@@ -661,6 +669,7 @@ sequenceDiagram
 ## Browser tests (Playwright, local only)
 In `frontend/`, after `npm run seed:volume` in `backend/`:
 - `npm run test:e2e` (about 1 min 15): the core flows once per role (`e2e/core-flows.spec.ts`), with a real upload, analysis and assistant answer. Starts both apps from a production build, or uses the ones on ports 3000 and 3001 (after a code change, stop them first, or the old build is tested). It archives or deletes what it creates
+- `npx playwright test --project=ux` (about 30 s, also part of `test:e2e`): what the UX fixes promise (`e2e/ux.spec.ts`): no cut column at 768, 1024, 1280 and 1440 px, Arabic values, forms on a phone, server waking up
 - `npm run screens` (about 1 min 10): screenshots at 1440, 1024 and 375 px and layout measures (cut tables, cut text, overflow, load time) in `frontend/screens/` (git-ignored). Needs the apps running and the sessions saved by `test:e2e`
 
 ## Deployment notes
@@ -669,6 +678,7 @@ In `frontend/`, after `npm run seed:volume` in `backend/`:
   - **To close it:** remove both variables, redeploy, **and** change the password: people who used it still know it
   - **Accepted:** visitors see every client, can edit clients, deadlines and events, add documents, read each other's assistant questions and use the free AI quota
 - **Render:** root directory `backend`, build `npm install && npm run build`, start `npm run start:prod`, env vars from `.env.example` (incl. `JWT_SECRET`, `NODE_ENV=production`, `NVIDIA_API_KEY` from Day 6; `EMBEDDING_PROVIDER=jina` and `JINA_API_KEY` from Day 7). The free service sleeps when idle, so open the app a few minutes before the demo. An instance that wakes up picks up documents left `UPLOADED` (and, after 10 minutes, any stuck in `PROCESSING`).
+- **Keep-alive (while on Render's free plan):** an outside monitor calls `https://mizan-7o0u.onrender.com/health` every 10 minutes, so the server doesn't sleep. The free plan's 750 hours a month cover one service running all the time, not two. For a real firm: Render's paid instance ($7 a month, 24 Dec 2026), and no ping
 - **Atlas:** free cluster (500 MB limit), network access allowed for Render. **Vector index:** from `backend/`, `npx tsx scripts/create-vector-index.ts` creates the `documentchunks` collection and `chunk_vector_index`, then waits until it is queryable (~20 s); safe to run twice, refuses an existing index with other dimensions. Run it once per database: `mizan-dev` with the local `.env`, `mizan` with the prod `MONGODB_URI` set in the shell for that command only. Creating it through the driver works on the free tier. Two databases on the same cluster: **`mizan`** (production, Render's `MONGODB_URI` ends in `/mizan`) and **`mizan-dev`** (local `.env`). A database appears in Atlas once something is written to it.
 - **Seed production:** run `npm run seed` locally with the prod `MONGODB_URI` and `SEED_ADMIN_*` set in the shell (they override `.env`); never put prod values in `.env`.
 - **Demo data:** `npm run seed:demo` (`seed/seed-demo.ts`) adds 4 accounts and two sets of data. It takes 2 to 3 minutes

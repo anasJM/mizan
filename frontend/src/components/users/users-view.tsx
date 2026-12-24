@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, RefreshCw, Search, ShieldAlert, Users } from "lucide-react";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
+import { BidiText } from "@/components/bidi-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  LIST_TABLE,
   MAIN_CELL,
   Table,
   TableBody,
@@ -26,9 +28,11 @@ const PAGE_SIZE = 20;
 
 // One entry per column. Narrower screens show the email under the name, and a phone the role too.
 const NAME_CELL = `pl-4 ${MAIN_CELL}`;
-const EMAIL_CELL = "hidden xl:table-cell";
-const DETAIL_CELL = "hidden md:table-cell";
-const COLUMN_CLASSES = [NAME_CELL, EMAIL_CELL, DETAIL_CELL, DETAIL_CELL, "pr-4"];
+const EMAIL_CELL = "hidden xl:table-cell xl:w-72";
+const ROLE_CELL = "hidden md:table-cell md:w-36";
+const STATUS_CELL = "hidden md:table-cell md:w-28";
+const ACTIONS_CELL = "pr-4 md:w-28";
+const COLUMN_CLASSES = [NAME_CELL, EMAIL_CELL, ROLE_CELL, STATUS_CELL, ACTIONS_CELL];
 const COLUMNS = COLUMN_CLASSES.length;
 
 type ListState =
@@ -78,6 +82,8 @@ export function UsersView() {
   }, [isAdmin, page, query, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  // Their single cell spans the hidden columns too, which a fixed table would make room for.
+  const noRows = state.kind === "error" || (state.kind === "ready" && state.result.data.length === 0);
 
   if (!isAdmin) {
     return (
@@ -122,14 +128,14 @@ export function UsersView() {
       </div>
 
       <div className="rounded-lg border bg-card">
-        <Table>
+        <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
               <TableHead className={NAME_CELL}>Nom</TableHead>
               <TableHead className={EMAIL_CELL}>Email</TableHead>
-              <TableHead className={DETAIL_CELL}>Rôle</TableHead>
-              <TableHead className={DETAIL_CELL}>Statut</TableHead>
-              <TableHead className="pr-4 text-right">Actions</TableHead>
+              <TableHead className={ROLE_CELL}>Rôle</TableHead>
+              <TableHead className={STATUS_CELL}>Statut</TableHead>
+              <TableHead className={`text-right ${ACTIONS_CELL}`}>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -171,28 +177,39 @@ export function UsersView() {
               state.result.data.map((user) => (
                 <TableRow key={user.id} className={user.isActive ? undefined : "text-muted-foreground"}>
                   <TableCell className={`font-medium ${NAME_CELL}`}>
-                    {user.name}
-                    {user.id === currentUser.id && (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">(vous)</span>
-                    )}
-                    <p className="text-xs font-normal text-muted-foreground xl:hidden">{user.email}</p>
+                    <div className="flex">
+                      <span className="md:hidden">
+                        <BidiText>{user.name}</BidiText>
+                      </span>
+                      <BidiText truncate className="hidden md:block">
+                        {user.name}
+                      </BidiText>
+                      {user.id === currentUser.id && (
+                        <span className="ml-2 shrink-0 text-xs leading-5 font-normal text-muted-foreground">(vous)</span>
+                      )}
+                    </div>
+                    <p className="text-xs font-normal text-muted-foreground md:truncate xl:hidden" title={user.email}>
+                      {user.email}
+                    </p>
                     <p className="text-xs font-normal text-muted-foreground md:hidden">
                       {ROLE_LABELS[user.role]}
                       {!user.isActive && " · désactivé"}
                     </p>
                   </TableCell>
-                  <TableCell className={EMAIL_CELL}>{user.email}</TableCell>
-                  <TableCell className={DETAIL_CELL}>
+                  <TableCell className={EMAIL_CELL}>
+                    <BidiText truncate>{user.email}</BidiText>
+                  </TableCell>
+                  <TableCell className={ROLE_CELL}>
                     <Badge variant={user.role === "ADMIN" ? "default" : "outline"}>
                       {ROLE_LABELS[user.role]}
                     </Badge>
                   </TableCell>
-                  <TableCell className={DETAIL_CELL}>
+                  <TableCell className={STATUS_CELL}>
                     <Badge variant={user.isActive ? "success" : "secondary"}>
                       {user.isActive ? "Actif" : "Désactivé"}
                     </Badge>
                   </TableCell>
-                  <TableCell className="pr-4">
+                  <TableCell className={ACTIONS_CELL}>
                     <div className="flex justify-end gap-1">
                       <Button
                         variant="ghost"

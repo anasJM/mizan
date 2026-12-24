@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CalendarCheck2, CalendarDays, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { BidiText, isolate } from "@/components/bidi-text";
 import { CaseLine, HeaderLink, RowTitle } from "@/components/dashboard/dashboard-rows";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -62,7 +63,7 @@ function AgendaCard({ agenda: { items, hasMore, next }, today }: { agenda: Dashb
           >
             {next ? (
               <>
-                Prochain événement : <bdi className="font-medium text-foreground">{next.title}</bdi>,{" "}
+                Prochain événement : <BidiText className="font-medium text-foreground">{next.title}</BidiText>,{" "}
                 {formatLongDay(firmDay(next.start))} à {firmTime(next.start)}.
               </>
             ) : (
@@ -96,7 +97,9 @@ function EventRow({ event, today }: { event: CalendarEvent; today: string }) {
   // Only for a hearing: a meeting about the case is held at the office.
   const court = event.type === "HEARING" ? event.case?.court : undefined;
   // The place typed in the event often names the court already.
-  const place = [event.location?.includes(court ?? "") ? null : court, event.location].filter(Boolean).join(" · ");
+  const place = [event.location?.includes(court ?? "") ? null : court, event.location]
+    .flatMap((part) => (part ? [isolate(part)] : []))
+    .join(" · ");
   return (
     <li>
       <Link
@@ -111,7 +114,7 @@ function EventRow({ event, today }: { event: CalendarEvent; today: string }) {
           <CaseLine kase={event.case} />
           {place && (
             <p className="text-xs break-words text-muted-foreground">
-              <bdi>{place}</bdi>
+              {place}
             </p>
           )}
         </div>
@@ -134,7 +137,7 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
       await api(`/cases/${deadline.case.id}/deadlines/${deadline.id}`, { method: "PATCH", body: { done } });
       setDoneIds((ids) => (done ? [...ids, deadline.id] : ids.filter((id) => id !== deadline.id)));
       toast.success(done ? "Échéance terminée" : "Échéance rouverte", {
-        description: deadline.title,
+        description: isolate(deadline.title),
         ...(done && { action: { label: "Annuler", onClick: () => void setDone(deadline, false) } }),
       });
       onChanged();

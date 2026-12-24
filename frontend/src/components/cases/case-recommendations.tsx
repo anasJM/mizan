@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FileQuestion, FileText, ListChecks, Loader2, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import type { RecommendationsState } from "@/components/cases/use-case-recommendations";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -161,7 +162,7 @@ function Suggestion({ suggestion }: { suggestion: CaseSuggestion }) {
                 className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
               >
                 <FileText className="size-3.5 shrink-0" aria-hidden="true" />
-                <bdi className="truncate">{document.title}</bdi>
+                <BidiText truncate>{document.title}</BidiText>
               </Link>
             </li>
           ))}

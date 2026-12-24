@@ -112,20 +112,10 @@ test("uploads a document and gets its analysis", async ({ page }) => {
 
 test("asks the assistant a question", async ({ page }) => {
   test.setTimeout(180_000);
-  // Searchable a few seconds after the analysis. Asking the search itself, not `searchIndex`: Atlas
-  // needs 5 to 8 s more after the document says "Indexé" (finding N1 in docs/06-ux-fixes.md).
-  await expect
-    .poll(
-      async () => {
-        const response = await page.request.post("/api/search/semantic", {
-          data: { q: "date de l'audience", case: created.kase },
-        });
-        return ((await response.json()) as { results?: unknown[] }).results?.length ?? 0;
-      },
-      // 20 searches a minute per user at most.
-      { timeout: 90_000, intervals: [4_000] },
-    )
-    .toBeGreaterThan(0);
+  // "Indexé" means that the assistant can read it, right away (finding N1 in docs/06-ux-fixes.md:
+  // Atlas adds the passages to its index a few seconds after they are written).
+  await page.goto(`/documents/${created.document}`);
+  await expect(page.getByText("Indexé pour la recherche")).toBeVisible({ timeout: 120_000 });
 
   await page.goto("/assistant");
   // Limited to this case: the answer can only come from the document just added.

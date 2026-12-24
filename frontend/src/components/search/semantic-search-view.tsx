@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { FileSearch, FileType2, Info, Loader2, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -262,8 +263,8 @@ function ResultCard({ hit }: { hit: SemanticSearchHit }) {
             className={document.fileType === "PDF" ? "size-5 shrink-0 text-destructive/70" : "size-5 shrink-0 text-primary/70"}
             aria-label={document.fileType}
           />
-          <Link href={`/documents/${document.id}`} className="font-medium hover:underline" dir="auto">
-            {document.title}
+          <Link href={`/documents/${document.id}`} className="font-medium hover:underline">
+            <BidiText>{document.title}</BidiText>
           </Link>
           {document.category && <Badge variant="secondary">{DOCUMENT_CATEGORY_LABELS[document.category]}</Badge>}
           {document.language && document.language !== "fr" && (
@@ -271,12 +272,17 @@ function ResultCard({ hit }: { hit: SemanticSearchHit }) {
           )}
         </div>
         {hit.case && (
-          <p className="text-xs text-muted-foreground" dir="auto">
+          <p className="text-xs text-muted-foreground">
             <Link href={`/dossiers/${hit.case.id}`} className="font-medium hover:underline">
               {hit.case.reference}
             </Link>{" "}
-            · {hit.case.title}
-            {hit.client && ` · ${hit.client.displayName}`}
+            · <BidiText>{hit.case.title}</BidiText>
+            {hit.client && (
+              <>
+                {" · "}
+                <BidiText>{hit.client.displayName}</BidiText>
+              </>
+            )}
           </p>
         )}
       </CardHeader>

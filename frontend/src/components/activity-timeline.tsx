@@ -10,6 +10,7 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import {
   ACTIVITY_ACTION_LABELS,
@@ -83,11 +84,11 @@ export function ActivityTimeline({ entries }: { entries: ActivityEntry[] }) {
                   <span className="font-normal">
                     {" · "}
                     {href ? (
-                      <Link href={href} className="hover:underline" dir="auto">
-                        {label}
+                      <Link href={href} className="hover:underline">
+                        <BidiText>{label}</BidiText>
                       </Link>
                     ) : (
-                      <span dir="auto">{label}</span>
+                      <BidiText>{label}</BidiText>
                     )}
                   </span>
                 )}
@@ -101,12 +102,12 @@ export function ActivityTimeline({ entries }: { entries: ActivityEntry[] }) {
                 {entry.client && (
                   <>
                     <Link href={`/clients/${entry.client.id}`} className="hover:underline">
-                      <bdi>{entry.client.displayName}</bdi>
+                      <BidiText>{entry.client.displayName}</BidiText>
                     </Link>
                     {" · "}
                   </>
                 )}
-                par {entry.user?.name ?? "un utilisateur inconnu"} ·{" "}
+                par <BidiText>{entry.user?.name ?? "un utilisateur inconnu"}</BidiText> ·{" "}
                 <time dateTime={entry.createdAt} title={formatDateTime(entry.createdAt)}>
                   {formatRelative(entry.createdAt)}
                 </time>

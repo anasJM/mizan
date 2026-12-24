@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CalendarDays, Plus, RefreshCw } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { toCalendarItems, type CalendarItem } from "@/components/calendar/calendar-items";
 import { EventDetailsDialog } from "@/components/calendar/event-details-dialog";
 import { newDraft, type EventDraft } from "@/components/calendar/event-draft";
@@ -73,8 +74,8 @@ export function CaseEvents({ kase }: { kase: Case }) {
           className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-4 rounded-md px-2 py-3 text-left hover:bg-muted/50"
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium break-words" dir="auto">
-              {event.title}
+            <span className="block text-sm font-medium break-words">
+              <BidiText>{event.title}</BidiText>
             </span>
             <span className="block text-xs text-muted-foreground">
               <span className="inline-block first-letter:uppercase">{formatLongDay(day)}</span> à{" "}
@@ -88,7 +89,7 @@ export function CaseEvents({ kase }: { kase: Case }) {
             </span>
             {event.location && (
               <span className="block text-xs break-words text-muted-foreground">
-                <bdi>{event.location}</bdi>
+                <BidiText>{event.location}</BidiText>
               </span>
             )}
           </span>

@@ -2,7 +2,7 @@
 
 > Claude Code updates this file at the end of every session ("fin de session"), then commits and pushes. Lives in the repo at `docs/04-status.md`.
 
-**Last updated:** 24 Dec 2026 (UX fixes started on `fix/ux-production`: step 0 done, waiting for Anas's OK on the plan; his rehearsal, video and submission left)
+**Last updated:** 24 Dec 2026 (UX fixes started on `fix/ux-production`: step 0 and batch 1 done, not merged; his rehearsal, video and submission left)
 **Current day in plan:** Day 10, step 6 of 6. On schedule
 **Finish by:** 29 Dec 2026 at the latest (official deadline not announced yet)
 **Deployed URLs:** frontend: https://mizan-sable-five.vercel.app · backend: https://mizan-7o0u.onrender.com (`/health`)
@@ -144,10 +144,10 @@
 - **UX fixes, step 0** (24 Dec, branch `fix/ux-production`, not merged; plan and findings in `docs/06-ux-fixes.md`)
   - Playwright smoke tests for the three roles (25 pass), screenshot and layout script, local volume data (`npm run seed:volume`, run on `mizan-dev`)
   - The review's 15 items checked (2 partly done already), 13 more problems found
-  - No change to the app itself yet
+- **UX fixes, batch 1 "Trust"** (24 Dec, same branch, not merged): waking server notice, lists without cut columns, Arabic text and font, form buttons on a phone, documents marked "Indexé" only once they can be found. Details and checks at the end of `docs/06-ux-fixes.md`
 
 ## Current feature (in progress)
-**UX fixes:** next is batch 1 of `docs/06-ux-fixes.md`, after Anas's OK and his choice for the hosting and the search model.
+**UX fixes:** batch 1 is ready for Anas's browser check, then to merge. Next is batch 2 (finding your way). Suggested order: rehearsal and video first, because batches 2 to 4 move buttons of the demo script.
 
 **Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
@@ -170,6 +170,7 @@
 
 ## Next
 All for Anas, on the deployed app, in this order (replaces the older lists of Days 4 to 9):
+- [ ] **Keep-alive ping:** `/health` every 10 minutes from an outside monitor ("Deployment notes" in `03-architecture.md`)
 - [ ] **Clean up (for looks):** as admin, archive the test clients "Anas Amini" and "Rep 291637055" (fictional data, confirmed by Anas) and deactivate old test accounts. Archived clients stay visible with the status filter: never put real information in a client while the public demo is open
 - [x] **Demo data:** run `npm run seed:demo` on production (`03-architecture.md`, "Deployment notes"), then wait until the 7 documents show "Analysé"
 - [x] **Open the public demo:** in `/utilisateurs`, give Imane her own password; add `NEXT_PUBLIC_DEMO_EMAIL` and `NEXT_PUBLIC_DEMO_PASSWORD` in Vercel, redeploy (`03-architecture.md`, "Deployment notes"). Close it the day before the presentation
@@ -317,6 +318,10 @@ All for Anas, on the deployed app, in this order (replaces the older lists of Da
 | 23 Dec 2026 | Dashboard filters live in the URL of the lists | a number opens exactly what it counts, and "Back" works |
 | 23 Dec 2026 | The 16 ordinary demo cases have no documents, and their dates follow the day of the seed | the assistant's demo answers and the AI quota don't change; "Aujourd'hui" is never empty on the day of a demo |
 | 24 Dec 2026 | Playwright smoke tests and a volume seed, local only (tests were in LATER) | asked for by Anas for the UX fixes: each batch must be checked for the three roles, on realistic lists |
+| 24 Dec 2026 | Hosting: free keep-alive ping now, Render's $7 instance on the day a real firm uses the app | $0 budget; the free plan's hours cover one service that never sleeps |
+| 24 Dec 2026 | One search place: "Assistant IA" with two modes, Réponse and Passages (batch 2) | three separate searches confused; the Documents field stays a filter by words |
+| 24 Dec 2026 | A document is "indexed" only once the vector search returns it, checked in the background | Atlas needs about 10 s; the assistant used to say "Je ne trouve pas" with no warning |
+| 24 Dec 2026 | Arabic font as a file in the repo, limited to Arabic letters | Google's Arabic fonts also bring Latin letters, which would mix with Inter |
 
 ## Open questions / blockers
 - ~~Qwen down~~ (22 Dec, every call timed out): replaced by Nemotron Super, with a backup model

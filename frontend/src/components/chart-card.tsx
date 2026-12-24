@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { BarChart3, Table2 } from "lucide-react";
+import { BidiText } from "@/components/bidi-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -79,10 +80,10 @@ function DataTable({ columns, rows }: ChartTable) {
             <TableCell className="pl-0 whitespace-normal">
               {values.some((value) => value > 0) ? (
                 <Link href={href} className="text-primary hover:underline">
-                  <bdi>{label}</bdi>
+                  <BidiText>{label}</BidiText>
                 </Link>
               ) : (
-                <bdi>{label}</bdi>
+                <BidiText>{label}</BidiText>
               )}
             </TableCell>
             {values.map((value, index) => (

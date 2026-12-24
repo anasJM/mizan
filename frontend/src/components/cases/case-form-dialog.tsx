@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { BidiText } from "@/components/bidi-text";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { AssigneeChecklist, type AssigneeOption } from "@/components/cases/assignee-checklist";
 import { ClientPicker, type PickedClient } from "@/components/cases/client-picker";
@@ -178,8 +179,8 @@ export function CaseFormDialog({ open, onOpenChange, kase, presetClient, onSaved
             <Field data-invalid={!!errors.client}>
               <FieldLabel htmlFor="case-client">Client *</FieldLabel>
               {clientLocked ? (
-                <p id="case-client" className="rounded-lg border bg-muted px-3 py-2 text-sm" dir="auto">
-                  {pickedClient?.displayName}
+                <p id="case-client" className="rounded-lg border bg-muted px-3 py-2 text-sm">
+                  <BidiText>{pickedClient?.displayName ?? ""}</BidiText>
                 </p>
               ) : (
                 <Controller

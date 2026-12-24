@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FolderOpen, Plus, RefreshCw, Search } from "lucide-react";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
+import { BidiText } from "@/components/bidi-text";
 import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { FilterChip } from "@/components/filter-chip";
@@ -12,33 +13,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
-import { deadlineState, formatDate, formatDay } from "@/lib/format";
+import { deadlineState, formatDay } from "@/lib/format";
 import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS, CASE_TYPES } from "@/lib/labels";
 import type { CaseListItem, CaseStatus, Paginated } from "@/lib/types";
 import { dayParam, idParam, oneOf, useFilterParams } from "@/lib/use-filter-params";
 
 const PAGE_SIZE = 20;
-// One entry per column. Narrower screens drop the least useful ones so the table fits; what a phone
-// drops is written under the title instead.
-const REFERENCE_CELL = "hidden pl-4 md:table-cell";
-const TITLE_CELL = `px-4 md:px-2 ${MAIN_CELL}`;
-const CLIENT_CELL = "hidden xl:table-cell";
-const STATUS_CELL = "hidden md:table-cell";
-const LAWYERS_CELL = "hidden 2xl:table-cell";
-const UPDATED_CELL = "hidden 2xl:table-cell";
-// "Prochaine échéance" is the last column shown below 2xl, so it gets the right padding there.
-const NEXT_CELL = "hidden pr-4 md:table-cell 2xl:pr-2";
-const COLUMN_CLASSES = [
-  REFERENCE_CELL,
-  TITLE_CELL,
-  CLIENT_CELL,
-  STATUS_CELL,
-  LAWYERS_CELL,
-  NEXT_CELL,
-  `pr-4 ${UPDATED_CELL}`,
-];
+// One entry per column, the most useful ones on the narrowest screens: title, next deadline and
+// status, then the reference (1280 px), then the client and lawyers (1400 px, in rem so that
+// Tailwind sorts it after its own breakpoints). What a column would
+// show is written under the title until there is room for it.
+const REFERENCE_CELL = "hidden pl-4 xl:table-cell xl:w-34";
+const TITLE_CELL = `px-4 xl:px-2 ${MAIN_CELL}`;
+const CLIENT_CELL = "hidden min-[87.5rem]:table-cell min-[87.5rem]:w-72";
+const STATUS_CELL = "hidden md:table-cell md:w-42";
+const NEXT_CELL = "hidden pr-4 md:table-cell md:w-50";
+const COLUMN_CLASSES = [REFERENCE_CELL, TITLE_CELL, CLIENT_CELL, STATUS_CELL, NEXT_CELL];
 const COLUMNS = COLUMN_CLASSES.length;
 
 type StatusFilter = CaseStatus | "ONGOING" | "ALL";
@@ -117,6 +109,8 @@ export function CasesView() {
   }, [page, filterKey, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  // Their single cell spans the hidden columns too, which a fixed table would make room for.
+  const noRows = state.kind === "error" || (state.kind === "ready" && state.result.data.length === 0);
   const filtered =
     query !== "" || status !== DEFAULT_STATUS || overdue || Boolean(type || lawyer || openedFrom || openedTo);
   // Every row has this lawyer: the first one gives the name.
@@ -206,16 +200,14 @@ export function CasesView() {
       </div>
 
       <div className="rounded-lg border bg-card">
-        <Table>
+        <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
               <TableHead className={REFERENCE_CELL}>Référence</TableHead>
               <TableHead className={TITLE_CELL}>Intitulé</TableHead>
-              <TableHead className={CLIENT_CELL}>Client</TableHead>
+              <TableHead className={CLIENT_CELL}>Client et avocats</TableHead>
               <TableHead className={STATUS_CELL}>Statut</TableHead>
-              <TableHead className={LAWYERS_CELL}>Avocats</TableHead>
               <TableHead className={NEXT_CELL}>Prochaine échéance</TableHead>
-              <TableHead className={`pr-4 ${UPDATED_CELL}`}>Mis à jour</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -260,52 +252,49 @@ export function CasesView() {
             {state.kind === "ready" &&
               state.result.data.map((kase) => (
                 <TableRow key={kase.id} className="cursor-pointer" onClick={() => router.push(`/dossiers/${kase.id}`)}>
-                  <TableCell className={REFERENCE_CELL}>
+                  <TableCell className={`text-muted-foreground ${REFERENCE_CELL}`}>{kase.reference}</TableCell>
+                  <TableCell className={TITLE_CELL}>
                     <Link
                       href={`/dossiers/${kase.id}`}
-                      className="font-medium whitespace-nowrap hover:underline"
+                      className="font-medium hover:underline"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      {kase.reference}
+                      <span className="md:hidden">
+                        <BidiText>{kase.title}</BidiText>
+                      </span>
+                      <BidiText truncate className="hidden md:block">
+                        {kase.title}
+                      </BidiText>
                     </Link>
-                  </TableCell>
-                  <TableCell className={`${TITLE_CELL} md:max-w-44 xl:max-w-64`}>
-                    <Link
-                      href={`/dossiers/${kase.id}`}
-                      className="font-medium md:hidden"
-                      dir="auto"
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      {kase.title}
-                    </Link>
-                    <p className="hidden truncate md:block" dir="auto">
-                      {kase.title}
-                    </p>
-                    <p className="hidden truncate text-xs text-muted-foreground xl:block" dir="auto">
+                    <div className="text-xs text-muted-foreground md:flex min-[87.5rem]:hidden">
+                      <span className="shrink-0 whitespace-pre xl:hidden">{kase.reference} · </span>
+                      <span className="md:hidden">
+                        <BidiText>{kase.client?.displayName ?? "—"}</BidiText>
+                      </span>
+                      <BidiText truncate className="hidden md:block">
+                        {kase.client?.displayName ?? "—"}
+                      </BidiText>
+                    </div>
+                    <BidiText truncate className="hidden text-xs text-muted-foreground min-[87.5rem]:block">
                       {kase.court ?? CASE_TYPE_LABELS[kase.type]}
-                    </p>
-                    <p className="text-xs text-muted-foreground md:truncate xl:hidden">
-                      <span className="md:hidden">{kase.reference} · </span>
-                      <bdi>{kase.client?.displayName ?? "—"}</bdi>
-                    </p>
+                    </BidiText>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs md:hidden">
                       <CaseStatusBadge status={kase.status} />
                       {kase.nextDeadline && <NextDeadline kase={kase} />}
                     </div>
                   </TableCell>
-                  <TableCell className={CLIENT_CELL} dir="auto">{kase.client?.displayName ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                  <TableCell className={CLIENT_CELL}>
+                    <BidiText truncate>{kase.client?.displayName ?? "—"}</BidiText>
+                    <BidiText truncate className="text-xs text-muted-foreground">
+                      {kase.assignedLawyers.map((lawyer) => lawyer.name).join(", ") || "Aucun avocat"}
+                    </BidiText>
+                  </TableCell>
                   <TableCell className={STATUS_CELL}>
                     <CaseStatusBadge status={kase.status} />
                   </TableCell>
-                  <TableCell className={`max-w-48 truncate ${LAWYERS_CELL}`}>
-                    {kase.assignedLawyers.map((lawyer) => lawyer.name).join(", ") || (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className={`max-w-40 xl:max-w-48 ${NEXT_CELL}`}>
+                  <TableCell className={NEXT_CELL}>
                     <NextDeadline kase={kase} />
                   </TableCell>
-                  <TableCell className={`pr-4 text-muted-foreground ${UPDATED_CELL}`}>{formatDate(kase.updatedAt)}</TableCell>
                 </TableRow>
               ))}
           </TableBody>
@@ -370,9 +359,12 @@ function NextDeadline({ kase }: { kase: CaseListItem }) {
         {formatDay(next.dueDate)}
         {moreOverdue > 0 && <span className="text-xs text-destructive"> +{moreOverdue} en retard</span>}
       </p>
-      <p className="text-xs text-muted-foreground md:truncate" dir="auto" title={next.title}>
-        {next.title}
+      <p className="text-xs text-muted-foreground md:hidden">
+        <BidiText>{next.title}</BidiText>
       </p>
+      <BidiText truncate className="hidden text-xs text-muted-foreground md:block">
+        {next.title}
+      </BidiText>
     </div>
   );
 }

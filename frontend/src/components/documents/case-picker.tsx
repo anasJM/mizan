@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { BidiText, CaseName } from "@/components/bidi-text";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -79,8 +80,8 @@ export function CasePicker({
           aria-invalid={invalid}
           className="w-full justify-between font-normal"
         >
-          <span className={cn("truncate", !value && "text-muted-foreground")} dir="auto">
-            {value ? `${value.reference} · ${value.title}` : placeholder}
+          <span className={cn("min-w-0", !value && "truncate text-muted-foreground")}>
+            {value ? <CaseName truncate kase={value} /> : placeholder}
           </span>
           <ChevronsUpDown className="opacity-50" aria-hidden="true" />
         </Button>
@@ -121,14 +122,17 @@ export function CasePicker({
                         }}
                       >
                         <div className="min-w-0">
-                          <p className="truncate" dir="auto">
-                            <span className="font-medium">{kase.reference}</span> · {kase.title}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground" dir="auto">
-                            {archived && !allowArchived
-                              ? "Archivé : lecture seule"
-                              : [archived && "Archivé", kase.client?.displayName].filter(Boolean).join(" · ")}
-                          </p>
+                          <CaseName truncate kase={kase} />
+                          <div className="flex text-xs text-muted-foreground">
+                            {archived && (
+                              <span className="shrink-0 whitespace-pre">
+                                {allowArchived ? "Archivé · " : "Archivé : lecture seule"}
+                              </span>
+                            )}
+                            {(!archived || allowArchived) && (
+                              <BidiText truncate>{kase.client?.displayName ?? "—"}</BidiText>
+                            )}
+                          </div>
                         </div>
                         <Check
                           className={cn("ml-auto", value?.id === kase.id ? "opacity-100" : "opacity-0")}

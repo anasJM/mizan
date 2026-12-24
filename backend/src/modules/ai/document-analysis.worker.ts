@@ -62,8 +62,8 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
   private wakeAgain = false;
   /** The document this instance is analysing, to give it back on shutdown. */
   private current?: { id: Types.ObjectId; runId: string };
-  /** The document this instance is indexing, to give it back on shutdown. */
-  private currentIndex?: { id: Types.ObjectId; runId: string };
+  /** The documents this instance is indexing, by run id, to give them back on shutdown. */
+  private readonly indexRuns = new Map<string, Types.ObjectId>();
 
   constructor(
     @InjectModel(LegalDocument.name) private readonly documentModel: Model<LegalDocument>,
@@ -118,7 +118,7 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
   async beforeApplicationShutdown(): Promise<void> {
     this.stopping = true;
     clearInterval(this.timer);
-    await this.releaseIndexRun();
+    await this.releaseIndexRuns();
     const current = this.current;
     if (!current) return;
     try {
@@ -133,17 +133,16 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
   }
 
   /** Shutdown during indexing: the claim is dropped so the next instance indexes it at once. */
-  private async releaseIndexRun(): Promise<void> {
-    const current = this.currentIndex;
-    if (!current) return;
+  private async releaseIndexRuns(): Promise<void> {
+    if (this.indexRuns.size === 0) return;
     try {
-      await this.documentModel.updateOne(
-        { _id: current.id, indexRunId: current.runId },
+      const { modifiedCount } = await this.documentModel.updateMany(
+        { _id: { $in: [...this.indexRuns.values()] }, indexRunId: { $in: [...this.indexRuns.keys()] } },
         { $unset: { indexRunId: 1, indexStartedAt: 1 }, $inc: { indexAttempts: -1 } },
       );
-      this.logger.log(`Document ${current.id.toString()}: indexing interrupted, back in the queue`);
+      this.logger.log(`${modifiedCount} document(s): indexing interrupted, back in the queue`);
     } catch (error) {
-      this.logger.warn(`Could not requeue indexing of ${current.id.toString()}: ${errorName(error)}`);
+      this.logger.warn(`Could not requeue the documents being indexed: ${errorName(error)}`);
     }
   }
 
@@ -256,7 +255,8 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
 
   /**
    * Claims the oldest document waiting for the search index, splits its text, embeds the chunks
-   * and stores them. 'none' when nothing is waiting, 'paused' after a failure.
+   * and stores them. `finishIndexing` then marks it as indexed, in the background: the next
+   * document doesn't wait for it. 'none' when nothing is waiting, 'paused' after a failure.
    */
   private async indexNext(): Promise<IndexOutcome> {
     const runId = randomUUID();
@@ -285,26 +285,51 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
     if (!doc) return 'none';
 
     const id = doc._id;
-    const owned = { _id: id, indexRunId: runId };
-    this.currentIndex = { id, runId };
+    this.indexRuns.set(runId, id);
     const started = Date.now();
     try {
       const { chunks, truncated } = await splitIntoChunks(doc.extractedText);
       const vectors = await this.ai.embedPassages(chunks);
       await this.chunks.replace(id, doc.case, chunks, vectors);
-      const saved = await this.documentModel.updateOne(owned, {
+      void this.finishIndexing({ id, runId, caseId: doc.case, vectors, truncated, started });
+      return 'indexed';
+    } catch (error) {
+      await this.indexingFailed(id, runId, error);
+      return 'paused';
+    }
+  }
+
+  /**
+   * Marks the document as indexed once the search really finds it. Until then it counts as pending,
+   * so the assistant says that it couldn't read it instead of "Je ne trouve pas". Never throws:
+   * nobody awaits it.
+   */
+  private async finishIndexing(run: {
+    id: Types.ObjectId;
+    runId: string;
+    caseId: Types.ObjectId;
+    vectors: number[][];
+    truncated: boolean;
+    started: number;
+  }): Promise<void> {
+    const { id, runId, vectors, started } = run;
+    try {
+      const searchable = await this.chunks.waitUntilSearchable(id, run.caseId, vectors, () => this.stopping);
+      if (this.stopping) return; // shutdown: releaseIndexRuns gave it back
+      if (!searchable) this.logger.warn(`Document ${id.toString()}: not in the vector index after 45 s`);
+      const saved = await this.documentModel.updateOne({ _id: id, indexRunId: runId }, {
         $set: {
           indexedAt: new Date(),
           indexModel: this.ai.embeddingId,
-          chunkCount: chunks.length,
-          indexTruncated: truncated,
+          chunkCount: vectors.length,
+          indexTruncated: run.truncated,
           indexAttempts: 0, // only failures since the last success count
         },
         $unset: { indexRunId: 1, indexStartedAt: 1, indexRetryAt: 1 },
       });
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       if (saved.matchedCount === 1) {
-        this.logger.log(`Document ${id.toString()}: indexed, ${chunks.length} chunks in ${seconds} s`);
+        this.logger.log(`Document ${id.toString()}: indexed, ${vectors.length} chunks in ${seconds} s`);
       } else if (!(await this.documentModel.exists({ _id: id }))) {
         // Deleted during the run: DocumentsService.remove may have deleted the chunks before we
         // wrote them, so remove them here too.
@@ -314,9 +339,17 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
         // Another run took it over (a dead-run claim after 10 min): same chunks, nothing to undo.
         this.logger.log(`Document ${id.toString()}: indexing taken over by another run`);
       }
-      return 'indexed';
+      this.indexRuns.delete(runId);
     } catch (error) {
-      if (this.stopping) return 'paused'; // shutdown: releaseIndexRun gave it back
+      await this.indexingFailed(id, runId, error);
+    }
+  }
+
+  /** Gives the document back to the queue for a later try. Never throws. */
+  private async indexingFailed(id: Types.ObjectId, runId: string, error: unknown): Promise<void> {
+    if (this.stopping) return; // shutdown: releaseIndexRuns gave it back
+    this.indexRuns.delete(runId);
+    try {
       // The AI service failed (down, quota, timeout): wait and try again, without counting it.
       // Unusable vectors or a database error count: 3 of them and the document isn't tried again.
       const serviceError = error instanceof AiError && error.reason !== 'INVALID_OUTPUT';
@@ -328,14 +361,14 @@ export class DocumentAnalysisWorker implements BeforeApplicationShutdown {
           error instanceof Error ? error.stack : undefined,
         );
       }
-      await this.documentModel.updateOne(owned, {
+      await this.documentModel.updateOne({ _id: id, indexRunId: runId }, {
         $set: { indexRetryAt: new Date(Date.now() + INDEX_RETRY_MS) },
         $unset: { indexRunId: 1, indexStartedAt: 1 },
         ...(serviceError && { $inc: { indexAttempts: -1 } }),
       });
-      return 'paused';
-    } finally {
-      this.currentIndex = undefined;
+    } catch (dbError) {
+      // The claim stays: it is a dead run after 10 minutes, then taken again.
+      this.logger.warn(`Could not requeue indexing of ${id.toString()}: ${errorName(dbError)}`);
     }
   }
 
