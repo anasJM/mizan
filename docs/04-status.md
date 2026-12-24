@@ -151,7 +151,7 @@
 
 - **UX fixes, batch 5 "Last details"** (PR #37, merged and deployed 24 Dec, checked on the live site with the demo account): upload of up to 10 files with drag and drop and a result per file, 40 px buttons and fields on touch screens, darker muted text, red and amber, faster dashboard. Checks and limits in `docs/06-ux-fixes.md`
 
-- **Login page redesigned** (branch `feat/login-page`, 24 Dec, not merged yet): two columns, green side with the logo and what Mizan does, form with a button to show the password, demo account in one click. Details in the `/login` row of `03-architecture.md`. New browser tests in `frontend/e2e/ux-login.spec.ts`
+- **Login page redesigned** (PR #39, merged 24 Dec): two columns, green side with the logo and what Mizan does, form with a button to show the password, demo account in one click. Details in the `/login` row of `03-architecture.md`. New browser tests in `frontend/e2e/ux-login.spec.ts`
 
 ## Current feature (in progress)
 **UX fixes:** the 5 batches are merged and live. Waiting for Anas's answer, nothing built yet:
