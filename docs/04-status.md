@@ -154,6 +154,10 @@
 - **Login page redesigned** (PR #39, merged and deployed 24 Dec, checked on the live site with the demo account): two columns, green side with the logo and what Mizan does, form with a button to show the password, demo account in one click. Details in the `/login` row of `03-architecture.md`. New browser tests in `frontend/e2e/ux-login.spec.ts`. Last full `ux` run: 96 passed, 2 failed because of the tests themselves; both fixed (20 of 20 each), the full run not repeated since
 
 ## Current feature (in progress)
+**Brand kit** (branch `feat/brand-kit`, 25 Dec, not merged): new logo, Manrope titles, IBM Plex Sans Arabic, shared cards and headers, shorter demo section on the login page, share image and "install the app". Rules in `docs/brand/BRAND.md`.
+- Checked on `mizan-dev`: core flows 21 of 21; UX suite 98 of 99, the last one was a mistake in the test, fixed and passed since (full run not repeated); 245 page and width combinations, none scrolls sideways
+- Left: Anas looks at it, then PR and merge, then new pictures for the README and the slides (old logo and old screens)
+
 **UX fixes:** the 5 batches are merged and live. Waiting for Anas's answer, nothing built yet:
 - the production-readiness proposals P1 to P5 (end of `docs/06-ux-fixes.md`). Recommended now: P1 "Premiers pas", P4 "Aide", P5 "Confidentialité" (about 30 min). P4 and P5 need a public contact address
 - faster lists and case pages on the live site: 2.3 to 3.1 s today, the target is 2 s. Ask for their data at the same time as the user, like the dashboard (about 10 min, about 0.5 s gained)
