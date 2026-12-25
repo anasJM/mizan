@@ -156,13 +156,13 @@
 ## Current feature (in progress)
 **Brand kit** (PR #41, merged 25 Dec): new logo, Manrope titles, IBM Plex Sans Arabic, shared cards and headers, shorter demo section on the login page, share image and "install the app". Rules in `docs/brand/BRAND.md`.
 - Checked on `mizan-dev`: core flows 21 of 21; UX suite 98 of 99, the last one was a mistake in the test, fixed and passed since (full run not repeated); 245 page and width combinations, none scrolls sideways
-- Left: new pictures for the README and the slides (old logo and old screens)
+- New pictures in the README and on slides 3 and 11, new logo on the slides, PDF exported again (25 Dec)
 
 **UX fixes:** the 5 batches are merged and live. Waiting for Anas's answer, nothing built yet:
 - the production-readiness proposals P1 to P5 (end of `docs/06-ux-fixes.md`). Recommended now: P1 "Premiers pas", P4 "Aide", P5 "Confidentialité" (about 30 min). P4 and P5 need a public contact address
 - faster lists and case pages on the live site: 2.3 to 3.1 s today, the target is 2 s. Ask for their data at the same time as the user, like the dashboard (about 10 min, about 0.5 s gained)
 
-Two clicks of the demo script changed (already updated): in step 3 the button says "Ajouter l'audience", in step 4 a source opens the document. The pictures in the slides and the README show the old top bar, calendar, dashboard, case and document pages: take them again before the video.
+Two clicks of the demo script changed (already updated): in step 3 the button says "Ajouter l'audience", in step 4 a source opens the document.
 
 **Goal:** rehearsal, backup video and submission. No code left to write unless the rehearsal finds a bug.
 
