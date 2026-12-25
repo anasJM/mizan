@@ -70,7 +70,7 @@ export function DashboardView() {
         <div
           role="alert"
           className={cn(
-            "flex flex-col items-center gap-3 rounded-lg border bg-card px-4 text-center",
+            "flex flex-col items-center gap-3 surface px-4 text-center",
             // Nothing on screen yet: the message takes the page's place.
             data ? "py-4" : "py-16",
           )}
@@ -89,7 +89,7 @@ export function DashboardView() {
       {!data && !error && <DashboardSkeleton />}
 
       {data && (
-        <div className={cn("flex flex-col gap-6 transition-opacity", changing && "opacity-60")} aria-busy={changing}>
+        <div className={cn("flex flex-col gap-8 transition-opacity", changing && "opacity-60")} aria-busy={changing}>
           {/* Moved in the page, not with CSS: the keyboard and screen readers follow the same order. */}
           {!isPhone && <DashboardKpis data={data} />}
           <DashboardToday data={data} onChanged={refresh} />

@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, ExternalLink, FileSearch, Pencil, RefreshCw, SearchX } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, FileSearch, FileText, Pencil, RefreshCw, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { BidiText, CaseName, FileName, isolate } from "@/components/bidi-text";
+import { DetailHeader } from "@/components/detail-header";
 import { DeleteDocumentButton } from "@/components/documents/delete-document-button";
 import { DocumentAnalysisCard } from "@/components/documents/document-analysis-card";
 import { DocumentEditDialog } from "@/components/documents/document-edit-dialog";
@@ -173,7 +174,7 @@ export function DocumentDetail() {
     return (
       <div className="flex flex-col gap-6">
         {backLink}
-        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
+        <div className="flex flex-col items-center gap-2 surface py-16 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
           <h1 className="font-medium">{notFound ? "Document introuvable" : state.message}</h1>
           {notFound ? (
@@ -238,38 +239,36 @@ export function DocumentDetail() {
     <div className="flex flex-col gap-6">
       {backLink}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold wrap-anywhere">
-            <BidiText>{document.title}</BidiText>
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <DocumentStatusBadge status={document.processingStatus} />
-            <FileName name={document.originalName} className="text-muted-foreground" />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {document.fileType === "PDF" && (
-            <Button variant="outline" onClick={() => void openFile(false)} disabled={opening}>
-              <ExternalLink data-icon="inline-start" aria-hidden="true" />
-              Ouvrir
+      <DetailHeader
+        icon={FileText}
+        title={document.title}
+        actions={
+          <>
+            {document.fileType === "PDF" && (
+              <Button variant="outline" onClick={() => void openFile(false)} disabled={opening}>
+                <ExternalLink data-icon="inline-start" aria-hidden="true" />
+                Ouvrir
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => void openFile(true)} disabled={opening}>
+              <Download data-icon="inline-start" aria-hidden="true" />
+              Télécharger
             </Button>
-          )}
-          <Button variant="outline" onClick={() => void openFile(true)} disabled={opening}>
-            <Download data-icon="inline-start" aria-hidden="true" />
-            Télécharger
-          </Button>
-          {document.permissions.edit && !archived && (
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil data-icon="inline-start" aria-hidden="true" />
-              Modifier
-            </Button>
-          )}
-          {document.permissions.delete && !archived && (
-            <DeleteDocumentButton document={document} onDeleted={() => router.push("/documents")} />
-          )}
-        </div>
-      </div>
+            {document.permissions.edit && !archived && (
+              <Button variant="outline" onClick={() => setEditOpen(true)}>
+                <Pencil data-icon="inline-start" aria-hidden="true" />
+                Modifier
+              </Button>
+            )}
+            {document.permissions.delete && !archived && (
+              <DeleteDocumentButton document={document} onDeleted={() => router.push("/documents")} />
+            )}
+          </>
+        }
+      >
+        <DocumentStatusBadge status={document.processingStatus} />
+        <FileName name={document.originalName} className="text-muted-foreground" />
+      </DetailHeader>
 
       {archived && (
         <p className="rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">

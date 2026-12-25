@@ -11,22 +11,23 @@ import type { Dashboard } from "@/lib/types";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
-/** On a phone, before "Voir les … dernières actions". */
+/** Before "Voir les … dernières actions". */
 const PHONE_ENTRIES = 3;
+const FIRST_ENTRIES = 5;
 
 /** What happened lately, and what the AI is still working on. */
 export function DashboardActivity({ data: { activity, pendingDocuments } }: { data: Dashboard }) {
   const isPhone = useMediaQuery("(max-width: 767px)");
   const [allShown, setAllShown] = useState(false);
-  const entries = isPhone && !allShown ? activity.slice(0, PHONE_ENTRIES) : activity;
+  const entries = allShown ? activity : activity.slice(0, isPhone ? PHONE_ENTRIES : FIRST_ENTRIES);
   const hidden = pendingDocuments.total - pendingDocuments.items.length;
   return (
     <section aria-labelledby="dashboard-activity" className="flex flex-col gap-3">
-      <h2 id="dashboard-activity" className="text-base font-semibold">
+      <h2 id="dashboard-activity" className="title-section">
         Activité récente
       </h2>
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle>Dernières actions</CardTitle>
             <CardDescription>Clients, et dossiers auxquels vous avez accès</CardDescription>
@@ -48,7 +49,7 @@ export function DashboardActivity({ data: { activity, pendingDocuments } }: { da
               <>
                 <ActivityTimeline entries={entries} />
                 {entries.length < activity.length && (
-                  <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => setAllShown(true)}>
+                  <Button variant="outline" size="sm" className="mt-4 w-full md:w-auto" onClick={() => setAllShown(true)}>
                     Voir les {activity.length} dernières actions
                   </Button>
                 )}

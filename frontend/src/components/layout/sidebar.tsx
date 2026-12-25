@@ -26,7 +26,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <div className="flex h-16 shrink-0 items-center px-5">
         <Link href="/tableau-de-bord" aria-label="Mizan AI, tableau de bord" onClick={onNavigate}>
-          <Logo variant="horizontal" />
+          <Logo className="h-8 w-auto" />
         </Link>
       </div>
 
@@ -40,13 +40,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                 active
-                  ? "bg-accent text-primary"
+                  ? "bg-accent font-semibold text-accent-foreground before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <Icon className="size-4" aria-hidden="true" />
+              <Icon className={cn("size-5", active && "text-primary")} aria-hidden="true" />
               {label}
             </Link>
           );

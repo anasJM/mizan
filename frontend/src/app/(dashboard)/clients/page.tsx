@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ClientsView } from "@/components/clients/clients-view";
 
-export const metadata: Metadata = { title: "Clients · Mizan AI" };
+export const metadata: Metadata = { title: "Clients" };
 
 export default function ClientsPage() {
   return (

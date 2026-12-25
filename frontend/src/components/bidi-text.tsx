@@ -28,6 +28,13 @@ export function BidiText({
   );
 }
 
+/** Mostly Arabic: the paragraph gets the brand's line height for Arabic (`ar-text`). */
+export function isArabic(text: string): boolean {
+  const arabic = text.match(/[\u0600-\u06ff]/g)?.length ?? 0;
+  const latin = text.match(/[a-zà-ÿ]/gi)?.length ?? 0;
+  return arabic > latin;
+}
+
 /** "مذكرة.docx": the extension stays after the name, and stays visible when the name is cut. */
 export function FileName({
   name,

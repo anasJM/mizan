@@ -11,13 +11,14 @@ import { CaseFormDialog } from "@/components/cases/case-form-dialog";
 import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CasesBulkBar } from "@/components/cases/cases-bulk-bar";
 import { ListPagination, ListSearch, ListSummary, SortableHead } from "@/components/data-list";
+import { IconDisc } from "@/components/empty-state";
 import { FilterChip } from "@/components/filter-chip";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LIST_SURFACE, LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import { deadlineState, formatDay } from "@/lib/format";
 import { CASE_STATUS_LABELS, CASE_STATUSES, CASE_TYPE_LABELS, CASE_TYPES } from "@/lib/labels";
@@ -222,7 +223,7 @@ export function CasesView() {
         />
       )}
 
-      <div className="rounded-lg border bg-card">
+      <div className={LIST_SURFACE}>
         <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
@@ -273,7 +274,9 @@ export function CasesView() {
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
                 <TableCell colSpan={columnClasses.length} className="py-12 text-center whitespace-normal">
-                  <FolderOpen className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
+                  <IconDisc className="mx-auto mb-3">
+                    <FolderOpen />
+                  </IconDisc>
                   <p className="text-sm text-muted-foreground">
                     {filtered
                       ? "Aucun dossier ne correspond à ces critères."

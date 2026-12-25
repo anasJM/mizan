@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } fro
 import { FolderOpen, Info, Loader2, RefreshCw, SearchX, SendHorizontal, Sparkles, X } from "lucide-react";
 import { CaseName } from "@/components/bidi-text";
 import { ChatExchange, QuestionBubble } from "@/components/assistant/chat-exchange";
+import { PivotLoader } from "@/components/brand/pivot";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
+import { IconDisc } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -173,7 +175,7 @@ export function ChatPanel({ conversationId, first, onAnswered, onStarting, onNew
 
   if (state.kind === "not-found" || state.kind === "error") {
     return (
-      <section className="flex min-h-0 flex-col items-center justify-center gap-3 rounded-lg border bg-card p-6 text-center">
+      <section className="flex min-h-0 flex-col items-center justify-center gap-3 surface p-6 text-center">
         <SearchX className="size-6 text-muted-foreground" aria-hidden="true" />
         <p className="text-sm text-muted-foreground">
           {state.kind === "not-found" ? "Conversation introuvable. Elle a peut-être été supprimée." : state.message}
@@ -204,7 +206,7 @@ export function ChatPanel({ conversationId, first, onAnswered, onStarting, onNew
   const isEmpty = state.kind === "ready" && exchanges.length === 0 && asking === null;
 
   return (
-    <section className="flex min-h-0 flex-col rounded-lg border bg-card" aria-label="Conversation">
+    <section className="flex min-h-0 flex-col surface" aria-label="Conversation">
       <div className="flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2 text-sm">
         <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         {state.kind === "loading" ? (
@@ -320,9 +322,11 @@ function CaseLabel({ conversation, picked }: { conversation: ConversationListIte
 function Welcome({ onExample }: { onExample: (example: string) => void }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4 text-center md:py-6">
-      <Sparkles className="size-6 text-primary" aria-hidden="true" />
+      <IconDisc>
+        <Sparkles />
+      </IconDisc>
       <div className="flex max-w-lg flex-col gap-1">
-        <p className="font-medium">Posez une question sur vos documents</p>
+        <p className="title-section">Posez une question sur vos documents</p>
         <p className="text-sm text-muted-foreground">
           L&apos;IA répond en français ou en arabe, à partir des documents de vos dossiers, et cite ses sources.
           Pour une question sur une affaire précise, choisissez d&apos;abord son dossier.
@@ -346,9 +350,9 @@ function Thinking() {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-      {slow ? "Le service d'IA est plus lent que d'habitude, encore un instant…" : "L'IA lit vos documents…"}
-    </p>
+    <PivotLoader
+      showLabel
+      label={slow ? "Le service d'IA est plus lent que d'habitude, encore un instant…" : "L'IA lit vos documents…"}
+    />
   );
 }

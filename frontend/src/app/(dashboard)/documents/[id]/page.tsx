@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { DocumentDetail } from "@/components/documents/document-detail";
 
-export const metadata: Metadata = { title: "Document · Mizan AI" };
+export const metadata: Metadata = { title: "Document" };
 
 // The client component reads the id with useParams() and loads the document itself.
 export default function DocumentPage() {

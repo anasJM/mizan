@@ -82,8 +82,8 @@ export function ActivityTimeline({ entries, caseId }: { entries: ActivityEntry[]
         const href = labelHref(entry, caseId);
         return (
           <li key={entry.id} className="relative flex gap-3">
-            <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground">
-              <Icon className="size-3.5" aria-hidden="true" />
+            <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-primary">
+              <Icon className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0 pt-0.5">
               <p className="text-sm font-medium">

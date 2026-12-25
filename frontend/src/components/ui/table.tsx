@@ -70,7 +70,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-2 text-left align-middle text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -119,7 +119,12 @@ const LIST_TABLE = "md:table-fixed"
 const MAIN_CELL =
   "w-full whitespace-normal wrap-anywhere md:w-auto md:whitespace-nowrap"
 
+/** The white block around a list: its header line is tinted, and follows the rounded corners. */
+const LIST_SURFACE =
+  "surface *:data-[slot=table-container]:rounded-[calc(var(--radius-xl)-1px)] [&_[data-slot=table-header]]:bg-muted/60"
+
 export {
+  LIST_SURFACE,
   LIST_TABLE,
   MAIN_CELL,
   Table,

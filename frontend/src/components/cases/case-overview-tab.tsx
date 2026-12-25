@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CalendarClock, FileType2, Gavel, RefreshCw, Users, type LucideIcon } from "lucide-react";
+import { CalendarClock, Landmark, RefreshCw, Users, type LucideIcon } from "lucide-react";
 import { ActivityTimeline } from "@/components/activity-timeline";
-import { BidiText, isolate } from "@/components/bidi-text";
+import { BidiText, isArabic, isolate } from "@/components/bidi-text";
 import type { OverviewState } from "@/components/cases/use-case-overview";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
+import { FileTypeIcon } from "@/components/documents/file-type-icon";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -96,10 +97,7 @@ export function CaseOverviewTab({
                 <ul className="-my-1 divide-y">
                   {recentDocuments.map((document) => (
                     <li key={document.id} className="flex items-center gap-3 py-2.5">
-                      <FileType2
-                        className={cn("size-5 shrink-0", document.fileType === "PDF" ? "text-destructive/70" : "text-primary/70")}
-                        aria-label={document.fileType}
-                      />
+                      <FileTypeIcon type={document.fileType} />
                       <div className="min-w-0 flex-1">
                         <Link href={`/documents/${document.id}`} className="touch-link block font-medium hover:underline">
                           <BidiText truncate>{document.title}</BidiText>
@@ -153,7 +151,7 @@ export function CaseOverviewTab({
             {kase.description && (
               <div className="mt-4 border-t pt-4">
                 <p className="text-xs text-muted-foreground">Description</p>
-                <p className="text-sm break-words whitespace-pre-line" dir="auto">
+                <p className={cn("text-sm break-words whitespace-pre-line", isArabic(kase.description) && "ar-text")} dir="auto">
                   {kase.description}
                 </p>
               </div>
@@ -217,7 +215,7 @@ function KeyDates({
       time: firmTime(event.start),
       title: event.title,
       kind: CALENDAR_TYPE_LABELS[event.type],
-      icon: event.type === "HEARING" ? Gavel : event.type === "MEETING" ? Users : CalendarClock,
+      icon: event.type === "HEARING" ? Landmark : event.type === "MEETING" ? Users : CalendarClock,
       tone: "text-muted-foreground",
     })),
   ].sort((a, b) => a.day.localeCompare(b.day) || a.time.localeCompare(b.time));

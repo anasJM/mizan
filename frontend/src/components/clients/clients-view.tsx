@@ -9,6 +9,7 @@ import { SelectAllCheckbox, useSelection } from "@/components/bulk-actions";
 import { ClientFormDialog } from "@/components/clients/client-form-dialog";
 import { ClientsBulkBar } from "@/components/clients/clients-bulk-bar";
 import { ListPagination, ListSearch, ListSummary, SortableHead } from "@/components/data-list";
+import { IconDisc } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  LIST_SURFACE,
   LIST_TABLE,
   MAIN_CELL,
   Table,
@@ -188,7 +190,7 @@ export function ClientsView() {
         />
       )}
 
-      <div className="rounded-lg border bg-card">
+      <div className={LIST_SURFACE}>
         <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
@@ -236,7 +238,9 @@ export function ClientsView() {
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
                 <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
-                  <Contact className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
+                  <IconDisc className="mx-auto mb-3">
+                    <Contact />
+                  </IconDisc>
                   <p className="text-sm text-muted-foreground">
                     {filtered
                       ? "Aucun client ne correspond à ces critères."

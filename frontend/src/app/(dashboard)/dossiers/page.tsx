@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CasesView } from "@/components/cases/cases-view";
 
-export const metadata: Metadata = { title: "Dossiers · Mizan AI" };
+export const metadata: Metadata = { title: "Dossiers" };
 
 export default function CasesPage() {
   return (

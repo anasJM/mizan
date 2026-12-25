@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, FileUp, Gavel, type LucideIcon } from "lucide-react";
+import { CalendarClock, FileUp, Landmark, type LucideIcon } from "lucide-react";
 import { newDraft } from "@/components/calendar/event-draft";
 import { EventFormDialog } from "@/components/calendar/event-form-dialog";
 import { DeadlineFormDialog } from "@/components/cases/deadline-form-dialog";
@@ -36,7 +36,7 @@ export function CaseQuickActions({
   const actions: { action: Action; allowed: boolean; label: string; short: string; icon: LucideIcon }[] = [
     { action: "document", allowed: manageDocuments, label: "Ajouter un document", short: "Document", icon: FileUp },
     { action: "deadline", allowed: manageDeadlines, label: "Nouvelle échéance", short: "Échéance", icon: CalendarClock },
-    { action: "hearing", allowed: manageEvents, label: "Planifier une audience", short: "Audience", icon: Gavel },
+    { action: "hearing", allowed: manageEvents, label: "Planifier une audience", short: "Audience", icon: Landmark },
   ];
   const dialog = (action: Action) => ({
     open: opened === action,

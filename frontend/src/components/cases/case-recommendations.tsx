@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { FileQuestion, FileText, ListChecks, Loader2, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
-import { BidiText } from "@/components/bidi-text";
+import { FileQuestion, FileText, ListChecks, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
+import { BidiText, isArabic } from "@/components/bidi-text";
+import { PivotLoader } from "@/components/brand/pivot";
 import type { RecommendationsState } from "@/components/cases/use-case-recommendations";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/lib/format";
 import type { CaseRecommendations as Recommendations, CaseSuggestion } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Props = {
   state: RecommendationsState;
@@ -73,10 +75,7 @@ function Body({ state, onRun }: Pick<Props, "state" | "onRun">) {
   if (state.kind === "loading") {
     return (
       <div className="flex flex-col gap-3">
-        <p className="flex items-center gap-2 font-medium">
-          <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-          Analyse en cours…
-        </p>
+        <PivotLoader label="Analyse du dossier…" showLabel />
         <p className="text-muted-foreground">
           Une dizaine de secondes en général, parfois plus d&apos;une minute. Vous pouvez consulter les autres
           onglets en attendant.
@@ -111,7 +110,7 @@ function Result({ result }: { result: Recommendations }) {
     <div className="flex flex-col gap-6">
       {SECTIONS.map(({ key, title, icon: Icon }) => (
         <section key={key} className="flex flex-col gap-2">
-          <h2 className="flex items-center gap-2 font-medium">
+          <h2 className="flex items-center gap-2 font-semibold">
             <Icon className="size-4 text-primary" aria-hidden="true" />
             {title}
           </h2>
@@ -150,7 +149,7 @@ function Result({ result }: { result: Recommendations }) {
 function Suggestion({ suggestion }: { suggestion: CaseSuggestion }) {
   return (
     <li className="flex flex-col gap-1.5 rounded-md border bg-card px-3 py-2.5">
-      <p className="leading-relaxed break-words" dir="auto">
+      <p className={cn("break-words", isArabic(suggestion.text) ? "ar-text" : "leading-relaxed")} dir="auto">
         {suggestion.text}
       </p>
       {suggestion.documents.length > 0 && (

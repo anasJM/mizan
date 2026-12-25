@@ -22,12 +22,13 @@ import { cn } from "@/lib/utils";
 export function DashboardToday({ data, onChanged }: { data: Dashboard; onChanged: () => void }) {
   return (
     <section aria-labelledby="dashboard-today" className="flex flex-col gap-3">
-      <h2 id="dashboard-today" className="text-base font-semibold">
+      <h2 id="dashboard-today" className="title-section">
         Aujourd&apos;hui
       </h2>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      {/* The deadlines are the longer list: twice the width, in two columns, so both cards end together. */}
+      <div className="grid gap-4 xl:grid-cols-3">
         <AgendaCard agenda={data.agenda} today={data.range.to} />
-        <DeadlinesCard deadlines={data.deadlines} onChanged={onChanged} />
+        <DeadlinesCard deadlines={data.deadlines} onChanged={onChanged} className="xl:col-span-2" />
       </div>
     </section>
   );
@@ -102,7 +103,7 @@ function EventRow({ event, today }: { event: CalendarEvent; today: string }) {
         href={`/calendrier?date=${day}`}
         className="-mx-2 flex items-start gap-3 rounded-md px-2 py-3 hover:bg-muted/50"
       >
-        <span className="w-11 shrink-0 text-sm font-semibold tabular-nums sm:w-16">
+        <span className="w-11 shrink-0 text-sm font-semibold tabular-nums sm:max-xl:w-16">
           {day < today ? "En cours" : firmTime(event.start)}
         </span>
         <div className="min-w-0 flex-1">
@@ -120,7 +121,15 @@ function EventRow({ event, today }: { event: CalendarEvent; today: string }) {
   );
 }
 
-function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlines"]; onChanged: () => void }) {
+function DeadlinesCard({
+  deadlines,
+  onChanged,
+  className,
+}: {
+  deadlines: Dashboard["deadlines"];
+  onChanged: () => void;
+  className?: string;
+}) {
   const [busyId, setBusyId] = useState<string | null>(null);
   // Hidden at once; the refresh then brings the next ones and the new counts.
   const [doneIds, setDoneIds] = useState<string[]>([]);
@@ -162,7 +171,7 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
   }
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>Échéances</CardTitle>
         <CardDescription>En retard et dans les 7 prochains jours</CardDescription>
@@ -184,9 +193,9 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
             Rien en retard, ni à faire dans les 7 prochains jours.
           </EmptyState>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className={cn("grid gap-x-8 gap-y-3", groups.length > 1 && "md:grid-cols-2")}>
             {groups.map(({ label, total, items: ofGroup, href, tone }) => (
-              <div key={label}>
+              <div key={label} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className={cn("text-xs font-medium", tone)}>
                     {label} ({total})
@@ -197,7 +206,8 @@ function DeadlinesCard({ deadlines, onChanged }: { deadlines: Dashboard["deadlin
                     </Link>
                   )}
                 </div>
-                <ul className="divide-y">
+                {/* Alone, a group fills both columns itself. */}
+                <ul className={cn("divide-y", groups.length === 1 && "gap-x-8 md:grid md:grid-cols-2 md:divide-y-0")}>
                   {ofGroup.map((deadline) => (
                     <DeadlineRow
                       key={deadline.id}
@@ -243,8 +253,7 @@ function DeadlineRow({ deadline, busy, onDone }: { deadline: CalendarDeadline; b
         ) : (
           <Check data-icon="inline-start" aria-hidden="true" />
         )}
-        <span className="hidden sm:inline lg:max-2xl:hidden">Marquer comme fait</span>
-        <span className="sm:hidden lg:max-2xl:inline">Fait</span>
+        Fait
       </Button>
     </li>
   );

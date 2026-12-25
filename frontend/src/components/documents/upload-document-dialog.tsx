@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
 import { MAX_TAGS, TagsInput } from "@/components/documents/tags-input";
 import { addFiles, UploadFiles, type UploadItem } from "@/components/documents/upload-files";
@@ -22,6 +23,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, ApiError } from "@/lib/api";
+import { isDemoAccount } from "@/lib/demo-account";
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS } from "@/lib/labels";
 import type { DocumentCategory, DocumentView } from "@/lib/types";
 
@@ -62,6 +64,7 @@ function titleFromFileName(name: string): string {
  * reason beside each.
  */
 export function UploadDocumentDialog({ open, onOpenChange, fixedCase, onUploaded }: UploadDocumentDialogProps) {
+  const { user } = useCurrentUser();
   const [items, setItems] = useState<UploadItem[]>([]);
   const [refused, setRefused] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
@@ -186,6 +189,12 @@ export function UploadDocumentDialog({ open, onOpenChange, fixedCase, onUploaded
           noValidate
         >
           <FieldGroup>
+            {isDemoAccount(user) && (
+              <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+                Compte de démonstration : n&apos;ajoutez que des documents fictifs. Leur texte est envoyé à des
+                services d&apos;IA externes.
+              </p>
+            )}
             <Field data-invalid={submitted && items.length === 0}>
               <FieldLabel htmlFor="upload-file">Fichiers *</FieldLabel>
               <UploadFiles

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { ArrowLeft, Pencil, RefreshCw, SearchX, Sparkles } from "lucide-react";
+import { ArrowLeft, FolderOpen, Pencil, RefreshCw, SearchX, Sparkles } from "lucide-react";
 import { BidiText } from "@/components/bidi-text";
 import { ArchiveCaseButton } from "@/components/cases/archive-case-button";
 import { CaseDeadlines } from "@/components/cases/case-deadlines";
@@ -17,6 +17,7 @@ import { CaseStatusBadge } from "@/components/cases/case-status-badge";
 import { CaseStatusSelect } from "@/components/cases/case-status-select";
 import { useCaseOverview } from "@/components/cases/use-case-overview";
 import { useCaseRecommendations } from "@/components/cases/use-case-recommendations";
+import { DetailHeader } from "@/components/detail-header";
 import { DocumentsView } from "@/components/documents/documents-view";
 import { useQuickCreate } from "@/components/layout/quick-create";
 import { ScrollTabsList, TabCount } from "@/components/scroll-tabs-list";
@@ -121,7 +122,7 @@ export function CaseDetail() {
     return (
       <div className="flex flex-col gap-6">
         {backLink}
-        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
+        <div className="flex flex-col items-center gap-2 surface py-16 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
           <h1 className="font-medium">{notFound ? "Dossier introuvable" : state.message}</h1>
           {notFound ? (
@@ -160,37 +161,35 @@ export function CaseDetail() {
     <div className="flex flex-col gap-6">
       {backLink}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-muted-foreground">{kase.reference}</p>
-          <h1 className="text-2xl font-semibold wrap-anywhere">
-            <BidiText>{kase.title}</BidiText>
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {/* The menu on the right already shows it to those who can change it. */}
-            {!canChangeStatus && <CaseStatusBadge status={kase.status} />}
-            <Badge variant="outline">{CASE_TYPE_LABELS[kase.type]}</Badge>
-            {kase.client && (
-              <span className="text-muted-foreground">
-                Client :{" "}
-                <Link href={`/clients/${kase.client.id}`} className="touch-link text-foreground hover:underline">
-                  <BidiText>{kase.client.displayName}</BidiText>
-                </Link>
-              </span>
+      <DetailHeader
+        icon={FolderOpen}
+        reference={kase.reference}
+        title={kase.title}
+        actions={
+          <>
+            {canChangeStatus && <CaseStatusSelect kase={kase} onDone={onChanged} />}
+            {kase.permissions.edit && !archived && (
+              <Button variant="outline" onClick={() => setEditOpen(true)}>
+                <Pencil data-icon="inline-start" aria-hidden="true" />
+                Modifier
+              </Button>
             )}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canChangeStatus && <CaseStatusSelect kase={kase} onDone={onChanged} />}
-          {kase.permissions.edit && !archived && (
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil data-icon="inline-start" aria-hidden="true" />
-              Modifier
-            </Button>
-          )}
-          {kase.permissions.changeStatus && <ArchiveCaseButton kase={kase} onDone={onChanged} />}
-        </div>
-      </div>
+            {kase.permissions.changeStatus && <ArchiveCaseButton kase={kase} onDone={onChanged} />}
+          </>
+        }
+      >
+        {/* The menu on the right already shows it to those who can change it. */}
+        {!canChangeStatus && <CaseStatusBadge status={kase.status} />}
+        <Badge variant="outline">{CASE_TYPE_LABELS[kase.type]}</Badge>
+        {kase.client && (
+          <span className="text-muted-foreground">
+            Client :{" "}
+            <Link href={`/clients/${kase.client.id}`} className="touch-link text-foreground hover:underline">
+              <BidiText>{kase.client.displayName}</BidiText>
+            </Link>
+          </span>
+        )}
+      </DetailHeader>
 
       {archived && (
         <p className="rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">

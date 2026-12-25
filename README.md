@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/svg/mizan-logo-primary-on-dark.svg">
-    <img src="docs/brand/svg/mizan-logo-primary.svg" alt="Mizan AI" width="260">
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/brand/mizan-logo-primary-on-dark.svg">
+    <img src="frontend/public/brand/mizan-logo-primary.svg" alt="Mizan AI" width="260">
   </picture>
 </p>
 

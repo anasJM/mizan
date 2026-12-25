@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { EyeOff, FileText, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
-import { BidiText } from "@/components/bidi-text";
+import { BidiText, isArabic } from "@/components/bidi-text";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ChatSource, Exchange, Feedback } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 /** The start of the backend's "not found" sentences (backend/src/modules/ai/rag.ts, notFoundAnswer). */
 const NOT_FOUND = ["Je ne trouve pas cette information", "لا أجد هذه المعلومة"];
@@ -83,7 +84,10 @@ function Answer({
   const notFound = NOT_FOUND.some((sentence) => answer.startsWith(sentence));
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-primary/20 bg-accent/40 px-4 py-3">
-      <p dir="auto" className="text-sm leading-relaxed break-words whitespace-pre-line">
+      <p
+        dir="auto"
+        className={cn("text-sm break-words whitespace-pre-line", isArabic(answer) ? "ar-text" : "leading-relaxed")}
+      >
         {answer.split(/(\[\d{1,2}\])/).map((part, index) => {
           const source = sources.find((item) => part === `[${item.number}]`);
           return source ? <SourceNumber key={index} source={source} /> : part;
@@ -181,7 +185,10 @@ function SourceNumber({ source }: { source: ChatSource }) {
             {source.excerpt ? (
               <p
                 dir="auto"
-                className="max-h-60 overflow-y-auto rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-line"
+                className={cn(
+                  "max-h-60 overflow-y-auto rounded-md bg-muted px-3 py-2 text-xs whitespace-pre-line",
+                  isArabic(source.excerpt) ? "ar-text" : "leading-relaxed",
+                )}
               >
                 {source.excerpt}
               </p>

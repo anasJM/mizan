@@ -1,38 +1,21 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import localFont from "next/font/local";
+import type { Metadata, Viewport } from "next";
 import { Toaster } from "@/components/ui/sonner";
+import { fontVariables } from "@/lib/fonts";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-/**
- * Inter has no Arabic letters. This font has only them (`unicode-range`): Latin text stays in Inter,
- * and a browser downloads the file only for a page with Arabic text. License: fonts/OFL.txt.
- */
-const arabic = localFont({
-  src: "./fonts/noto-sans-arabic.woff2",
-  variable: "--font-arabic",
-  weight: "400 700",
-  preload: false,
-  adjustFontFallback: false,
-  declarations: [
-    { prop: "unicode-range", value: "U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC" },
-  ],
-});
-
 export const metadata: Metadata = {
-  title: "Mizan AI",
+  // The share image needs a full address. The icons, manifest and share image are the files next to this one.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://mizan-sable-five.vercel.app"),
+  title: { default: "Mizan AI", template: "%s · Mizan AI" },
   description:
     "Plateforme de gestion de cabinet d'avocats assistée par l'intelligence artificielle.",
 };
 
+export const viewport: Viewport = { themeColor: "#FAFAF9" };
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${inter.variable} ${arabic.variable} h-full antialiased`}>
+    <html lang="fr" className={`${fontVariables} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         {children}
         <Toaster position="top-right" />

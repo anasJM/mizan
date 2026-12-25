@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, FileType2, RefreshCw, Upload } from "lucide-react";
+import { FileText, RefreshCw, Upload } from "lucide-react";
 import { BidiText, FileName } from "@/components/bidi-text";
 import { ListPagination, ListSearch, ListSummary, SortableHead } from "@/components/data-list";
 import type { PickedCase } from "@/components/documents/case-picker";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
+import { FileTypeIcon } from "@/components/documents/file-type-icon";
 import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
+import { IconDisc } from "@/components/empty-state";
 import { FilterChip } from "@/components/filter-chip";
 import { useQuickCreate } from "@/components/layout/quick-create";
 import { PageHeader } from "@/components/page-header";
@@ -16,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LIST_SURFACE, LIST_TABLE, MAIN_CELL, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDay } from "@/lib/format";
 import {
@@ -249,7 +251,7 @@ export function DocumentsView({ fixedCase, canUpload, version, onUploaded }: Doc
         defaultLabel="Ajout le plus récent"
       />
 
-      <div className="rounded-lg border bg-card">
+      <div className={LIST_SURFACE}>
         <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
@@ -292,7 +294,9 @@ export function DocumentsView({ fixedCase, canUpload, version, onUploaded }: Doc
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
                 <TableCell colSpan={columns} className="py-12 text-center whitespace-normal">
-                  <FileText className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
+                  <IconDisc className="mx-auto mb-3">
+                    <FileText />
+                  </IconDisc>
                   <p className="text-sm text-muted-foreground">
                     {filtered
                       ? "Aucun document ne correspond à ces critères."
@@ -313,10 +317,7 @@ export function DocumentsView({ fixedCase, canUpload, version, onUploaded }: Doc
                 >
                   <TableCell className={TITLE_CELL}>
                     <div className="flex items-center gap-2.5">
-                      <FileType2
-                        className={document.fileType === "PDF" ? "size-5 shrink-0 text-destructive/70" : "size-5 shrink-0 text-primary/70"}
-                        aria-label={document.fileType}
-                      />
+                      <FileTypeIcon type={document.fileType} />
                       <div className="min-w-0">
                         <Link
                           href={`/documents/${document.id}`}
