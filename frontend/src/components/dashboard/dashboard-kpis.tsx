@@ -1,5 +1,6 @@
 import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import { fr } from "date-fns/locale";
+import { CalendarClock, FolderOpen, Landmark, Sparkles } from "lucide-react";
 import { PERIOD_TEXTS } from "@/components/dashboard/dashboard-periods";
 import { StatCard } from "@/components/stat-card";
 import type { Dashboard } from "@/lib/types";
@@ -16,6 +17,7 @@ export function DashboardKpis({ data: { period, range, kpis } }: { data: Dashboa
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <StatCard
+        icon={FolderOpen}
         label="Dossiers actifs"
         value={activeCases.value}
         detail={`${plural(activeCases.opened, "ouvert", "ouverts")} ${texts.during}`}
@@ -23,6 +25,7 @@ export function DashboardKpis({ data: { period, range, kpis } }: { data: Dashboa
         href="/dossiers"
       />
       <StatCard
+        icon={Landmark}
         label="Audiences cette semaine"
         value={hearingsThisWeek.value}
         detail={`Du ${shortDay(monday)} au ${shortDay(addDays(monday, 6))}`}
@@ -33,6 +36,7 @@ export function DashboardKpis({ data: { period, range, kpis } }: { data: Dashboa
         href={`/calendrier?date=${range.to}&view=week`}
       />
       <StatCard
+        icon={CalendarClock}
         label="Échéances en retard"
         value={overdueDeadlines.value}
         detail={
@@ -49,6 +53,7 @@ export function DashboardKpis({ data: { period, range, kpis } }: { data: Dashboa
         alert={overdueDeadlines.value > 0}
       />
       <StatCard
+        icon={Sparkles}
         label="Documents traités par l'IA"
         value={analyzedDocuments.value}
         detail={texts.during.replace("en", "En")}

@@ -88,7 +88,7 @@ export function ConversationList({ started, version, selectedId, onNew, onSelect
   return (
     <aside
       className={cn(
-        "flex min-h-0 flex-col gap-3 rounded-lg border bg-card p-3",
+        "flex min-h-0 flex-col gap-3 surface p-3",
         folded ? "md:w-14 md:items-center md:px-2" : "md:w-64",
       )}
       aria-label="Conversations"
@@ -117,7 +117,9 @@ export function ConversationList({ started, version, selectedId, onNew, onSelect
           Mes conversations
           <ChevronDown className={cn("transition-transform", unfolded && "rotate-180")} aria-hidden="true" />
         </Button>
+        {/* Outlined: the page's one green button is the one that sends the question. */}
         <Button
+          variant="outline"
           onClick={() => {
             setUnfolded(false);
             onNew();

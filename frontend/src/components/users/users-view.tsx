@@ -5,11 +5,13 @@ import { Pencil, Plus, RefreshCw, ShieldAlert, Users } from "lucide-react";
 import { useCurrentUser } from "@/components/auth/current-user-provider";
 import { BidiText } from "@/components/bidi-text";
 import { ListPagination, ListSearch, ListSummary } from "@/components/data-list";
+import { IconDisc } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  LIST_SURFACE,
   LIST_TABLE,
   MAIN_CELL,
   Table,
@@ -78,7 +80,7 @@ export function UsersView() {
 
   if (!isAdmin) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
+      <div className="flex flex-col items-center gap-2 surface py-16 text-center">
         <ShieldAlert className="size-8 text-muted-foreground" aria-hidden="true" />
         <h1 className="font-medium">Accès réservé aux administrateurs</h1>
       </div>
@@ -116,7 +118,7 @@ export function UsersView() {
         noun={{ one: "utilisateur", many: "utilisateurs" }}
       />
 
-      <div className="rounded-lg border bg-card">
+      <div className={LIST_SURFACE}>
         <Table className={noRows ? undefined : LIST_TABLE}>
           <TableHeader>
             <TableRow>
@@ -154,7 +156,9 @@ export function UsersView() {
             {state.kind === "ready" && state.result.data.length === 0 && (
               <TableRow>
                 <TableCell colSpan={COLUMNS} className="py-12 text-center whitespace-normal">
-                  <Users className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
+                  <IconDisc className="mx-auto mb-3">
+                    <Users />
+                  </IconDisc>
                   <p className="text-sm text-muted-foreground">
                     {query ? "Aucun utilisateur ne correspond à cette recherche." : "Aucun utilisateur"}
                   </p>

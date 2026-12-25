@@ -49,8 +49,8 @@ Claude Code is used for **both planning and coding**. The `docs/` folder is the 
 - TypeScript strict, no `any`. NestJS: DTOs with class-validator for every input, business logic in services only.
 - Archive, don't delete, clients and cases.
 - UI text in **French**; code, file names, API paths and commits in English.
-- Brand: use the Logo component and the colors in docs/03-architecture.md; never redraw or recolor the logo.
-- UI follows the "Moderne & sobre" brand in `docs/03-architecture.md` (off-white, charcoal, emerald accent, Inter). Every list has loading, empty and error states. AI output shows "Généré par IA, à vérifier".
+- Brand: for any UI or brand work, read `docs/brand/BRAND.md` first. Use the Logo component; never redraw or recolor the logo.
+- UI follows the "Moderne & sobre" brand in `docs/03-architecture.md` (off-white, charcoal, emerald accent, Inter, Manrope for titles). Every list has loading, empty and error states. AI output shows "Généré par IA, à vérifier".
 - Secrets only in `.env` (never committed); keep `.env.example` up to date in both apps.
 
 ## Git

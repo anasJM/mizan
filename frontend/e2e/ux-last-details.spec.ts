@@ -132,7 +132,7 @@ test.describe("upload", () => {
 
     await form.locator("input[type=file]").setInputFiles(pdf("bail_commercial.pdf"));
     await form.getByLabel("Dossier *").click();
-    await page.getByRole("option").first().click();
+    await page.getByRole("option", { disabled: false }).first().click();
     await form.getByRole("button", { name: "Téléverser" }).click();
     await expect(page).toHaveURL(new RegExp(`/documents/${document.id}`));
     expect(bodies[0]).toContain("bail commercial");

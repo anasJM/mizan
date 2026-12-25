@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Pencil, RefreshCw, SearchX } from "lucide-react";
-import { BidiText, isolate } from "@/components/bidi-text";
+import { ArrowLeft, Building2, Pencil, RefreshCw, SearchX, UserRound } from "lucide-react";
+import { BidiText, isArabic, isolate } from "@/components/bidi-text";
 import { ArchiveClientButton } from "@/components/clients/archive-client-button";
 import { ClientCases } from "@/components/clients/client-cases";
 import { ClientFormDialog } from "@/components/clients/client-form-dialog";
 import { ClientHistory } from "@/components/clients/client-history";
+import { DetailHeader } from "@/components/detail-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +19,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { CLIENT_STATUS_LABELS, CLIENT_TYPE_LABELS } from "@/lib/labels";
 import type { Client } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type DetailState =
   | { kind: "loading" }
@@ -89,7 +91,7 @@ export function ClientDetail() {
     return (
       <div className="flex flex-col gap-6">
         {backLink}
-        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-16 text-center">
+        <div className="flex flex-col items-center gap-2 surface py-16 text-center">
           <SearchX className="size-8 text-muted-foreground" aria-hidden="true" />
           <h1 className="font-medium">{notFound ? "Client introuvable" : state.message}</h1>
           {notFound ? (
@@ -136,26 +138,24 @@ export function ClientDetail() {
     <div className="flex flex-col gap-6">
       {backLink}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold wrap-anywhere">
-            <BidiText>{client.displayName}</BidiText>
-          </h1>
-          <div className="flex gap-2">
-            <Badge variant="outline">{CLIENT_TYPE_LABELS[client.type]}</Badge>
-            <Badge variant={archived ? "secondary" : "success"}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          {!archived && (
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil data-icon="inline-start" aria-hidden="true" />
-              Modifier
-            </Button>
-          )}
-          <ArchiveClientButton client={client} onDone={onChanged} />
-        </div>
-      </div>
+      <DetailHeader
+        icon={isCompany ? Building2 : UserRound}
+        title={client.displayName}
+        actions={
+          <>
+            {!archived && (
+              <Button variant="outline" onClick={() => setEditOpen(true)}>
+                <Pencil data-icon="inline-start" aria-hidden="true" />
+                Modifier
+              </Button>
+            )}
+            <ArchiveClientButton client={client} onDone={onChanged} />
+          </>
+        }
+      >
+        <Badge variant="outline">{CLIENT_TYPE_LABELS[client.type]}</Badge>
+        <Badge variant={archived ? "secondary" : "success"}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
+      </DetailHeader>
 
       {archived && (
         <p className="rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
@@ -163,7 +163,7 @@ export function ClientDetail() {
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           <Card>
             <CardHeader>
@@ -183,7 +183,7 @@ export function ClientDetail() {
               {client.notes && (
                 <div className="mt-4 border-t pt-4">
                   <p className="text-xs text-muted-foreground">Notes</p>
-                  <p className="text-sm whitespace-pre-line" dir="auto">
+                  <p className={cn("text-sm whitespace-pre-line", isArabic(client.notes) && "ar-text")} dir="auto">
                     {client.notes}
                   </p>
                 </div>

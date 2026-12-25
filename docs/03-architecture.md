@@ -482,7 +482,7 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
 ## Frontend pages (French routes)
 | Route | Content |
 |---|---|
-| `/login` | Two columns: on the left (`brand-panel.tsx`) the logo, the slogan and three points on an emerald gradient (`#064E3B` to `#047857`) with a light pattern of eight-pointed stars; on the right the form. Below 1024 px the green side is a short band (logo and slogan). Button to show the password; after a refusal the password is selected; the button stays on "Connexion…" until the next page is there; "Mot de passe oublié ?" sends to the admin. Optional box with a public demo account, which signs in with one click |
+| `/login` | Two columns: on the left (`brand-panel.tsx`) the logo, the slogan and three points on the brand's zellige panel (`bg-zellige-on-emerald`); on the right the form. Below 1024 px the green side is a short band (logo and slogan). Button to show the password; after a refusal the password is selected; the button stays on "Connexion…" until the next page is there; "Mot de passe oublié ?" sends to the admin. Under the pivot, "Essayer la démo" signs in with the public demo account (optional). That account, and only it, reads in the upload form that the text goes to outside AI services |
 | `/tableau-de-bord` | Greeting, period (`?period=90d` or `12m`), 4 figures with their trend; "Aujourd'hui" (hearings and meetings of today and tomorrow, deadlines in two groups, "En retard" and "7 prochains jours", with "Marquer comme fait" + "Annuler"); 4 charts, 5 for an admin; latest actions and documents being analysed (refreshed every 5 s meanwhile). On a phone "Aujourd'hui" comes before the figures, and one swipes from a chart to the next. See "Dashboard" |
 | `/clients`, `/clients/[id]` | List with search, status and type filters, sorting, "Archiver" on several rows, create dialog (says while typing whose CIN or ICE it already is, writes Moroccan phone numbers as `+212 6 12 34 56 78`, "Créer et ouvrir un dossier" for admins and lawyers); detail = info, edit, archive/restore (warns about ongoing cases), "Dossiers" card (accessible cases, ongoing first, next deadline, "Nouveau dossier" with the client preset for admins and lawyers), activity timeline (case entries link to the case) |
 | `/dossiers`, `/dossiers/[id]` | List with search, status and type filters, removable chips for the filters that come from the dashboard, "Prochaine échéance" column, sorting, "Changer le statut" and "Archiver" on several rows (admins and lawyers), create dialog; detail = header on every tab: client, status (menu, or badge for those who can't change it), Modifier, Archiver/Restaurer by `permissions`, next hearing (date, time, place), next deadline, team, last activity, and "Ajouter un document", "Nouvelle échéance", "Planifier une audience" by `permissions`. Tabs with their counts: Aperçu (key dates, latest documents and activity, details, team), Documents (the case's documents, "Téléverser" with the case locked when `permissions.manageDocuments` and not archived), Échéances (count of those to do, red when one is overdue; a deleted one can be brought back for 10 s with "Annuler", which adds it again), Agenda (the case's hearings, meetings and reminders, the next ones first) and Analyse IA (see "Case recommendations": "Analyser le dossier", three lists with links to the source documents, notice when documents couldn't be read, "Ce n'est pas un avis juridique"; the result is kept when changing tabs, lost on reload; no button on an archived case). `?tab=documents|deadlines|events|analysis` opens a tab directly |
@@ -499,7 +499,8 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
   - text: charcoal `#1C1917`; muted text `#6B6560`; borders `#E7E5E4`
   - primary / accent: **emerald** `#047857` (hover `#065F46`, light tint `#ECFDF5`)
   - status: red `#C81E1E` (overdue), amber `#A84C08` (upcoming), emerald (done/ready). Text in these colors has a contrast of at least 4.5:1, also on its own 10 % tint
-- **Typography:** Inter (via `next/font`), semibold headings, no serif. The logo text is drawn in the SVGs, so it needs no font
+- **Typography** (`lib/fonts.ts`, `styles/brand.css`, `globals.css`): Inter for the interface; **Manrope** for page titles (`title-page`, 24 px on a phone, 30 px from `md`), section titles (`title-section`) and the dashboard's figures (`font-display`), never under 20 px; **IBM Plex Sans Arabic** for Arabic letters, by itself
+- **Shadows:** two levels, `shadow-card` (cards, `surface`) and one for what floats (menus, dialogs). Icons: `lucide-react`, stroke 1.75 (set once in `globals.css`), one color, no gavel or scales
 - **Layout:** fixed left sidebar (logo, navigation, user menu at the bottom), content max width ~1200 px. Top bar on every page: "Rechercher ou aller à", "Nouveau", notification bell. The page title (the only `h1`) is in the page, with the main action top right (`<PageHeader>`)
 - **Search and create from anywhere** (`layout/quick-create.tsx`, `layout/command-palette.tsx`): `QuickCreateProvider` wraps the pages and holds the creation dialogs and the palette (Ctrl/⌘ + K), loaded on first use. The palette reads the normal lists (`/cases`, `/clients`, `/documents`), so the access rule is the lists' own. A page that shows events reloads when `eventsVersion` changes
 - **Lists** (Clients, Dossiers, Documents, Utilisateurs) share:
@@ -520,7 +521,7 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
   - `<BidiText>`: read in its own direction, placed where a French value would be. `truncate` keeps its first words and adds the tooltip
   - `<FileName>`: the extension always after the name. `<CaseName>`: "DOS-2026-0008 · Titre". `isolate()`: the same for plain strings (tooltips, toasts)
   - whole paragraphs (description, summary, chat) and inputs keep `dir="auto"`: an Arabic paragraph starts on the right
-  - Arabic letters use Noto Sans Arabic (`src/app/fonts/`, open license), downloaded only when a page has Arabic text; Inter has none
+  - Arabic letters use IBM Plex Sans Arabic (`src/fonts/`, open license), downloaded only when a page has Arabic text; it holds no Latin letter, so spaces stay in Inter. Arabic paragraphs get `ar-text` (more line height)
 - **Server waking up** (`lib/server-status.ts`, `<ServerStatusNotice>`): the login page calls `/health` as soon as it opens; elsewhere, a request still waiting after 1.5 s triggers the same check. No answer after 3 s in all → "Démarrage du serveur…" with a progress bar. A request that is only slow (AI) shows nothing, because `/health` answers. The login waits for the server, then goes on by itself
   - below `md` (768 px) the calendar is a list of the month by day (`calendar/calendar-list.tsx`), and the assistant's conversations fold behind a button
   - on a touch screen (`pointer-coarse:`, not a width: tablets too) buttons, fields, menu lines and tabs are 40 px high, set once in `components/ui/`. A small link on its own gets the class `touch-link`: a 40 px tap area, without moving anything
@@ -530,24 +531,16 @@ The analysis card offers "Créer l'audience", "Créer le rendez-vous" or "Ajoute
 - Dates in French format (`date-fns` with the `fr` locale), times in 24 h
 
 ### Logo
-- **Source files:** `docs/brand/` (`svg/`, `png/`, `favicon/`). Never edit them.
-- **Logo:** a `#064E3B` tile with a white "M" symbol and pivot, next to the "Mizan AI" wordmark
-- **In the app** (`frontend/public/brand/`, SVG):
-
-  | File | Background | Used by |
-  |---|---|---|
-  | `mizan-logo-primary` | light (off-white, white) | `<Logo />`: sidebar |
-  | `mizan-logo-primary-on-dark` | charcoal / dark | `<Logo background="dark" />` |
-  | `mizan-logo-primary-on-emerald` | emerald | `<Logo background="emerald" />`: login page |
-  | `mizan-logo-primary-stacked` | light | `<Logo variant="stacked" />` |
-  | `mizan-logo-primary-stacked-white` | dark or emerald | `<Logo variant="stacked" background="dark" />` |
-  | `mizan-app-icon` | any (has its own tile) | `<Logo variant="icon" />`: collapsed sidebar / mobile header (Day 10) |
-
-  `frontend/src/app/`: `favicon.ico`, `icon.svg`, `apple-icon.png` (from `docs/brand/favicon/apple-touch-icon.png`), picked up automatically by Next for the browser tab and home-screen icon
-- **Component:** `frontend/src/components/brand/logo.tsx`: `<Logo variant="horizontal" | "stacked" | "icon" background="light" | "dark" | "emerald" height={32} />`. Defaults: horizontal, light, 32 px (stacked: 96 px). The width follows the SVG's aspect ratio; alt text "Mizan AI"
-- **Logo colors:** tile and symbol `#064E3B`; pivot and "AI" `#059669`; wordmark `#1C1917`; on dark backgrounds `#34D399`
-- The logo colors belong to the logo only: **the interface keeps `#047857`** for buttons and the primary accent
-- **Rule:** always use the `Logo` component, never an `<img>` with the file path directly
+- **Rules:** `docs/brand/BRAND.md` (logo, colors, fonts, pattern, icons), exact values in `docs/brand/tokens.json`
+- **Source files:** `docs/Mizan-AI-brand-kit/` (24-25 Dec, replaces the flat logos in `docs/brand/svg/`, `png/` and `favicon/`). Never edit them
+- **Logo:** a tile with an emerald gradient, a white "M" and its pivot (the small triangle), next to the "Mizan AI" wordmark
+- **Component:** `components/brand/logo.tsx`, drawn inline (no request): `<Logo variant="horizontal" | "stacked" | "icon" | "symbol" tone="default" | "on-dark" | "on-emerald" | "flat" | "mono" className="h-8 w-auto" />`. Size it by its height only. Sidebar: horizontal; login: `tone="on-emerald"`, stacked on a computer, horizontal on a phone
+- **Files** in `frontend/public/brand/` are for what is not React: README, emails, exports, the installed app's icons
+- **Pivot** (`components/brand/pivot.tsx`): `<PivotDivider>` (login), `<PivotLoader>` (while the AI works: document analysis, answer, case analysis; other waits keep the ordinary spinner)
+- **Next's own files** in `frontend/src/app/`: `favicon.ico`, `icon.svg`, `apple-icon.png`, `manifest.ts` ("install the app"), `opengraph-image.jpg` (shown when a link is shared; its address comes from `NEXT_PUBLIC_SITE_URL`, default: the Vercel URL). They are public, signed out too
+- **Tab titles:** each page exports its own `title` ("Dossiers · Mizan AI")
+- The logo gradient belongs to the logo and the login panel only: **the interface keeps `#047857`** for buttons and the primary accent
+- **Rule:** always use the `Logo` component in the app, never an `<img>`
 
 ## API conventions
 - REST, JSON, plural resources: `/auth/login`, `/auth/logout`, `/auth/me`, `/users`, `/users/assignable`, `/clients`, `/clients/:id/archive`, `/clients/:id/unarchive`, `/clients/:id/history`, `/cases`, `/cases/:id/status`, `/cases/:id/archive`, `/cases/:id/unarchive`, `/cases/:id/deadlines`, `/cases/:id/deadlines/:deadlineId`, `/documents` (multipart `POST`), `/documents/:id` (`GET`/`PATCH`/`DELETE` → 204), `/documents/:id/file?download=1`, `/documents/:id/text?passage=`, `/documents/:id/preview`, `/documents/:id/french-summary` (`POST`), `/documents/:id/analyze` (`POST` → 200, re-run a failed AI analysis), `/cases/:id/overview`, `/search/semantic`, `/assistant/conversations`, `/assistant/chat`, `/cases/:id/recommendations`, `/events?from=&to=` (events and case deadlines of a period, 100 days max, not paginated), `/events/:id` (`GET`/`PATCH`/`DELETE` → 204), `/cases/:id/events` (all the case's events, latest first, 200 max), `/dashboard?period=`, `/notifications`, `/notifications/read`, `/notifications/:id/read` (`PATCH` → 204)

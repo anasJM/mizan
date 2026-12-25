@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { authFile, ROLES } from "./e2e/accounts";
+import { authFile, EMAILS, ROLES } from "./e2e/accounts";
 
 /**
  * Smoke tests of the core flows, once per role. Needs `npm run seed:volume` in backend/ (accounts
@@ -47,6 +47,9 @@ export default defineConfig({
     },
     {
       command: "npm run build && npm run start",
+      // Shows "Essayer la démo", and warns the assistant's account like the public demo account. The
+      // password is not the real one: the tests answer that sign-in themselves.
+      env: { NEXT_PUBLIC_DEMO_EMAIL: EMAILS.assistant, NEXT_PUBLIC_DEMO_PASSWORD: "not-the-real-one" },
       url: "http://localhost:3000/login",
       reuseExistingServer: true,
       timeout: 240_000,

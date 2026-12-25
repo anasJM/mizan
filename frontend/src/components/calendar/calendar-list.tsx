@@ -10,6 +10,7 @@ import {
   itemTime,
   type CalendarItem,
 } from "@/components/calendar/calendar-items";
+import { IconDisc } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deadlineState } from "@/lib/format";
@@ -94,8 +95,10 @@ export function CalendarList({ month, items, loading, focus, onSelect, onNextMon
       )}
 
       {shown.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card px-6 py-12 text-center">
-          <CalendarDays className="size-6 text-muted-foreground" aria-hidden="true" />
+        <div className="flex flex-col items-center gap-2 surface px-6 py-12 text-center">
+          <IconDisc>
+            <CalendarDays />
+          </IconDisc>
           <p className="text-sm text-muted-foreground">
             {past.length > 0 ? "Plus rien de prévu ce mois-ci." : "Rien de prévu ce mois-ci."}
           </p>
@@ -108,7 +111,7 @@ export function CalendarList({ month, items, loading, focus, onSelect, onNextMon
                 {format(day, "EEEE d MMMM", { locale: fr })}
                 {key === today && " · aujourd'hui"}
               </h3>
-              <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+              <ul className="surface divide-y overflow-hidden">
                 {ofDay.map((item) => (
                   <li key={`${item.kind}-${item.id}`}>
                     <Row item={item} onSelect={onSelect} />

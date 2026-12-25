@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CalendarClock, History, Landmark, Users, type LucideIcon } from "lucide-react";
 import { activityTitle } from "@/components/activity-timeline";
 import { BidiText } from "@/components/bidi-text";
 import type { OverviewState } from "@/components/cases/use-case-overview";
@@ -29,8 +30,8 @@ export function CaseFacts({
   };
 
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border bg-card px-4 py-3 lg:grid-cols-4">
-      <Fact label="Prochaine audience">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 surface px-4 py-4 md:px-5 lg:grid-cols-4 lg:divide-x lg:*:not-last:pr-6">
+      <Fact icon={Landmark} label="Prochaine audience">
         {fromOverview(({ overview: { nextHearing } }) => {
           if (!nextHearing) return <Muted>Aucune prévue</Muted>;
           const day = firmDay(nextHearing.start);
@@ -57,7 +58,7 @@ export function CaseFacts({
         })}
       </Fact>
 
-      <Fact label="Prochaine échéance">
+      <Fact icon={CalendarClock} label="Prochaine échéance">
         {deadline ? (
           <FactButton onClick={() => onOpenTab("deadlines")}>
             <span className={cn("block font-medium", deadlineState(deadline) !== "later" && DEADLINE_STATE_STYLES[deadlineState(deadline)])}>
@@ -72,7 +73,7 @@ export function CaseFacts({
         )}
       </Fact>
 
-      <Fact label="Équipe">
+      <Fact icon={Users} label="Équipe">
         {team.length === 0 ? (
           <Muted>Personne</Muted>
         ) : (
@@ -88,7 +89,7 @@ export function CaseFacts({
         )}
       </Fact>
 
-      <Fact label="Dernière activité">
+      <Fact icon={History} label="Dernière activité">
         {fromOverview(({ overview: { activity } }) => {
           const last = activity.at(0);
           if (!last) return <Muted>—</Muted>;
@@ -112,10 +113,13 @@ export function CaseFacts({
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="mb-0.5 text-xs text-muted-foreground">{label}</dt>
+      <dt className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        {label}
+      </dt>
       <dd className="text-sm break-words">{children}</dd>
     </div>
   );

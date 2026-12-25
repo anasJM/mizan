@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Clock, Languages, Loader2, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { Pivot, PivotLoader } from "@/components/brand/pivot";
 import { CopyButton } from "@/components/copy-button";
 import { DocumentDates } from "@/components/documents/document-dates";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { DOCUMENT_CATEGORY_LABELS, LANGUAGE_LABELS } from "@/lib/labels";
 import type { DocumentAnalysis, DocumentView, FrenchSummary } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Props = {
   document: DocumentView;
@@ -58,14 +60,14 @@ function AnalysisBody({ document, archived, stalled, onRefresh, onUpdated }: Pro
   if (status === "UPLOADED" || status === "PROCESSING") {
     return (
       <div className="flex flex-col gap-3" aria-live="polite">
-        <p className="flex items-center gap-2 font-medium">
-          {status === "PROCESSING" ? (
-            <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-          ) : (
+        {status === "PROCESSING" ? (
+          <PivotLoader label="Analyse du document…" showLabel />
+        ) : (
+          <p className="flex items-center gap-2 font-medium">
             <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
-          )}
-          {status === "PROCESSING" ? "Analyse en cours…" : "En attente d'analyse…"}
-        </p>
+            En attente d&apos;analyse…
+          </p>
+        )}
         {stalled ? (
           <div className="flex flex-col items-start gap-2">
             <p className="text-muted-foreground">L&apos;analyse prend plus de temps que prévu.</p>
@@ -161,6 +163,7 @@ function AnalysisResult({
   const inFrench = shown !== analysis;
   // Arabic analyses read right to left (bullets included); French ones left to right.
   const textDir = analysis.language === "ar" && !inFrench ? "rtl" : "auto";
+  const lineHeight = textDir === "rtl" ? "ar-text" : "leading-relaxed";
   const confidence = Math.round(analysis.categoryConfidence * 100);
 
   /** Asked once: the backend keeps the translation, for everyone. */
@@ -184,7 +187,7 @@ function AnalysisResult({
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-1.5">
-        <h2 className="text-xs text-muted-foreground">Catégorie détectée</h2>
+        <h2 className="text-xs font-semibold text-muted-foreground">Catégorie détectée</h2>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{DOCUMENT_CATEGORY_LABELS[analysis.category]}</span>
           <span className="text-muted-foreground">· confiance {confidence} %</span>
@@ -199,7 +202,7 @@ function AnalysisResult({
 
       <section className="flex flex-col gap-1.5">
         <div className="flex min-h-7 flex-wrap items-center gap-x-2">
-          <h2 className="mr-auto text-xs text-muted-foreground">{inFrench ? "Résumé, traduit en français" : "Résumé"}</h2>
+          <h2 className="mr-auto text-xs font-semibold text-muted-foreground">{inFrench ? "Résumé, traduit en français" : "Résumé"}</h2>
           {analysis.language !== "fr" && (
             <Button
               variant="outline"
@@ -217,7 +220,7 @@ function AnalysisResult({
           )}
           <CopyButton text={shown.summary} label="Copier le résumé" />
         </div>
-        <p className="leading-relaxed whitespace-pre-line" dir={textDir}>
+        <p className={cn("whitespace-pre-line", lineHeight)} dir={textDir}>
           {shown.summary}
         </p>
       </section>
@@ -225,12 +228,18 @@ function AnalysisResult({
       {shown.keyPoints.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <div className="flex min-h-7 items-center justify-between gap-2">
-            <h2 className="text-xs text-muted-foreground">Points clés</h2>
+            <h2 className="text-xs font-semibold text-muted-foreground">Points clés</h2>
             <CopyButton text={shown.keyPoints.map((point) => `- ${point}`).join("\n")} label="Copier les points clés" />
           </div>
-          <ul className="flex list-disc flex-col gap-1 ps-5" dir={textDir}>
+          <ul className={cn("flex flex-col gap-1.5", lineHeight)} dir={textDir}>
             {shown.keyPoints.map((point, index) => (
-              <li key={index}>{point}</li>
+              <li key={index} className="flex gap-2.5">
+                {/* One line high, so that the pivot sits in the middle of the first line. */}
+                <span className="flex h-[1lh] shrink-0 items-center">
+                  <Pivot className="h-1.5 w-auto text-brand-accent" />
+                </span>
+                <span className="min-w-0">{point}</span>
+              </li>
             ))}
           </ul>
         </section>

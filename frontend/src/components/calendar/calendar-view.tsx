@@ -201,7 +201,7 @@ export function CalendarView() {
         >
           <ChevronRight aria-hidden="true" />
         </Button>
-        <h2 className="text-lg font-semibold first-letter:uppercase" aria-live="polite">
+        <h2 className="font-display text-xl font-semibold first-letter:uppercase" aria-live="polite">
           {periodLabel(mode, date)}
         </h2>
         {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />}

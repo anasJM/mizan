@@ -178,7 +178,7 @@ async function loaded(page: Page): Promise<void> {
   for (let tries = 0; tries < 20 && (await showNext()); tries += 1) await page.waitForTimeout(150);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForFunction(
-    () => !document.querySelector("main [data-slot=skeleton], main [aria-busy=true], main .animate-spin"),
+    () => !document.querySelector("main [data-slot=skeleton], main [aria-busy=true], main .animate-spin, main .animate-pivot"),
     null,
     { timeout: 20_000 },
   );

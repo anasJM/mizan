@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
-import { FileSearch, FileType2, Info, Loader2, RefreshCw, Search, Sparkles, X } from "lucide-react";
-import { BidiText } from "@/components/bidi-text";
+import { FileSearch, Info, Loader2, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { BidiText, isArabic } from "@/components/bidi-text";
 import { MarkedText } from "@/components/marked-text";
 import { CasePicker, type PickedCase } from "@/components/documents/case-picker";
+import { FileTypeIcon } from "@/components/documents/file-type-icon";
+import { IconDisc } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -14,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { DOCUMENT_CATEGORY_LABELS, LANGUAGE_LABELS } from "@/lib/labels";
 import type { SearchExcerpt, SemanticSearchHit, SemanticSearchResponse } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 500;
@@ -86,7 +89,7 @@ export function SemanticSearchView({
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+      <form onSubmit={submit} className="flex flex-col gap-3 surface p-4">
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Search
@@ -159,9 +162,11 @@ function SearchBody({
   if (state.kind === "idle") {
     return (
       <div className="flex flex-col items-center gap-4 py-10 text-center">
-        <Sparkles className="size-6 text-primary" aria-hidden="true" />
+        <IconDisc>
+          <Sparkles />
+        </IconDisc>
         <div className="flex max-w-xl flex-col gap-1">
-          <p className="font-medium">Retrouvez les passages de vos documents</p>
+          <p className="title-section">Retrouvez les passages de vos documents</p>
           <p className="text-sm text-muted-foreground">
             L&apos;IA retrouve les passages qui répondent à votre question, même formulés autrement ou
             dans une autre langue : une question en français trouve aussi les documents en arabe.
@@ -207,7 +212,7 @@ function SearchBody({
 
   if (state.kind === "error") {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-lg border bg-card py-12 text-center">
+      <div className="flex flex-col items-center gap-3 surface py-12 text-center">
         <p className="text-sm text-muted-foreground">{state.message}</p>
         <Button variant="outline" size="sm" onClick={onRetry}>
           <RefreshCw data-icon="inline-start" aria-hidden="true" />
@@ -237,8 +242,10 @@ function SearchBody({
       )}
 
       {results.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card py-12 text-center">
-          <FileSearch className="size-6 text-muted-foreground" aria-hidden="true" />
+        <div className="flex flex-col items-center gap-2 surface py-12 text-center">
+          <IconDisc className="mb-1">
+            <FileSearch />
+          </IconDisc>
           <p className="text-sm text-muted-foreground">
             Aucun passage ne correspond à cette recherche. Essayez d&apos;autres mots, ou tous vos dossiers.
           </p>
@@ -274,10 +281,7 @@ function ResultCard({ hit }: { hit: SemanticSearchHit }) {
     <Card title={`Similarité : ${hit.score.toFixed(3)}`}>
       <CardHeader className="gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <FileType2
-            className={document.fileType === "PDF" ? "size-5 shrink-0 text-destructive/70" : "size-5 shrink-0 text-primary/70"}
-            aria-label={document.fileType}
-          />
+          <FileTypeIcon type={document.fileType} />
           <Link href={`/documents/${document.id}`} className="font-medium hover:underline">
             <BidiText>{document.title}</BidiText>
           </Link>
@@ -321,7 +325,7 @@ function Excerpt({ documentId, excerpt }: { documentId: string; excerpt: SearchE
   const part = !expanded && focus;
   return (
     <div className="rounded-md border-primary/30 bg-accent/40 px-3 py-2 text-sm ltr:border-l-2 rtl:border-r-2" dir="auto">
-      <p className={`break-words whitespace-pre-line ${expanded || focus ? "" : "line-clamp-4"}`}>
+      <p className={cn("break-words whitespace-pre-line", !expanded && !focus && "line-clamp-4", isArabic(text) && "ar-text")}>
         {part && part.start > 0 && "… "}
         <MarkedText text={text} ranges={matches} from={part ? part.start : 0} to={part ? part.end : text.length} />
         {part && part.end < text.length && " …"}
