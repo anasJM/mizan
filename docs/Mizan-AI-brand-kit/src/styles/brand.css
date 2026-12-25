@@ -1,0 +1,87 @@
+/*
+ * Mizan AI — brand layer for Tailwind CSS v4 + shadcn/ui
+ *
+ * Import once at the end of src/app/globals.css:
+ *   @import "../styles/brand.css";
+ *
+ * Adds brand colours, the logo gradient, brand font stacks, the zellige pattern and the pivot
+ * loader animation. It does not touch the shadcn variables (--primary, --background, --border…),
+ * which stay in globals.css. Reference values for those are in tokens/tokens.json ("ui").
+ */
+
+:root {
+  --brand-deep: #064e3b; /* Émeraude profond: logo symbol, dark brand surfaces */
+  --brand-accent: #059669; /* Émeraude accent: pivot, "AI", accents. Not for small text on white */
+  --brand-action: #047857; /* Émeraude action: buttons, links, selection (= --primary) */
+  --brand-bright: #34d399; /* Émeraude vif: accents on dark backgrounds only */
+  --brand-mint: #a7f3d0; /* Menthe: soft borders, illustrations */
+  --brand-tint: #ecfdf5; /* Émeraude clair: selected rows, AI content backgrounds */
+  --brand-charcoal: #1c1917; /* Charbon: titles, strong text, dark surfaces */
+  --brand-gradient: linear-gradient(135deg, #0e8a62 0%, #065f46 55%, #043b2d 100%);
+}
+
+@theme inline {
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-action: var(--brand-action);
+  --color-brand-bright: var(--brand-bright);
+  --color-brand-mint: var(--brand-mint);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-charcoal: var(--brand-charcoal);
+
+  /* Arabic font first: it only covers Arabic code points, the rest falls through. */
+  --font-sans: var(--font-plex-arabic), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-plex-arabic), var(--font-manrope), var(--font-inter), ui-sans-serif,
+    system-ui, sans-serif;
+}
+
+@theme {
+  --animate-pivot: mizan-pivot 1.2s ease-in-out infinite;
+
+  @keyframes mizan-pivot {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+  }
+}
+
+/* Logo tile and large brand surfaces only (login brand panel, covers). Never buttons or text. */
+@utility bg-brand-gradient {
+  background-image: var(--brand-gradient);
+}
+
+/* Zellige pattern: covers, login brand panel, print. Never behind body text inside the app. */
+@utility bg-zellige {
+  background-image: url("/brand/pattern/zellige-light.svg");
+  background-size: 170px 170px;
+  background-repeat: repeat;
+}
+
+@utility bg-zellige-on-emerald {
+  background-color: var(--brand-deep);
+  background-image: url("/brand/pattern/zellige-on-emerald.svg"), var(--brand-gradient);
+  background-size: 170px 170px, cover;
+  background-repeat: repeat, no-repeat;
+}
+
+/* Arabic paragraphs: more generous line height, no italics, no letter spacing. */
+@utility ar-text {
+  line-height: 1.7;
+  letter-spacing: 0;
+  font-style: normal;
+}
+
+@layer base {
+  /* Page and section titles in Manrope (Arabic letters still use Plex). */
+  h1,
+  h2 {
+    font-family: var(--font-plex-arabic), var(--font-manrope), var(--font-inter), ui-sans-serif,
+      system-ui, sans-serif;
+  }
+}
